@@ -1,0 +1,3689 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>鏡頭姿勢辨識原型</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eef3f4; --panel:#ffffff; --ink:#12303a; --muted:#5a737c;
+    --teal:#0b5563; --teal-2:#0e7c86; --teal-soft:#e2f0f1;
+    --amber:#b45309; --amber-soft:#fdf0dd; --red:#b42318; --red-soft:#fdecea;
+    --green:#177245; --green-soft:#e3f2e8;
+    --line:#d7e3e6; --stage:#0d2b33; --shadow:0 10px 30px rgba(11,60,72,.10);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0c1a1f; --panel:#13272e; --ink:#e8f2f4; --muted:#9db8bf;
+      --teal:#2aa5b5; --teal-2:#35bccb; --teal-soft:#17363e;
+      --amber:#f0b26b; --amber-soft:#3a2c17; --red:#ff9d94; --red-soft:#3d201d;
+      --green:#7fd6a4; --green-soft:#173327;
+      --line:#27444c; --stage:#08161b; --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+    font-size:18px; line-height:1.6;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,select{font:inherit}
+  button{cursor:pointer}
+  .wrap{max-width:1180px;margin:0 auto;padding:20px 18px 48px}
+  header.intro{max-width:780px;margin:2px 0 14px}
+  header.intro h1{
+    font-family:"Noto Serif TC",serif;font-weight:900;
+    font-size:clamp(26px,4vw,34px);line-height:1.25;margin:0 0 4px;letter-spacing:.01em;
+  }
+  header.intro p{margin:0;color:var(--muted);font-size:17.5px}
+  header.intro p strong{color:var(--ink)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:20px}
+  .card h2{margin:0 0 12px;font-size:21px;font-weight:900}
+  .note{color:var(--muted);font-size:15px;margin:14px 2px 0}
+  .empty{color:var(--muted);font-size:16.5px;margin:0}
+  [hidden]{display:none!important}
+
+  /* ---------- age bar (compact, applies to every item) ---------- */
+  .age-bar{padding:0;margin-bottom:18px;overflow:hidden}
+  .age-bar .age-row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+  .age-bar h2{margin:0;font-size:19px}
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:252px}
+  .seg button{border:2px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;
+    padding:8px 6px;font-size:16px;font-weight:700;min-height:48px}
+  .seg button[aria-pressed="true"]{border-color:var(--teal-2);background:var(--teal-soft);color:var(--teal)}
+  .field{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:16.5px}
+  .field label{font-weight:700}
+  .field select{
+    font-size:17px;font-weight:700;color:var(--ink);background:var(--panel);
+    border:2px solid var(--line);border-radius:12px;padding:8px 12px;min-height:48px;
+  }
+  .profile-summary{background:var(--teal-soft);border-radius:14px;padding:10px 16px;font-size:16.5px;margin-top:12px}
+  .profile-summary strong{font-size:18px}
+  .profile-summary.missing{background:var(--amber-soft)}
+  .profile-summary.missing strong{color:var(--amber)}
+  .age-bar{scroll-margin-top:16px}
+  .age-bar.flash{animation:ageFlash 1.6s ease}
+  @keyframes ageFlash{
+    0%,60%{box-shadow:0 0 0 5px var(--amber),var(--shadow)}
+    100%{box-shadow:var(--shadow)}
+  }
+  .age-bar .note{margin-top:8px}
+  /* age settings collapse to one row: they never block the test,
+     so they do not get the first screen */
+  .age-toggle{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;
+    padding:14px 20px;min-height:60px;text-align:left;color:var(--ink)}
+  .age-toggle-label{font-size:18px;font-weight:900;white-space:nowrap}
+  .age-toggle-value{flex:1;color:var(--muted);font-size:16.5px;font-weight:700}
+  .chev{font-size:26px;line-height:1;color:var(--teal);font-weight:900;transition:transform .2s}
+  [aria-expanded="true"]>.chev{transform:rotate(90deg)}
+  .age-body{padding:0 20px 18px}
+  /* same-age comparison is gated until birth year/month (or age band) is set:
+     prompt back to the age bar instead of guessing a default age group */
+  .btn-go-setup{
+    width:100%;min-height:68px;border:0;border-radius:16px;background:#9a3412;color:#fff;
+    font-size:22px;font-weight:900;letter-spacing:.02em;padding:14px 18px;
+    box-shadow:0 6px 18px rgba(154,52,18,.30);
+  }
+  .btn-go-setup:active{background:#7c2d12}
+  .btn-go-setup:focus-visible{outline:4px solid var(--teal-2);outline-offset:3px}
+  .result .btn-go-setup{margin-top:12px}
+
+  /* ---------- catalog (first screen: pick this session's item) ---------- */
+  .section-label{font-size:18px;font-weight:900;margin:0 2px 10px;color:var(--teal)}
+  /* the six measurable items: one tappable row each, first screen */
+  .ready-list{background:var(--panel);border:1px solid var(--line);border-radius:20px;
+    box-shadow:var(--shadow);overflow:hidden}
+  .item-row{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;
+    border-bottom:1px solid var(--line);padding:14px 18px;min-height:72px;text-align:left;color:var(--ink)}
+  .item-row:last-child{border-bottom:0}
+  .item-row:active{background:var(--teal-soft)}
+  .item-row[aria-pressed="true"]{background:var(--teal-soft)}
+  .item-row .row-main{flex:1;display:flex;flex-direction:column;gap:1px}
+  .item-row .name{font-size:20px;font-weight:900;line-height:1.3}
+  .item-row .meta{font-size:15.5px;color:var(--muted);font-weight:700}
+  .item-row .arrow{font-size:30px;line-height:1;color:var(--teal);font-weight:900}
+  /* the other 22 stay complete but folded away until asked for */
+  .others-toggle{display:flex;align-items:center;gap:10px;width:100%;margin-top:16px;
+    background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
+    padding:16px 18px;min-height:64px;font-size:18px;font-weight:900;color:var(--ink);text-align:left}
+  .others-toggle .others-count{flex:1;color:var(--muted);font-size:15.5px;font-weight:700}
+  .others-body{margin-top:14px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .chip{border:2px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;
+    padding:9px 18px;font-size:17px;font-weight:700;min-height:50px}
+  .chip .n{font-size:14px;font-weight:700;opacity:.75;margin-left:5px}
+  .chip[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#fff}
+  .item-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+  @media (max-width:560px){.item-grid{grid-template-columns:1fr 1fr}}
+  @media (max-width:380px){.item-grid{grid-template-columns:1fr}}
+  .item-card{text-align:left;background:var(--panel);border:2px solid var(--line);border-radius:16px;
+    padding:16px;color:var(--ink);display:flex;flex-direction:column;gap:6px;min-height:140px;width:100%}
+  .item-card:hover{border-color:var(--teal-2)}
+  .item-card:focus-visible{outline:4px solid var(--teal-2);outline-offset:2px}
+  .item-card[aria-pressed="true"]{border-color:var(--teal-2);background:var(--teal-soft)}
+  .item-card .name{font-size:20px;font-weight:900;line-height:1.3}
+  .item-card .purpose{font-size:15px;color:var(--muted);line-height:1.5;flex:1}
+  .item-card .card-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .item-card .go{font-size:15px;font-weight:900;color:var(--teal);white-space:nowrap}
+  .status{align-self:flex-start;border-radius:999px;padding:2px 12px;font-size:14px;font-weight:900}
+  .status.ready{background:var(--green-soft);color:var(--green)}
+  .status.phone{background:var(--amber-soft);color:var(--amber)}
+  .sensor-label{font-size:16px;font-weight:900;margin:16px 2px 8px;color:var(--ink)}
+  .sensor-label:first-of-type{margin-top:0}
+  .sensor-note{margin:0 2px 10px;color:var(--muted);font-size:15.5px}
+  .phone-tag{display:inline-block;background:var(--amber);color:#fff;
+    border-radius:999px;padding:1px 14px;font-size:16px;font-weight:900;margin-right:8px;vertical-align:2px}
+  @media (prefers-color-scheme:dark){.phone-tag{color:#2a1a05}}
+  .phone-setup{grid-column:1/-1;background:var(--panel);border:1px solid var(--line);
+    border-radius:20px;box-shadow:var(--shadow);padding:16px 18px}
+  .phone-setup h3{margin:0 0 6px;font-size:18px;font-weight:900}
+  .phone-setup p{margin:4px 0;font-size:16.5px}
+  .phone-setup .field{margin-top:10px}
+  .signal-meter{height:12px;background:var(--teal-soft);border-radius:999px;overflow:hidden;margin-top:10px}
+  .signal-meter>div{height:100%;width:0;background:var(--teal-2);border-radius:999px;transition:width .12s}
+  .signal-text{font-size:15px;color:var(--muted);font-weight:700;margin-top:6px}
+  /* phone-sensor stage: no camera image, the phase/step/timer IS the stage */
+  .stage.phone-stage video,.stage.phone-stage canvas,.stage.phone-stage .demo-bg,
+  .stage.phone-stage .frame-guide,.stage.phone-stage .pane-label{display:none!important}
+  .phone-phases{position:absolute;z-index:5;left:10px;right:10px;bottom:96px;display:none;
+    flex-wrap:wrap;gap:6px;justify-content:center;pointer-events:none}
+  .stage.phone-stage.stage-live .phone-phases{display:flex}
+  .phone-phases span{background:rgba(8,30,36,.72);color:#a9d3d9;border-radius:999px;
+    padding:4px 13px;font-size:15px;font-weight:900}
+  .phone-phases span.on{background:#f59e0b;color:#2a1a05}
+  .phone-phases span.done{background:rgba(74,222,128,.85);color:#0b2e1a}
+  .status.next{background:var(--teal-soft);color:var(--teal)}
+  .status.assisted{background:var(--amber-soft);color:var(--amber)}
+  .status.planned{background:var(--bg);color:var(--muted)}
+  .session-card{margin:16px 0 0}
+  .history{list-style:none;margin:0;padding:0}
+  .history li{
+    display:flex;justify-content:space-between;gap:12px;align-items:baseline;
+    padding:10px 2px;border-bottom:1px solid var(--line);font-size:17px;
+  }
+  .history li:last-child{border-bottom:0}
+  .history .what{font-weight:700}
+  .history .when{color:var(--muted);font-size:15px;white-space:nowrap}
+  .history .val{font-weight:900;font-size:20px;white-space:nowrap}
+
+  /* ---------- item detail / test view ---------- */
+  .back-btn{
+    display:inline-flex;align-items:center;gap:10px;border:2.5px solid var(--teal-2);
+    background:var(--panel);color:var(--teal);border-radius:16px;
+    padding:10px 18px;font-size:18px;font-weight:900;min-height:56px;margin-bottom:12px;
+  }
+  .back-btn:active{background:var(--teal-soft)}
+  .back-btn.full{width:100%;justify-content:center;margin:20px 0 0;background:var(--teal);color:#fff;border-color:var(--teal)}
+  .item-head{margin-bottom:14px}
+  .item-head h2{font-family:"Noto Serif TC",serif;font-size:clamp(26px,4vw,36px);margin:2px 0 2px;line-height:1.3}
+  .item-head .cats{margin:0;color:var(--muted);font-weight:700;font-size:16px}
+  .item-head .purpose{margin:6px 0 0;font-size:18.5px;max-width:820px}
+  .detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 28px}
+  @media (max-width:700px){.detail-grid{grid-template-columns:1fr}}
+  .detail-grid h4{margin:12px 0 2px;font-size:15px;font-weight:900;color:var(--teal);letter-spacing:.04em}
+  .detail-grid p{margin:0;font-size:17px}
+  .not-ready{margin-top:14px;background:var(--amber-soft);border-radius:14px;padding:14px 18px;font-size:17px}
+  .not-ready strong{color:var(--amber)}
+  .below{margin-top:20px;display:flex;flex-direction:column;gap:16px}
+  .below h4.sec{margin:0 0 4px;font-size:15px;font-weight:900;color:var(--teal);letter-spacing:.04em}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(340px,.95fr);gap:20px;align-items:start}
+  @media (max-width:880px){.layout{grid-template-columns:1fr}}
+
+  /* ---------- stage ---------- */
+  .stage-card{background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);overflow:hidden}
+  .stage{position:relative;background:var(--stage);aspect-ratio:3/3.4;max-height:78vh;width:100%;overflow:hidden}
+  @media (max-width:880px){.stage{aspect-ratio:3/3.6;max-height:none}}
+  .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .stage video{transform:scaleX(-1)}
+  .stage canvas{z-index:2}
+  .stage .demo-bg{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:none}
+  /* sync mode: the camera image IS the main stage, with the real
+     skeleton overlaid on the body; the demo skeleton is only a small
+     corner window for reference. The camera only ever opens from an
+     explicit button press, and the labels say so on screen. */
+  .stage.sync .demo-bg{
+    display:block;inset:auto;left:12px;top:100px;width:32%;max-width:190px;
+    height:auto;aspect-ratio:3/3.4;border-radius:14px;z-index:3;
+    border:2px solid rgba(255,255,255,.7);box-shadow:0 8px 24px rgba(0,0,0,.35);
+  }
+  .stage.sync canvas{z-index:4}
+  .pane-label{
+    display:none;position:absolute;z-index:5;transform:translateX(-50%);
+    color:#fff;font-size:15px;font-weight:900;padding:3px 14px;border-radius:999px;
+    white-space:nowrap;pointer-events:none;
+  }
+  .stage.sync .pane-label{display:block}
+  .pane-label.cam-label{left:50%;top:10px;background:rgba(8,30,36,.88);border:2px solid #4ade80}
+  .pane-label .rec{color:#f87171;margin-right:6px}
+  .stage.sync .frame-guide .tag{display:none}
+  .stage.sync .hud .big{min-width:92px;padding:6px 12px 8px}
+  .stage.sync .hud .big .num{font-size:40px}
+  .stage.sync .hud .clock .t{font-size:27px}
+  .stage.sync .cue{left:8px;right:8px;bottom:14px;font-size:20px;padding:10px 12px}
+  .frame-guide{
+    position:absolute;inset:4% 9%;z-index:3;border:3px dashed rgba(255,255,255,.55);
+    border-radius:18px;pointer-events:none;transition:border-color .3s;
+  }
+  .frame-guide.ok{border-color:#4ade80}
+  .frame-guide .tag{
+    position:absolute;left:50%;transform:translateX(-50%);background:rgba(8,30,36,.78);color:#fff;
+    font-size:15px;font-weight:700;padding:2px 14px;border-radius:999px;white-space:nowrap;
+  }
+  .frame-guide .tag.top{top:-16px}
+  .frame-guide .tag.bottom{bottom:-16px}
+  .stage-empty{
+    position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:12px;text-align:center;padding:22px;color:#dff0f2;
+    background:radial-gradient(120% 90% at 50% 0%,#17434e 0%,#0d2b33 62%);
+  }
+  .stage-empty svg{opacity:.9;width:60px;height:60px;flex:none}
+  @media (max-width:880px){.stage:not(.stage-live){aspect-ratio:3/2.9}}
+  .stage-empty p{margin:0;max-width:440px;color:#dff0f2;font-size:19px;font-weight:700;line-height:1.55}
+  .stage-live .stage-empty{display:none}
+  .hud{
+    position:absolute;z-index:5;left:14px;right:14px;top:14px;
+    display:none;align-items:flex-start;justify-content:space-between;gap:10px;pointer-events:none;
+  }
+  .stage-live .hud{display:flex}
+  .hud .big{
+    background:rgba(8,30,36,.82);color:#fff;border-radius:16px;padding:8px 18px 10px;text-align:center;min-width:118px;
+  }
+  .hud .big .num{font-size:52px;font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums}
+  .hud .big .unit{font-size:16px;font-weight:700;color:#a9d3d9}
+  .hud .clock{
+    background:rgba(8,30,36,.82);color:#fff;border-radius:16px;padding:10px 16px;text-align:center;
+  }
+  .hud .clock .t{font-size:34px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums}
+  .hud .clock .u{font-size:14px;font-weight:700;color:#a9d3d9}
+  .cue{
+    position:absolute;z-index:5;left:14px;right:14px;bottom:36px;display:none;
+    background:rgba(8,30,36,.88);color:#fff;border-radius:16px;padding:12px 18px;
+    font-size:23px;font-weight:900;text-align:center;line-height:1.4;
+  }
+  .stage-live .cue{display:block}
+  .cue.warn{background:rgba(120,53,8,.92)}
+  .countdown{
+    position:absolute;inset:0;z-index:6;display:none;align-items:center;justify-content:center;
+    background:rgba(8,30,36,.45);color:#fff;font-size:150px;font-weight:900;line-height:1;
+    text-align:center;pointer-events:none;
+  }
+  .countdown.show{display:flex}
+  /* the long auto-start countdown: lighter veil and the number up top,
+     so the person can still see themselves (and the demo window) while
+     they walk back, sit down, or get into position */
+  .countdown.prep{background:rgba(8,30,36,.22);align-items:flex-start;padding-top:9%}
+  .countdown .cd-label{font-size:24px;font-weight:900;line-height:1.35;margin-top:10px;
+    background:rgba(8,30,36,.88);border-radius:999px;padding:8px 20px}
+  /* stability progress: filling bar = keep still, auto countdown is coming */
+  .auto-progress{
+    position:absolute;z-index:6;left:14px;right:14px;bottom:88px;height:12px;
+    background:rgba(255,255,255,.28);border-radius:999px;overflow:hidden;display:none;
+  }
+  .auto-progress.show{display:block}
+  .auto-progress>div{height:100%;width:0;background:#4ade80;border-radius:999px}
+  .stage.sync .auto-progress{bottom:82px}
+  /* half demo-orange, half camera-teal: the button looks like the mode */
+  .btn-sync{color:#fff;background:linear-gradient(90deg,#9a3412 50%,#0b5563 50%);
+    box-shadow:0 6px 18px rgba(11,60,72,.30)}
+  .btn-sync:active{background:linear-gradient(90deg,#7c2d12 50%,#083f49 50%)}
+  .btn-sync:focus-visible{outline:4px solid var(--teal-2);outline-offset:3px}
+
+  /* ---------- test panel ---------- */
+  .panel{display:flex;flex-direction:column;gap:12px}
+  .howto{margin:0;padding:0;list-style:none;counter-reset:step}
+  .howto li{position:relative;padding:5px 0 5px 44px;font-size:17.5px}
+  .howto li::before{
+    counter-increment:step;content:counter(step);
+    position:absolute;left:0;top:5px;width:32px;height:32px;border-radius:50%;
+    background:var(--teal);color:#fff;font-weight:900;font-size:17px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .safety{
+    margin-top:14px;background:var(--amber-soft);border-radius:14px;padding:12px 16px;
+    font-size:16.5px;color:var(--ink);
+  }
+  .safety strong{color:var(--amber)}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .btn{
+    border:0;border-radius:16px;padding:16px 22px;font-size:21px;font-weight:900;min-height:64px;
+    display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;
+  }
+  .btn-primary{background:var(--teal);color:#fff;flex:1}
+  .btn-primary:active{background:var(--teal-2)}
+  .btn-stop{background:var(--red);color:#fff;flex:1}
+  @media (prefers-color-scheme:dark){.btn-stop{color:#2a0f0d}}
+  .btn-ghost{background:transparent;color:var(--teal);border:2.5px solid var(--teal-2)}
+  .btn[disabled]{opacity:.45;cursor:not-allowed}
+  /* a disabled start button must still explain itself readably: its label
+     names the blocking reason, so keep it legible instead of faded out */
+  .btn-primary[disabled]{opacity:1;background:var(--amber-soft);color:var(--amber);
+    border:2.5px dashed var(--amber)}
+  .toggles{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .toggle{
+    display:inline-flex;align-items:center;gap:9px;border:2px solid var(--line);border-radius:999px;
+    padding:8px 16px 8px 12px;font-size:16.5px;font-weight:700;cursor:pointer;min-height:48px;background:var(--panel);color:var(--ink);
+  }
+  .toggle input{width:24px;height:24px;accent-color:var(--teal);margin:0}
+  /* safety key point stays visible; steps fold away until asked */
+  .safety-line{grid-column:1/-1;margin:0;background:var(--amber-soft);border-radius:14px;
+    padding:12px 16px;font-size:16.5px}
+  .safety-line strong{color:var(--amber)}
+  .collapse-card{background:var(--panel);border:1px solid var(--line);border-radius:20px;
+    box-shadow:var(--shadow);overflow:hidden}
+  .collapse-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
+    background:none;border:0;padding:16px 18px;min-height:62px;font-size:18px;font-weight:900;
+    color:var(--ink);text-align:left}
+  .collapse-body{padding:0 18px 18px}
+  .collapse-body h3{margin:0 0 8px;font-size:18px;font-weight:900}
+  .collapse-h{margin:16px 0 2px;font-size:15px;font-weight:900;color:var(--teal);letter-spacing:.04em}
+  .collapse-p{margin:0;font-size:16.5px}
+  /* primary action fixed in the thumb zone, result gets dual buttons */
+  .bottom-bar{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--panel);
+    border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(11,60,72,.12)}
+  .bottom-inner{max-width:1180px;margin:0 auto;
+    padding:12px 18px calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  .bottom-bar .btn-sync{width:100%;min-height:66px;font-size:22px}
+  .privacy-line{margin:8px 0 0;text-align:center;color:var(--muted);font-size:14.5px}
+  .bottom-row{display:flex;gap:10px}
+  .bottom-row .btn{flex:1}
+  body.has-bottom-bar .wrap{padding-bottom:190px}
+  /* 即時數據 spans the full screen width under the stage+panel row,
+     breaking out of the 1180px wrap while keeping its 18px side gutter */
+  .metrics-card{grid-column:1/-1;width:calc(100vw - 36px);margin-left:calc(50% - 50vw + 18px)}
+  .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .metric{background:var(--teal-soft);border-radius:14px;padding:12px 8px;text-align:center}
+  .metric .v{font-size:32px;font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums}
+  .metric .k{font-size:14.5px;color:var(--muted);font-weight:700}
+  .result{display:none;border-radius:16px;padding:16px 18px;font-size:17.5px}
+  .result.show{display:block}
+  .result.good{background:var(--green-soft)}
+  .result.watch{background:var(--amber-soft)}
+  .result.neutral{background:var(--teal-soft)}
+  .result .headline{font-size:22px;font-weight:900;margin:0 0 6px}
+  .result p{margin:4px 0}
+  .result .layer{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+  .result .layer:first-of-type{border-top:0;padding-top:0}
+  .result .layer h3{margin:0 0 2px;font-size:15px;font-weight:900;color:var(--teal);letter-spacing:.04em}
+  .verdict{display:inline-block;border-radius:999px;padding:1px 12px;font-weight:900;font-size:15.5px;margin-left:6px;vertical-align:1px}
+  .verdict.low{background:var(--amber-soft);color:var(--amber)}
+  .verdict.near{background:var(--teal-soft);color:var(--teal)}
+  .verdict.high{background:var(--green-soft);color:var(--green)}
+  .verdict.none{background:var(--panel);color:var(--muted)}
+  .sync-tag{display:inline-block;background:linear-gradient(90deg,#9a3412 50%,#0b5563 50%);color:#fff;
+    border-radius:999px;padding:1px 14px;font-size:16px;font-weight:900;margin-right:8px;vertical-align:2px}
+  .sync-badge{display:inline-block;background:var(--teal-soft);color:var(--teal);
+    border-radius:999px;padding:0 10px;font-size:13.5px;font-weight:900;margin-left:8px;vertical-align:1px}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}.age-bar.flash{animation:none;box-shadow:0 0 0 5px var(--amber),var(--shadow)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="intro" id="introHeader">
+    <h1>選本次要測的項目</h1>
+    <p>點一項：原地動作<strong>用鏡頭</strong>跟著示範做；走動的項目鏡頭拍不到，改<strong>把手機放口袋</strong>用感測器量。</p>
+  </header>
+
+  <!-- ===== age: one compact block, applies to every item ===== -->
+  <section class="card age-bar" id="ageBar" aria-label="年齡與同齡對照">
+    <button type="button" class="age-toggle" id="ageToggle" aria-expanded="false" aria-controls="ageBody">
+      <span class="age-toggle-label">同齡對照</span>
+      <span class="age-toggle-value" id="ageSummaryValue">尚未設定</span>
+      <span class="chev" aria-hidden="true">›</span>
+    </button>
+    <div class="age-body" id="ageBody" hidden>
+    <div class="age-row">
+      <h2>你的年齡</h2>
+      <div class="seg" role="group" aria-label="年齡輸入方式">
+        <button type="button" id="segBirth" aria-pressed="true">填出生年月</button>
+        <button type="button" id="segRange" aria-pressed="false">選年齡區間</button>
+      </div>
+      <div class="field" id="birthFields">
+        <label for="selBirthYear">出生年</label>
+        <select id="selBirthYear"><option value="">請選擇</option></select>
+        <label for="selBirthMonth">月</label>
+        <select id="selBirthMonth"><option value="">請選擇</option></select>
+      </div>
+      <div class="field" id="rangeFields" hidden>
+        <label for="selAgeRange">年齡區間</label>
+        <select id="selAgeRange">
+          <option value="" selected>請選擇</option>
+          <option value="60">60–64 歲</option>
+          <option value="65">65–69 歲</option>
+          <option value="70">70–74 歲</option>
+          <option value="75">75–79 歲</option>
+          <option value="80">80 歲以上</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="selSex">性別（可選）</label>
+        <select id="selSex">
+          <option value="" selected>不填</option>
+          <option value="f">女性</option>
+          <option value="m">男性</option>
+        </select>
+      </div>
+    </div>
+    <div class="profile-summary" id="profileSummary" role="status"></div>
+    <p class="note">只填出生年月即可，不用完整生日。椅子起身門檻男女分開（CDC STEADI），不填性別顯示範圍；年齡只用來對照，不混成總分。</p>
+    </div>
+  </section>
+
+  <!-- ===== view 1: catalog, pick this session's item ===== -->
+  <main id="viewCatalog">
+    <section class="catalog" aria-label="復健行為逐項分析">
+      <h2 class="section-label" id="readyLabel">現在可以測（12 項）</h2>
+      <h3 class="sensor-label">鏡頭量測（10 項）</h3>
+      <p class="sensor-note">原地做的動作，手機放桌上拍全身。</p>
+      <div class="ready-list" id="readyList"></div>
+      <h3 class="sensor-label">手機放口袋量測（2 項）</h3>
+      <p class="sensor-note">起身、走路、轉身這類會走出鏡頭畫面的項目，改用手機內建的加速度與陀螺儀感測器，不用開鏡頭、不用另外買穿戴裝置。</p>
+      <div class="ready-list" id="phoneList"></div>
+      <section class="card session-card" id="sessionCard" aria-label="這次已測的項目" hidden>
+        <h2>這次已測</h2>
+        <ul class="history" id="sessionHistory"></ul>
+        <p class="note">紀錄只留在這次開啟的頁面裡，關閉或重新整理就清除；個人趨勢只跟這次開啟內的正式測驗比，不跨日累積。紀錄會標示是「示範＋鏡頭」還是「手機感測」量測的。</p>
+      </section>
+      <button type="button" class="others-toggle" id="othersToggle" aria-expanded="false" aria-controls="othersBody">
+        <span>其他復健項目（規劃中）</span>
+        <span class="others-count" id="othersCount">16 項</span>
+        <span class="chev" aria-hidden="true">›</span>
+      </button>
+      <div class="others-body" id="othersBody" hidden>
+        <div class="chips" id="catChips" role="group" aria-label="分類"></div>
+        <div class="item-grid" id="itemGrid"></div>
+      </div>
+      <p class="note">以上是健康促進的練習與自我對照，不是醫療診斷。若常頭暈、走路不穩或疼痛加劇，請和醫師或物理治療師討論適合你的計畫。</p>
+    </section>
+  </main>
+
+  <!-- ===== view 2: one item — explanation, and the test if it is ready ===== -->
+  <main id="viewDetail" hidden>
+    <button class="back-btn" id="btnBackTop" type="button">← 回清單</button>
+
+    <section class="item-head" aria-label="項目說明">
+      <span class="status" id="detailStatus"></span>
+      <h2 id="detailName"></h2>
+      <p class="cats" id="detailCats"></p>
+      <p class="purpose" id="detailPurpose"></p>
+    </section>
+
+    <div class="layout" id="readyArea">
+      <p class="safety-line"><strong>安全：</strong><span id="safetyLineText"></span></p>
+      <section class="phone-setup" id="phoneSetup" aria-label="手機感測準備" hidden>
+        <h3>開始前先準備</h3>
+        <p id="phoneSetupText"></p>
+        <div class="field" id="gaitDistField" hidden>
+          <label for="selGaitDist">步行距離</label>
+          <select id="selGaitDist">
+            <option value="3">3 公尺</option>
+            <option value="4" selected>4 公尺</option>
+            <option value="5">5 公尺</option>
+            <option value="10">10 公尺</option>
+          </select>
+          <span>先量好距離，起點和終點各做一個記號。</span>
+        </div>
+        <div class="signal-meter" aria-hidden="true"><div id="signalBar"></div></div>
+        <p class="signal-text" id="signalText">感測器還沒開啟。按下下方按鈕後，晃一下手機，這條 bar 會跟著動，就表示收得到訊號。</p>
+      </section>
+      <!-- stage -->
+      <section class="stage-card" aria-label="量測畫面">
+        <div class="stage" id="stage">
+          <svg class="demo-bg" viewBox="0 0 300 340" preserveAspectRatio="none" aria-hidden="true">
+            <rect width="300" height="340" fill="#17434e"/>
+            <rect y="262" width="300" height="78" fill="#0f323c"/>
+            <line x1="0" y1="262" x2="300" y2="262" stroke="#2a5a66" stroke-width="2"/>
+            <!-- chair-stand: chair behind the model, seat under the hips -->
+            <g id="demoChairSit" stroke="#d9a441" stroke-width="7" stroke-linecap="round" fill="none">
+              <line x1="126" y1="128" x2="126" y2="262"/>
+              <line x1="126" y1="198" x2="184" y2="198"/>
+              <line x1="180" y1="198" x2="180" y2="262"/>
+            </g>
+            <!-- single-leg: chair beside the model; its backrest top (52,132)
+                 is where the model's left hand rests (0.175, 0.39) -->
+            <g id="demoChairSide" stroke="#d9a441" stroke-width="7" stroke-linecap="round" fill="none" style="display:none">
+              <line x1="42" y1="132" x2="42" y2="262"/>
+              <line x1="66" y1="132" x2="66" y2="198"/>
+              <line x1="42" y1="132" x2="66" y2="132"/>
+              <line x1="42" y1="165" x2="66" y2="165"/>
+              <line x1="42" y1="198" x2="98" y2="198"/>
+              <line x1="94" y1="198" x2="94" y2="262"/>
+            </g>
+          </svg>
+          <video id="video" playsinline muted></video>
+          <canvas id="overlay"></canvas>
+          <div class="frame-guide" id="frameGuide" aria-hidden="true">
+            <span class="tag top">頭要在框裡</span>
+            <span class="tag bottom">腳要在框裡</span>
+          </div>
+          <div class="pane-label cam-label" aria-hidden="true"><span class="rec">●</span>你・量測中</div>
+          <div class="hud" aria-hidden="true">
+            <div class="big"><div class="num" id="hudNum">0</div><div class="unit" id="hudUnit">次</div></div>
+            <div class="clock"><div class="t" id="hudClock">30.0</div><div class="u" id="hudClockUnit">秒</div></div>
+          </div>
+          <div class="phone-phases" id="phonePhases" aria-hidden="true"></div>
+          <div class="cue" id="cue" role="status">準備好了就按開始</div>
+          <div class="countdown" id="countdown" aria-hidden="true"><div><div id="countdownNum">3</div><div class="cd-label" id="countdownLabel"></div></div></div>
+          <div class="auto-progress" id="autoProgress" aria-hidden="true"><div id="autoProgressBar"></div></div>
+          <div class="stage-empty" id="stageEmpty">
+            <svg width="86" height="86" viewBox="0 0 24 24" fill="none" stroke="#7fd1dd" stroke-width="1.4" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="4.4" r="2.1"/>
+              <path d="M12 6.8v5.4M12 8.6l-3.6 2.2M12 8.6l3.6 2.2M12 12.2l-2.8 4.4-1 4.6M12 12.2l2.8 4.4 1 4.6"/>
+            </svg>
+            <p id="stageEmptyText">手機靠牆或放在桌上，退到約 2–3 公尺外。全身入鏡、保持不動 2 秒，會自動倒數 8 秒開始，倒數時再就定位；示範在角落小窗，跟著做就好。</p>
+            <p id="camError" role="alert" style="color:#ffb4a8;font-weight:700;font-size:16px;line-height:1.55;display:none"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- steps and safety fold away; the bottom bar carries the action -->
+      <div class="panel">
+        <section class="collapse-card" aria-label="做法與安全提醒">
+          <button type="button" class="collapse-toggle" id="howtoToggle" aria-expanded="false" aria-controls="howtoBody">
+            <span>做法與安全提醒</span><span class="chev" aria-hidden="true">›</span>
+          </button>
+          <div class="collapse-body" id="howtoBody" hidden>
+            <h3 id="testTitle">做法</h3>
+            <ol class="howto" id="howtoChair">
+              <li>找一張穩固、沒有輪子的椅子，靠牆放好。</li>
+              <li>坐在椅子前半部，雙腳踩地，雙手交叉抱胸。</li>
+              <li>聽到「開始」後，在 30 秒內反覆站直、坐下。</li>
+            </ol>
+            <ol class="howto" id="howtoLeg" hidden>
+              <li>站在椅子或桌子旁邊，手可以輕扶，但不要撐著身體。</li>
+              <li>抬起一隻腳，眼睛看前方固定一點。</li>
+              <li>腳一落地計時就停。左右腳各測一次。</li>
+            </ol>
+            <ol class="howto" id="howtoHeel" hidden>
+              <li>站在椅子或桌子旁邊，手輕扶保持平衡，不要把重量壓在手上。</li>
+              <li>聽到「開始」後，在 30 秒內反覆把腳跟抬起、停一下、慢慢放下。</li>
+              <li>腳尖保持貼地，抬到最高點停一下再放下，不要彈跳。</li>
+            </ol>
+            <ol class="howto" id="howtoSide" hidden>
+              <li>站在椅子或桌子旁邊，手輕扶；這一輪先測一邊，測完再換另一邊。</li>
+              <li>聽到「開始」後，在 30 秒內把同一隻腳向側邊慢慢抬起、再慢慢放下。</li>
+              <li>身體保持直立，不要側彎或向前踢；抬不高沒關係，穩穩放下更重要。</li>
+            </ol>
+            <ol class="howto" id="howtoTandem" hidden>
+              <li>站在椅子或桌子旁邊，手隨時能扶。</li>
+              <li>把一腳放在另一腳正前方，前腳跟貼著後腳尖。</li>
+              <li>站穩後計時開始，腳一分開或跨步計時就停。左右腳在前各測一次。</li>
+            </ol>
+            <ol class="howto" id="howtoKnee" hidden>
+              <li>找一張穩固、沒有輪子的椅子，靠牆放好。</li>
+              <li>坐好、雙腳踩地、手扶椅面兩側。</li>
+              <li>聽到「開始」後，在 30 秒內左右腳交替慢慢伸直、停一下、慢慢放下，不要用力甩。</li>
+            </ol>
+            <ol class="howto" id="howtoToe" hidden>
+              <li>站在椅子或桌子旁邊，手輕扶保持平衡，腳跟保持貼地。</li>
+              <li>聽到「開始」後，先讓腳掌貼地一下，鏡頭會記住貼地位置。</li>
+              <li>在 30 秒內反覆把腳尖往上勾起、停一下、慢慢放下，不要向後倒。</li>
+            </ol>
+            <ol class="howto" id="howtoSquat" hidden>
+              <li>站在牆邊或椅子旁邊，手輕扶；雙腳與肩同寬，腳尖朝前。</li>
+              <li>聽到「開始」後，在 30 秒內像要坐下一樣慢慢蹲一小段、再站直。</li>
+              <li>膝蓋朝腳尖方向，不要內夾；蹲不深沒關係，站直才算一次。</li>
+            </ol>
+            <ol class="howto" id="howtoShift" hidden>
+              <li>站在椅子或桌子旁邊，手輕扶，雙腳與肩同寬、腳掌貼地。</li>
+              <li>聽到「開始」後，在 30 秒內慢慢把重心移到一隻腳，再換到另一隻腳。</li>
+              <li>腳不要離地或跨步，身體保持直立，移動慢一點、穩一點。</li>
+            </ol>
+            <ol class="howto" id="howtoMarch" hidden>
+              <li>站在椅子或桌子旁邊，手輕扶保持平衡。</li>
+              <li>聽到「開始」後，在 30 秒內原地交替抬腿踏步，節奏穩定。</li>
+              <li>膝蓋抬到舒服的高度就好，不要用跳的；喘到說不出話就停下休息。</li>
+            </ol>
+            <ol class="howto" id="howtoTug" hidden>
+              <li>穩固椅子靠牆放好，從椅子往前量 3 公尺做記號，走道淨空。</li>
+              <li>按「開始準備」後，把手機放進褲子口袋（固定好、不要晃），坐回椅子。</li>
+              <li>聽到「開始」就站起來，走到記號、轉身、走回來坐下。坐穩不動後會自動結束，語音會告訴你完成。</li>
+            </ol>
+            <ol class="howto" id="howtoGait" hidden>
+              <li>量好距離（預設 4 公尺），起點和終點各做一個記號，走道淨空。</li>
+              <li>按「開始準備」後，把手機放進褲子口袋，站到起點線後。</li>
+              <li>聽到「開始走」就以平常速度走到終點線停下站穩，會自動結束；不要邊走邊看手機。</li>
+            </ol>
+            <div class="safety" id="safetyBox">
+              <strong>安全第一：</strong><span id="safetyText"></span>
+            </div>
+            <h4 class="collapse-h">分析指標</h4>
+            <p class="collapse-p" id="detailMetrics"></p>
+            <div class="toggles">
+              <label class="toggle"><input type="checkbox" id="chkVoice" checked> 語音提示</label>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="card metrics-card" id="metricsCard" aria-label="即時數據與結果" hidden>
+        <h2 id="metricsTitle">即時數據</h2>
+        <div class="metrics">
+          <div class="metric"><div class="v" id="mMain">–</div><div class="k" id="mMainK">站起次數</div></div>
+          <div class="metric"><div class="v" id="mMid">–</div><div class="k" id="mMidK">平均一次</div></div>
+          <div class="metric"><div class="v" id="mSide">–</div><div class="k" id="mSideK">有用手扶</div></div>
+        </div>
+        <div class="result" id="result" style="margin-top:14px" role="status"></div>
+      </section>
+    </div>
+
+    <div class="below" id="belowArea">
+      <section class="card" id="detailCard" aria-label="做法、安全與指標">
+        <div class="detail-grid" id="detailGrid"></div>
+        <div class="not-ready" id="notReadyBox" hidden></div>
+      </section>
+      <section class="card" id="historyCard" aria-label="這一項的紀錄" hidden>
+        <h2>這一項的紀錄（本次開啟）</h2>
+        <div id="itemHistory"></div>
+      </section>
+    </div>
+
+    <button class="back-btn full" id="btnBackBottom" type="button">回到清單看其他項目</button>
+
+    <!-- primary action in the thumb zone: 開啟鏡頭開始, then start/stop,
+         then 再測一次／回清單 once there is a result -->
+    <div class="bottom-bar" id="bottomBar" hidden>
+      <div class="bottom-inner">
+        <button class="btn btn-sync" id="btnSyncStart" type="button">開啟鏡頭開始</button>
+        <p class="privacy-line" id="privacyLine">影像只在手機上處理，不上傳；按下才開鏡頭。</p>
+        <div class="bottom-row" id="bottomRow" hidden>
+          <button class="btn btn-primary" id="btnStart" type="button" disabled hidden>開始測驗</button>
+          <button class="btn btn-stop" id="btnStop" type="button" hidden>停下來</button>
+          <button class="btn btn-ghost" id="btnBackBar" type="button" hidden>回清單</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js" crossorigin="anonymous"></script>
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var stage=$("stage"), video=$("video"), canvas=$("overlay"), ctx=canvas.getContext("2d");
+  var cue=$("cue"), hudNum=$("hudNum"), hudUnit=$("hudUnit"), hudClock=$("hudClock"), hudClockUnit=$("hudClockUnit");
+  var frameGuide=$("frameGuide"), countdownEl=$("countdown");
+
+  /* ---------- state ---------- */
+  var mode = "chair";           // chair | leg — whichever ready item is open
+  var source = "none";          // none | sync — the only mode: demo PiP + camera
+  var phase = "idle";           // idle | countdown | waiting | running | done
+  var landmarks = null;         // measured person: always the camera-detected body
+  var worldLandmarks = null;    // 3D landmarks, for true joint angles
+  var demoLm = null;            // demo model in the corner window, never measured
+  var lastSeenAt = 0;
+  var stream = null, pose = null, poseBusy = false, rafId = null;
+  var demoStart = 0;
+  /* last finished result, so setting the age afterwards can fill in the
+     same-age layer in place instead of forcing a retest */
+  var lastResultKind = null, lastResultCompleted = false, lastTrend = null;
+  var lostSince = 0;            /* camera lost the body mid-test since when */
+  /* single-person start: full body held stable in frame auto-starts an
+     8s countdown, so nobody has to walk back to the phone to press start
+     (walking close would break the framing that enabled the button).
+     autoArmed is spent by finishing/cancelling, and re-arms only after
+     ~1.5s out of frame, so a finished test never restarts by itself
+     while the person is still sitting there reading the result. */
+  var autoArmed = true, stableMs = 0, notFullMs = 0, lastAutoTick = 0;
+  var fullAnnounced = false, heldCueUntil = 0;
+  var AUTO_STABLE_MS = 2000, AUTO_COUNTDOWN_S = 8, REARM_OUT_MS = 1500;
+
+  /* chair test */
+  var chair = null;
+  function freshChair(){ return { reps:0, state:"unknown", handReps:0, handThisRep:false,
+    repTimes:[], lastRepAt:0, riseStart:0, t0:0 }; }
+  /* leg test */
+  var leg = null;
+  function freshLeg(){ return { side:null, t0:0, seconds:0, hipXs:[], downSince:0 }; }
+  /* heel raise: 30s reps + lift height; side leg raise: 30s reps on one
+     side + max abduction angle; tandem stance: timed like single-leg;
+     seated knee extension: 30s alternating reps per side + max angle */
+  var heel = null, side = null, tandem = null, knee = null;
+  function freshHeel(){ return { reps:0, state:"down", peak:0, heights:[],
+    repTimes:[], lastRepAt:0, t0:0 }; }
+  function freshSide(){ return { reps:0, state:"down", side:null, peak:0,
+    angles:[], maxAngle:0, repTimes:[], lastRepAt:0, t0:0 }; }
+  function freshTandem(){ return { front:null, t0:0, seconds:0, hipXs:[],
+    downSince:0, holdSince:0, waitStart:0 }; }
+  function freshKnee(){ return { repsL:0, repsR:0, stateL:"bent", stateR:"bent",
+    maxL:0, maxR:0, repTimes:[], lastRepAt:0, t0:0 }; }
+  /* toe raise: 30s reps + lift vs a flat-foot baseline taken at start;
+     mini squat: 30s reps + deepest knee angle; weight shift: 30s side
+     arrivals + hip travel; marching: 30s steps + knee-lift height */
+  var toe=null, squat=null, shift=null, march=null;
+  function freshToe(){ return { reps:0, state:"down", peak:0, amps:[],
+    baseSamples:[], baseline:null, repTimes:[], lastRepAt:0, t0:0 }; }
+  function freshSquat(){ return { reps:0, state:"up", minAngle:180, depths:[],
+    repTimes:[], lastRepAt:0, t0:0 }; }
+  function freshShift(){ return { reps:0, repsL:0, repsR:0, armed:true,
+    maxAmp:0, repTimes:[], lastRepAt:0, t0:0 }; }
+  function freshMarch(){ return { steps:0, stepsL:0, stepsR:0,
+    stateL:"down", stateR:"down", maxLift:0, repTimes:[], lastRepAt:0, t0:0 }; }
+  /* countdown prep phrase per mode, shared by cue/hint/voice */
+  function prepText(){
+    if(mode==="chair") return "請坐好、雙手抱胸";
+    if(mode==="knee") return "請坐好、雙腳踩地、手扶椅面兩側";
+    if(mode==="side") return "請站到椅子旁、手輕扶，這一輪先測一邊";
+    if(mode==="toe") return "請站到椅子旁、手輕扶、腳掌先貼地";
+    if(mode==="squat") return "請站到牆邊或椅子旁、手輕扶、雙腳與肩同寬";
+    return "請站到椅子旁、手輕扶";
+  }
+
+  /* CDC STEADI 30s chair-stand: below this = below average for age/sex */
+  var STEADI = { "65":{m:12,f:11}, "70":{m:12,f:10}, "75":{m:11,f:10} };
+  var ageMode = "birth"; /* birth | range */
+  (function fillBirthSelects(){
+    var y=$("selBirthYear"), m=$("selBirthMonth"), now=new Date();
+    for(var yr=now.getFullYear()-55; yr>=now.getFullYear()-95; yr--){
+      var o=document.createElement("option"); o.value=yr; o.textContent=yr+" 年"; y.appendChild(o);
+    }
+    for(var mo=1; mo<=12; mo++){
+      var o2=document.createElement("option"); o2.value=mo; o2.textContent=mo+" 月"; m.appendChild(o2);
+    }
+  })();
+  function profile(){
+    /* returns {ageLabel, band, bandLabel, clamped} */
+    var age=null;
+    if(ageMode==="birth" && $("selBirthYear").value && $("selBirthMonth").value){
+      var now=new Date();
+      age=now.getFullYear()-(+$("selBirthYear").value);
+      if(now.getMonth()+1 < +$("selBirthMonth").value) age--;
+    }
+    var rangeVal=+$("selAgeRange").value;
+    var band, bandLabel, clamped=false, ageLabel, outLabel=null;
+    if(age!=null){
+      ageLabel="今年約 "+age+" 歲";
+      band = age<65?65 : age<70?65 : age<75?70 : 75;
+      clamped = age<65 || age>79;
+      if(clamped) outLabel="今年約 "+age+" 歲";
+    }else{
+      /* only reached when a band was actually chosen (no preselection) */
+      var rangeLabels={"60":"60–64 歲","65":"65–69 歲","70":"70–74 歲","75":"75–79 歲","80":"80 歲以上"};
+      ageLabel = rangeLabels[rangeVal] || "年齡區間";
+      band = rangeVal<65?65 : rangeVal>75?75 : rangeVal;
+      clamped = rangeVal<65 || rangeVal>75;
+      if(clamped) outLabel="你選的是 "+ageLabel;
+    }
+    bandLabel = band+"–"+(band+4)+" 歲組";
+    return {age:age, ageLabel:ageLabel, band:band, bandLabel:bandLabel,
+            clamped:clamped, outLabel:outLabel};
+  }
+  function threshold(){
+    /* {lo,hi,text} — range when sex not given */
+    var p=profile(), t=STEADI[p.band], sex=$("selSex").value;
+    if(sex==="f"||sex==="m") return {lo:t[sex],hi:t[sex],text:t[sex]+" 次"};
+    var lo=Math.min(t.m,t.f), hi=Math.max(t.m,t.f);
+    return {lo:lo,hi:hi,text:lo===hi?lo+" 次":lo+"–"+hi+" 次"};
+  }
+  function hasAgeProfile(){
+    /* established only when the user actually filled birth year+month,
+       or deliberately switched to picking an age band — never by default */
+    return (ageMode==="range" && !!$("selAgeRange").value) ||
+      (ageMode==="birth" && !!$("selBirthYear").value && !!$("selBirthMonth").value);
+  }
+  function setupPromptLayer(title){
+    var range = ageMode==="range";
+    return '<div class="layer"><h3>'+title+'</h3>'+
+      '<p>'+(range?"年齡區間還沒選":"出生年月還沒設定")+
+      '，所以這一層先不顯示，避免拿錯的年齡組跟你比。</p>'+
+      '<button type="button" class="btn-go-setup">'+
+      (range?"回到上方選擇年齡區間 ↑":"回到上方設定出生年月 ↑")+'</button>'+
+      '<p>設定好之後，這次的結果會自動補上同齡對照，不用重測。</p></div>';
+  }
+  function clampedNote(p){
+    /* age outside the 65-79 norms: name the borrowed group, never pretend */
+    return p.clamped
+      ? "<p>"+p.outLabel+"，超出 65–79 歲常模範圍。以上借用 "+p.bandLabel+
+        " 的門檻對照，僅供參考，不是你這個年齡的常模。</p>"
+      : "";
+  }
+  function goToAgeSetup(){
+    $("ageBody").hidden=false;
+    $("ageToggle").setAttribute("aria-expanded","true");
+    var bar=$("ageBar");
+    var reduced = window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    bar.scrollIntoView({behavior: reduced?"auto":"smooth", block:"start"});
+    bar.classList.remove("flash");
+    void bar.offsetWidth; /* restart the highlight */
+    bar.classList.add("flash");
+    setTimeout(function(){ bar.classList.remove("flash"); }, 1800);
+    var target = ageMode==="range" ? $("selAgeRange")
+      : !$("selBirthYear").value ? $("selBirthYear") : $("selBirthMonth");
+    setTimeout(function(){
+      try{ target.focus({preventScroll:true}); }catch(e){ target.focus(); }
+    }, reduced?60:500);
+  }
+  function renderProfile(){
+    var summary=$("profileSummary");
+    if(!hasAgeProfile()){
+      $("ageSummaryValue").textContent="尚未設定";
+      summary.classList.add("missing");
+      summary.innerHTML =
+        "<strong>尚未設定"+(ageMode==="range"?"年齡區間":"出生年月")+"</strong>，同齡對照還不能顯示。"+
+        "填好出生年和月（或選好年齡區間），測驗結果就會出現同齡對照；"+
+        "在那之前不會用預設年齡猜。";
+    }else{
+      summary.classList.remove("missing");
+      var p=profile(), th=threshold(), sex=$("selSex").value;
+      $("ageSummaryValue").textContent =
+        ageMode==="range" ? p.ageLabel : p.ageLabel+" · "+p.bandLabel;
+      var sexLabel = sex==="f"?"女性":sex==="m"?"男性":"性別未填";
+      summary.innerHTML =
+        "<strong>"+p.ageLabel+"</strong>，以 "+p.bandLabel+"、"+sexLabel+" 對照。"+
+        "30 秒椅子起身同齡門檻：<strong>"+th.text+"</strong>"+
+        (p.clamped?"（"+p.outLabel+"，超出 65–79 歲常模範圍，借用 "+p.bandLabel+" 對照，僅供參考）":"");
+    }
+   
+    /* age just set (or changed) after a test: refill that result's
+       same-age layer in place, no retest and no duplicate record */
+    if(lastResultKind==="chair" && chair) finishChair(lastResultCompleted, true);
+    else if(lastResultKind==="leg" && leg) finishLeg(lastResultCompleted, true);
+    else if(lastResultKind==="heel" && heel) finishHeel(lastResultCompleted, true);
+    else if(lastResultKind==="side" && side) finishSide(lastResultCompleted, true);
+    else if(lastResultKind==="tandem" && tandem) finishTandem(lastResultCompleted, true);
+    else if(lastResultKind==="knee" && knee) finishKnee(lastResultCompleted, true);
+    else if(lastResultKind==="toe" && toe) finishToe(lastResultCompleted, true);
+    else if(lastResultKind==="squat" && squat) finishSquat(lastResultCompleted, true);
+    else if(lastResultKind==="shift" && shift) finishShift(lastResultCompleted, true);
+    else if(lastResultKind==="march" && march) finishMarch(lastResultCompleted, true);
+    else if(lastResultKind==="tug" && phoneTest) finishTug(true);
+    else if(lastResultKind==="gait" && phoneTest) finishGait(true);
+  }
+  function setAgeMode(m){
+    ageMode=m;
+    $("segBirth").setAttribute("aria-pressed", m==="birth");
+    $("segRange").setAttribute("aria-pressed", m==="range");
+    $("birthFields").hidden = m!=="birth";
+    $("rangeFields").hidden = m!=="range";
+    renderProfile();
+  }
+  $("segBirth").addEventListener("click",function(){ setAgeMode("birth"); });
+  $("segRange").addEventListener("click",function(){ setAgeMode("range"); });
+  ["selBirthYear","selBirthMonth","selAgeRange","selSex"].forEach(function(id){
+    $(id).addEventListener("change",renderProfile);
+  });
+  $("result").addEventListener("click",function(e){
+    if(e.target.closest && e.target.closest(".btn-go-setup")) goToAgeSetup();
+  });
+  renderProfile();
+
+  /* ---------- voice ---------- */
+  function speak(text){
+    if(!$("chkVoice").checked || !("speechSynthesis" in window)) return;
+    try{
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = "zh-TW"; u.rate = 0.95;
+      speechSynthesis.speak(u);
+    }catch(e){}
+  }
+  function setCue(text, warn){
+    if(cue.textContent!==text) cue.textContent = text;
+    cue.classList.toggle("warn", !!warn);
+  }
+  function setTextIfChanged(el, text){
+    if(el.textContent!==text) el.textContent = text;
+  }
+
+  /* ---------- geometry helpers ---------- */
+  function pt(i){ return landmarks && landmarks[i]; }
+  function mid(a,b){ return {x:(a.x+b.x)/2, y:(a.y+b.y)/2}; }
+  function angle(a,b,c){ /* angle at b, degrees */
+    var v1={x:a.x-b.x,y:a.y-b.y}, v2={x:c.x-b.x,y:c.y-b.y};
+    var d=(v1.x*v2.x+v1.y*v2.y)/(Math.hypot(v1.x,v1.y)*Math.hypot(v2.x,v2.y)||1);
+    return Math.acos(Math.max(-1,Math.min(1,d)))*180/Math.PI;
+  }
+  function kneeAngle(){
+    var l=angle(pt(23),pt(25),pt(27)), r=angle(pt(24),pt(26),pt(28));
+    return (l+r)/2;
+  }
+  function visibility(){
+    if(!landmarks) return 0;
+    var idx=[0,11,12,23,24,25,26,27,28], s=0;
+    idx.forEach(function(i){ s += (landmarks[i].visibility==null?1:landmarks[i].visibility); });
+    return s/idx.length;
+  }
+  function fullBodyInFrame(){
+    if(!landmarks) return false;
+    var nose=pt(0), la=pt(27), ra=pt(28);
+    return nose.y>0.01 && nose.y<0.45 && la.y<0.99 && ra.y<0.99 &&
+           la.x>0.02 && la.x<0.98 && ra.x>0.02 && ra.x<0.98 && visibility()>0.5;
+  }
+  /* why framing is not ready yet, in words the person can act on from
+     2-3 metres away: short = start-button label, long = stage cue,
+     stat = status line. A bare disabled button explains nothing. */
+  function framingIssue(seen){
+    if(!seen) return {short:"站到鏡頭前面", stat:"還沒看到人",
+      long:"還沒看到人：站到鏡頭正前方，光線亮一點"};
+    var nose=pt(0), la=pt(27), ra=pt(28);
+    if(nose && nose.y<=0.01) return {short:"頭要入鏡，退後一點", stat:"頭未入鏡",
+      long:"頭被切掉了：退後一點，或把手機放低一點，讓頭進到框裡"};
+    if(la && ra && (la.y>=0.99 || ra.y>=0.99)) return {short:"腳要入鏡，退後一點", stat:"腳未入鏡",
+      long:"腳被切掉了：退後一點，讓雙腳都進到框裡"};
+    if(la && ra && (la.x<=0.02 || la.x>=0.98 || ra.x<=0.02 || ra.x>=0.98))
+      return {short:"往中間站一點", stat:"身體偏出畫面",
+        long:"身體偏出畫面了：往中間站一點，讓雙腳都在框裡"};
+    if(nose && nose.y>=0.45){
+      if(mode==="chair" || mode==="knee") return {short:"先站起來全身入鏡", stat:"全身未入鏡",
+        long:"先站起來讓全身入鏡、保持不動，自動倒數時再坐下"};
+      return {short:"太近了，退後一點", stat:"太近，全身未入鏡",
+        long:"太近了：退後到約 2–3 公尺，讓全身都進到框裡"};
+    }
+    if(visibility()<=0.5) return {short:"光線亮一點，別被擋住", stat:"看不太清楚",
+      long:"看不太清楚：到光線亮一點的地方，移開擋住身體的東西"};
+    return {short:"退後一點，全身入鏡", stat:"全身未入鏡",
+      long:"退後一點，讓頭和腳都進到框裡"};
+  }
+  /* at countdown zero the person may already be seated (chair) — head
+     lower than the standing framing check allows — so gate on being
+     clearly seen with feet in frame, not on the standing pose */
+  function readyToBegin(){
+    if(!landmarks || performance.now()-lastSeenAt>=1200) return false;
+    var nose=pt(0), la=pt(27), ra=pt(28);
+    return nose.y>0.01 && nose.y<0.65 && la.y<0.99 && ra.y<0.99 &&
+           la.x>0.02 && la.x<0.98 && ra.x>0.02 && ra.x<0.98 && visibility()>0.5;
+  }
+
+  /* ---------- skeleton drawing ---------- */
+  var BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],
+             [23,25],[25,27],[27,31],[24,26],[26,28],[28,32]];
+  function drawOne(lm,rect,mirror){
+    if(!lm) return;
+    var lw=Math.min(rect.w,canvas.width);
+    ctx.lineCap="round"; ctx.lineJoin="round";
+    function px(p){ return rect.x+(mirror?1-p.x:p.x)*rect.w; }
+    function py(p){ return rect.y+p.y*rect.h; }
+    BONES.forEach(function(b){
+      var a=lm[b[0]], c=lm[b[1]];
+      if(!a||!c) return;
+      ctx.strokeStyle="rgba(8,30,36,.55)"; ctx.lineWidth=Math.max(6,lw*0.014);
+      ctx.beginPath(); ctx.moveTo(px(a),py(a)); ctx.lineTo(px(c),py(c)); ctx.stroke();
+      ctx.strokeStyle="#5eead4"; ctx.lineWidth=Math.max(3.5,lw*0.008);
+      ctx.beginPath(); ctx.moveTo(px(a),py(a)); ctx.lineTo(px(c),py(c)); ctx.stroke();
+    });
+    [0,11,12,15,16,23,24,25,26,27,28].forEach(function(i){
+      var p=lm[i]; if(!p) return;
+      ctx.fillStyle="#fbbf24";
+      ctx.beginPath(); ctx.arc(px(p),py(p),Math.max(4.5,lw*0.011),0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle="rgba(8,30,36,.6)"; ctx.lineWidth=2; ctx.stroke();
+    });
+  }
+  /* where the camera image actually lands under object-fit:cover,
+     so the real skeleton overlays the body instead of the stage box */
+  function coverRect(){
+    var W=canvas.width, H=canvas.height, vw=video.videoWidth, vh=video.videoHeight;
+    if(!vw||!vh) return {x:0,y:0,w:W,h:H};
+    var sc=Math.max(W/vw,H/vh), dw=vw*sc, dh=vh*sc;
+    return {x:(W-dw)/2, y:(H-dh)/2, w:dw, h:dh};
+  }
+  /* sync demo window: matches the .stage.sync .demo-bg corner box */
+  function pipRect(){
+    var r=stage.getBoundingClientRect();
+    var sx=canvas.width/(r.width||canvas.width);
+    var w=Math.min(r.width*0.32,190)*sx;
+    return {x:12*sx, y:100*sx, w:w, h:w*3.4/3};
+  }
+  function drawSkeleton(){
+    var w=canvas.width, h=canvas.height;
+    ctx.clearRect(0,0,w,h);
+    if(source==="sync"){
+      drawOne(landmarks,coverRect(),true);  /* real person, main stage */
+      drawOne(demoLm,pipRect(),false);      /* demo model, corner window */
+    }
+  }
+  function sizeCanvas(){
+    var r=stage.getBoundingClientRect();
+    if(r.width>0){ canvas.width=Math.round(r.width*2); canvas.height=Math.round(r.height*2); }
+  }
+  window.addEventListener("resize",sizeCanvas);
+
+  /* ---------- status lights + single-person auto start ---------- */
+  function showAutoProgress(frac){
+    var box=$("autoProgress");
+    if(frac==null){ box.classList.remove("show"); return; }
+    box.classList.add("show");
+    $("autoProgressBar").style.width=Math.round(Math.min(1,frac)*100)+"%";
+  }
+  /* returns true when it just launched the auto countdown */
+  function updateAutoStart(now, full){
+    var dt = lastAutoTick ? Math.max(0, Math.min(100, now-lastAutoTick)) : 0;
+    lastAutoTick = now;
+    if(source!=="sync" || (phase!=="idle" && phase!=="done")){
+      stableMs=0; showAutoProgress(null); return false;
+    }
+    if(!autoArmed){
+      /* finished or cancelled: only a real step out of frame re-arms,
+         a one-frame flicker must not restart the test by itself */
+      if(!full){
+        notFullMs+=dt;
+        if(notFullMs>=REARM_OUT_MS){
+          autoArmed=true; notFullMs=0; stableMs=0; fullAnnounced=false;
+        }
+      }else notFullMs=0;
+      showAutoProgress(null);
+      return false;
+    }
+    if(full){
+      notFullMs=0; stableMs+=dt;
+      if(!fullAnnounced){
+        fullAnnounced=true;
+        speak("全身入鏡，保持不動");
+      }
+      showAutoProgress(stableMs/AUTO_STABLE_MS);
+      if(stableMs>=AUTO_STABLE_MS){
+        stableMs=0; showAutoProgress(null);
+        startCountdown(AUTO_COUNTDOWN_S, true);
+        return true;
+      }
+    }else{
+      notFullMs+=dt;
+      /* brief landmark flicker does not reset the stability timer;
+         really stepping out does */
+      if(notFullMs>400){ stableMs=0; showAutoProgress(null); }
+      if(notFullMs>REARM_OUT_MS) fullAnnounced=false;
+    }
+    return false;
+  }
+  function refreshStatus(){
+    if(isPhoneMode()){
+      $("btnSyncStart").hidden = source!=="none";
+      $("privacyLine").hidden = source!=="none";
+      $("bottomRow").hidden = source==="none";
+      $("btnBackBar").hidden = phase!=="done";
+      $("metricsCard").hidden = !(phase==="running"||phase==="done"||
+        $("result").classList.contains("show"));
+      var pbtn=$("btnStart");
+      pbtn.hidden = source==="none"||phase==="countdown"||phase==="running";
+      pbtn.disabled=false;
+      setTextIfChanged(pbtn, phase==="done"?"再測一次":"開始準備");
+      $("btnStop").hidden = !(phase==="countdown"||phase==="running");
+      setTextIfChanged($("btnStop"), phase==="countdown"?"取消倒數":"停下來");
+      return;
+    }
+    var now=performance.now();
+    var seen = !!(landmarks && (now-lastSeenAt<1200));
+    var full = seen && fullBodyInFrame();
+    var issue = full ? null : framingIssue(seen);
+    frameGuide.classList.toggle("ok", !!full);
+    /* bottom action bar and live data appear only when they have
+       content: 開啟鏡頭開始 before the camera, start/stop once it is
+       on, 再測一次／回清單 after a result, metrics while measuring */
+    $("btnSyncStart").hidden = source!=="none";
+    $("privacyLine").hidden = source!=="none";
+    $("bottomRow").hidden = source==="none";
+    $("btnBackBar").hidden = phase!=="done";
+    $("metricsCard").hidden = !(phase==="running"||phase==="waiting"||
+      phase==="done"||$("result").classList.contains("show"));
+    if(updateAutoStart(now, full)) return; /* countdown owns the cue now */
+    if(phase==="countdown"){
+      if(!seen) setCue("看不到你了，回到框裡，倒數結束前要看得到全身", true);
+      return;
+    }
+    if(phase!=="idle" && phase!=="done") return;
+    var btn=$("btnStart");
+    /* no placeholder start button before the camera opens: the bottom
+       開啟鏡頭開始 is the single entry. Once the camera is on, this
+       button carries the framing reason or 開始測驗／再測一次, and the
+       stage cue carries the one status sentence. */
+    btn.hidden = source==="none";
+    btn.disabled = !full;
+    if(source!=="none"){
+      if(!full) setTextIfChanged(btn, issue.short);
+      else if(autoArmed) setTextIfChanged(btn, "開始測驗");
+      else setTextIfChanged(btn, phase==="done" ? "再測一次" : "開始測驗");
+    }
+    if(now<heldCueUntil || source==="none") return;
+    if(!full) setCue(issue.long, true);
+    else if(autoArmed){
+      var remain=Math.max(1, Math.ceil((AUTO_STABLE_MS-stableMs)/1000));
+      setCue("全身入鏡！保持不動，約 "+remain+" 秒後自動倒數");
+    }
+    else if(phase==="idle")
+      setCue("已取消自動倒數。按「開始測驗」，或走出畫面再回來入鏡");
+    /* phase done + full + spent arm: keep the completion cue */
+  }
+
+  /* ---------- demo skeleton (synthetic landmarks, same analyzer) ---------- */
+  /* single-leg demo: how far the lifted foot is raised, 0..1, eased toward
+     its target each frame so raising/lowering is a smooth transition */
+  var demoLift=0, demoLastT=0;
+  function demoLandmarks(now){
+    var t=(now-demoStart)/1000;
+    var lm=[]; for(var i=0;i<33;i++) lm.push({x:.5,y:.5,visibility:1});
+    var sway=0, hipY, hipX=.5, kneeL, kneeR, ankL, ankR, shoY, lean=0,
+        wristL, wristR, elbowL, elbowR, toeL=null, toeR=null;
+    function cyc(p,a,b,c,d){ /* smooth 0->1->0 over cycle fractions */
+      var s;
+      if(p<a||p>d) s=0;
+      else if(p<b) s=(p-a)/(b-a);
+      else if(p<c) s=1;
+      else s=1-(p-c)/(d-c);
+      return s*s*(3-2*s);
+    }
+    if(mode==="chair"){
+      demoLift=0;
+      var cycle=2.6, p=(t%cycle)/cycle, s; /* s: 1 seated, 0 standing */
+      if(p<0.18) s=1;
+      else if(p<0.45) s=1-(p-0.18)/0.27;
+      else if(p<0.63) s=0;
+      else if(p<0.90) s=(p-0.63)/0.27;
+      else s=1;
+      s=s*s*(3-2*s);
+      hipY=.47+.13*s; shoY=.27+.10*s; lean=.05*s;
+      kneeL={x:.455+.105*s,y:.69-.07*s}; kneeR={x:.545+.105*s,y:.69-.07*s};
+      ankL={x:.46,y:.92}; ankR={x:.54,y:.92};
+      elbowL={x:hipX-.115+lean,y:shoY+.13}; elbowR={x:hipX+.115+lean,y:shoY+.13};
+      wristL={x:.545+lean,y:shoY+.10}; wristR={x:.455+lean,y:shoY+.10}; /* crossed arms */
+    }else if(mode==="heel"){
+      /* both heels rise, toes stay planted; left hand on the side chair */
+      var eh=cyc((t%2.4)/2.4,.08,.34,.58,.88);
+      hipY=.47-.028*eh; shoY=.27-.028*eh;
+      kneeL={x:.465,y:.69-.02*eh}; kneeR={x:.535,y:.69-.02*eh};
+      ankL={x:.47,y:.92-.038*eh}; ankR={x:.53,y:.92-.038*eh};
+      toeL={x:.45,y:.935}; toeR={x:.55,y:.935};
+      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
+      elbowR={x:.665,y:.40}; wristR={x:.705,y:.53};
+    }else if(mode==="side"){
+      /* right leg lifts out to the side, trunk stays upright */
+      var es=cyc((t%3.0)/3.0,.06,.34,.58,.90);
+      hipY=.47; shoY=.27; hipX=.5-.018*es;
+      kneeL={x:.465,y:.69}; ankL={x:.47,y:.92};
+      kneeR={x:.545+.095*es,y:.69-.065*es};
+      ankR={x:.54+.20*es,y:.92-.15*es};
+      toeR={x:ankR.x+.02,y:ankR.y+.015};
+      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
+      elbowR={x:.665+.05*es,y:.40-.03*es}; wristR={x:.705+.07*es,y:.53-.06*es};
+    }else if(mode==="tandem"){
+      /* left foot in front, heel to toe, gentle sway, hand on chair */
+      sway=.008*Math.sin(t*1.5)+.004*Math.sin(t*3.3);
+      hipY=.47; shoY=.27; hipX=.5+sway;
+      kneeL={x:.485+sway*.7,y:.70}; ankL={x:.49,y:.94}; toeL={x:.47,y:.955};
+      kneeR={x:.52+sway*.7,y:.68}; ankR={x:.515,y:.885}; toeR={x:.535,y:.90};
+      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
+      elbowR={x:.665+sway,y:.40}; wristR={x:.705+sway,y:.53};
+    }else if(mode==="knee"){
+      /* seated, legs extend alternately, hands hold the seat sides */
+      var pk=(t%3.6)/3.6;
+      var eL=cyc(pk,.04,.20,.34,.48), eR=cyc(pk,.54,.70,.84,.98);
+      hipY=.60; shoY=.37; lean=.03;
+      kneeL={x:.42+.015*eL,y:.63-.015*eL};
+      ankL={x:.43+.005*eL,y:.92-.29*eL};
+      toeL={x:ankL.x,y:ankL.y+.015-.045*eL};
+      kneeR={x:.58-.015*eR,y:.63-.015*eR};
+      ankR={x:.57-.005*eR,y:.92-.29*eR};
+      toeR={x:ankR.x,y:ankR.y+.015-.045*eR};
+      elbowL={x:.36,y:.48}; wristL={x:.385,y:.60};
+      elbowR={x:.64,y:.48}; wristR={x:.615,y:.60};
+    }else if(mode==="toe"){
+      /* heels stay planted, toes curl up off the floor */
+      var et=cyc((t%2.4)/2.4,.08,.34,.58,.88);
+      hipY=.47+.004*et; shoY=.27+.004*et;
+      kneeL={x:.465,y:.69}; kneeR={x:.535,y:.69};
+      ankL={x:.47,y:.92}; ankR={x:.53,y:.92};
+      toeL={x:.45,y:.935-.05*et}; toeR={x:.55,y:.935-.05*et};
+      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
+      elbowR={x:.665,y:.40}; wristR={x:.705,y:.53};
+    }else if(mode==="squat"){
+      /* mini squat: hips drop, knees bend out over the toes, trunk tall */
+      var eq=cyc((t%3.0)/3.0,.06,.34,.58,.90);
+      hipY=.47+.09*eq; shoY=.27+.09*eq; lean=.04*eq;
+      kneeL={x:.465-.05*eq,y:.69+.05*eq}; kneeR={x:.535+.05*eq,y:.69+.05*eq};
+      ankL={x:.47,y:.92}; ankR={x:.53,y:.92};
+      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
+      elbowR={x:.665,y:.40+.05*eq}; wristR={x:.705,y:.53+.02*eq};
+    }else if(mode==="shift"){
+      /* hips travel side to side over planted feet, trunk stays upright */
+      var off=-.045*Math.sin(t*Math.PI*2/4.8);
+      hipY=.47+.008*Math.abs(off)/.045; shoY=.27; hipX=.5+off; lean=-off*.35;
+      kneeL={x:.465+off*.55,y:.695}; kneeR={x:.535+off*.55,y:.695};
+      ankL={x:.47,y:.92}; ankR={x:.53,y:.92};
+      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
+      elbowR={x:.665+off,y:.40}; wristR={x:.705+off,y:.53};
+    }else if(mode==="march"){
+      /* alternating knee lifts in place, one hand on the chair */
+      var pm=(t%2.0)/2.0;
+      var mL=cyc(pm,.02,.18,.32,.48), mR=cyc(pm,.52,.68,.82,.98);
+      hipY=.47-.008*Math.max(mL,mR); shoY=.27-.008*Math.max(mL,mR);
+      hipX=.5+.012*mL-.012*mR;
+      kneeL={x:.465+.01*mL,y:.69-.11*mL}; kneeR={x:.535-.01*mR,y:.69-.11*mR};
+      ankL={x:.47,y:.92-.15*mL}; ankR={x:.53,y:.92-.15*mR};
+      toeL={x:ankL.x-.02,y:ankL.y+.015-.03*mL};
+      toeR={x:ankR.x+.02,y:ankR.y+.015-.03*mR};
+      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
+      elbowR={x:.665,y:.40-.04*mL}; wristR={x:.705,y:.53-.07*mL};
+    }else{
+      /* idle demo already shows the single-leg pose; the foot lowers for the
+         countdown, raises again once the test waits for it, and lowers when
+         the test ends — always through the eased demoLift, never a jump */
+      var dt=demoLastT ? Math.min(.05,(now-demoLastT)/1000) : 0;
+      var target=1;
+      if(phase==="countdown"||phase==="done") target=0;
+      else if(phase==="waiting" && leg && now-leg.waitStart<700) target=0;
+      demoLift += (target-demoLift)*Math.min(1,dt*2.6);
+      if(Math.abs(target-demoLift)<.001) demoLift=target;
+      var e=demoLift*demoLift*(3-2*demoLift); /* smoothstep */
+      sway=(.013*Math.sin(t*1.4)+.006*Math.sin(t*3.1))*e;
+      hipY=.47; shoY=.27; hipX=.5-.015*e+sway; /* weight over the standing foot */
+      kneeL={x:.465+sway*.7,y:.69}; ankL={x:.47,y:.92};
+      /* lifted leg bends at the knee with segment lengths kept: thigh
+         hip(.545,.47)->knee(.69,.64) and shin knee->ankle(.56,.83) match the
+         standing leg's lengths; the sine bow keeps them full mid-transition */
+      kneeR={x:.545+.145*e+Math.sin(e*Math.PI)*.025+sway*.7, y:.69-.05*e};
+      ankR={x:.54+.02*e, y:.92-.09*e};
+      /* left hand rests on the side chair's backrest top; right arm hangs
+         slightly out for balance instead of touching air */
+      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
+      elbowR={x:.665+sway,y:.40}; wristR={x:.705+sway,y:.53};
+    }
+    demoLastT=now;
+    lm[0]={x:hipX+lean,y:shoY-.085,visibility:1};
+    lm[11]={x:hipX-.075+lean,y:shoY,visibility:1};
+    lm[12]={x:hipX+.075+lean,y:shoY,visibility:1};
+    lm[13]=Object.assign({visibility:1},elbowL);
+    lm[14]=Object.assign({visibility:1},elbowR);
+    lm[15]=Object.assign({visibility:1},wristL);
+    lm[16]=Object.assign({visibility:1},wristR);
+    lm[23]={x:hipX-.045,y:hipY,visibility:1};
+    lm[24]={x:hipX+.045,y:hipY,visibility:1};
+    lm[25]=Object.assign({visibility:1},kneeL);
+    lm[26]=Object.assign({visibility:1},kneeR);
+    lm[27]=Object.assign({visibility:1},ankL);
+    lm[28]=Object.assign({visibility:1},ankR);
+    lm[31]=Object.assign({visibility:1},toeL||{x:ankL.x-.02,y:ankL.y+.015});
+    lm[32]=Object.assign({visibility:1},toeR||{x:ankR.x+.02,y:ankR.y+.015});
+    return lm;
+  }
+
+  /* ---------- camera + MediaPipe ---------- */
+  function applySourceUI(){
+    stage.classList.toggle("sync", source==="sync");
+    stage.classList.toggle("stage-live", source!=="none");
+  }
+  function stopCamera(){
+    if(stream){ stream.getTracks().forEach(function(t){t.stop();}); stream=null; }
+    video.srcObject=null;
+    if(source==="sync"){
+      source="none"; landmarks=null; worldLandmarks=null; demoLm=null; drawSkeleton();
+    }
+    stableMs=0; notFullMs=0; fullAnnounced=false; showAutoProgress(null);
+    applySourceUI();
+  }
+  function stopSource(){
+    stopCamera();
+    stopPhoneSensor();
+    refreshStatus();
+  }
+  /* the single entry: camera image + real skeleton, demo in the corner */
+  function enterSync(){
+    source="sync"; demoStart=performance.now();
+    demoLift=0; demoLastT=0; demoLm=null;
+    /* a fresh camera entry arms the auto start: walk back, hold still
+       in frame, and the countdown begins without touching the phone */
+    autoArmed=true; stableMs=0; notFullMs=0; fullAnnounced=false;
+    lastAutoTick=performance.now(); heldCueUntil=0;
+    applySourceUI(); sizeCanvas(); refreshStatus();
+  }
+  function showCamError(msg){
+    var e=$("camError"); e.textContent=msg; e.style.display="block";
+    /* make room for the error line so nothing spills out of the stage */
+    var icon=document.querySelector(".stage-empty svg");
+    if(icon) icon.style.display="none";
+  }
+  /* why the camera failed, in words that point at the real fix.
+     SecurityError in particular is NOT "another app is using the
+     camera": it means this way of opening the page (an embedded /
+     sandboxed view, or a non-secure connection) is not allowed to use
+     the camera at all, so retrying here or closing other apps cannot
+     help — the page has to be opened where camera access is allowed. */
+  function camErrorMessage(err){
+    var name = (err && err.name) || "";
+    if(name==="SecurityError")
+      return "這個開啟方式不允許使用鏡頭（SecurityError），不是鏡頭被其他 App 占用，所以還不能量測。"+
+        "請改用手機瀏覽器（Safari 或 Chrome）開啟這個頁面，允許使用鏡頭後再測；"+
+        "若是在 App 裡開啟，也請到系統設定確認已允許這個 App 使用鏡頭，再按下方按鈕重試。";
+    if(name==="NotAllowedError")
+      return "鏡頭權限被拒絕，所以還不能量測。請在瀏覽器的網站設定（或系統設定裡這個 App 的權限）允許使用鏡頭，再按下方按鈕重試。";
+    if(name==="NotReadableError" || name==="AbortError")
+      return "鏡頭被其他 App 占用或暫時無法讀取，所以還不能量測。請關閉正在使用鏡頭的 App，再按下方按鈕重試。";
+    if(name==="NotFoundError" || name==="OverconstrainedError")
+      return "找不到可用的鏡頭，所以還不能量測。請確認這台裝置有前鏡頭、沒有被停用，再按下方按鈕重試。";
+    if(name==="VideoPlayError")
+      return "鏡頭開了，但畫面播放被擋下，所以還不能量測。請再按一次下方按鈕。";
+    return "鏡頭打不開（"+(name||"未知錯誤")+"），所以還不能量測。請按下方按鈕重試；若一直失敗，改用手機瀏覽器（Safari 或 Chrome）開啟這個頁面再試。";
+  }
+  /* embedded views that may not use the camera can be spotted before
+     asking: a non-secure connection, or a permissions policy that does
+     not delegate the camera to this page */
+  function cameraBlockedByContext(){
+    if(window.isSecureContext===false) return true;
+    try{
+      var pp=document.permissionsPolicy || document.featurePolicy;
+      if(pp && pp.allowsFeature && !pp.allowsFeature("camera")) return true;
+    }catch(e){}
+    return false;
+  }
+  /* the only place getUserMedia is called: the explicit sync button.
+     Never opened silently; on failure we stay here with the reason and
+     the same button retries — there is no camera-less fallback. */
+  function startCamera(){
+    $("camError").style.display="none";
+    if(cameraBlockedByContext()){
+      showCamError(camErrorMessage({name:"SecurityError"})); return;
+    }
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      showCamError("這個瀏覽器不支援鏡頭，無法量測。請換用支援鏡頭的瀏覽器（例如手機的 Safari 或 Chrome），再按下方按鈕重試。"); return;
+    }
+    if(typeof Pose==="undefined"){
+      showCamError("姿勢辨識元件載入失敗，鏡頭還沒開。請檢查網路後重新整理頁面，再按下方按鈕重試。"); return;
+    }
+    var btn = $("btnSyncStart");
+    var btnText = btn.textContent;
+    btn.disabled=true; btn.textContent="開啟中…";
+    /* preferred portrait framing first; if this device cannot honour
+       it, fall back to plainer requests instead of failing outright */
+    var attempts=[
+      {video:{facingMode:"user",width:{ideal:960},height:{ideal:1280}},audio:false},
+      {video:{facingMode:"user"},audio:false},
+      {video:true,audio:false}
+    ];
+    function tryGetUserMedia(i){
+      return navigator.mediaDevices.getUserMedia(attempts[i]).catch(function(err){
+        var name=err && err.name;
+        if(i+1<attempts.length &&
+           (name==="OverconstrainedError" || name==="NotFoundError"))
+          return tryGetUserMedia(i+1);
+        throw err;
+      });
+    }
+    tryGetUserMedia(0)
+    .then(function(s){
+      stream=s; video.srcObject=s;
+      return video.play().catch(function(){
+        /* release the camera again, or our own leftover stream would
+           block the retry as "camera in use" */
+        stopCamera();
+        var e=new Error("video play blocked"); e.name="VideoPlayError";
+        throw e;
+      });
+    }).then(function(){
+      if(!pose){
+        pose=new Pose({locateFile:function(f){ return "https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/"+f; }});
+        pose.setOptions({modelComplexity:1,smoothLandmarks:true,minDetectionConfidence:.5,minTrackingConfidence:.5});
+        pose.onResults(function(res){
+          poseBusy=false;
+          if(res.poseLandmarks){ landmarks=res.poseLandmarks; lastSeenAt=performance.now(); }
+          worldLandmarks=res.poseWorldLandmarks||null;
+        });
+      }
+      btn.disabled=false; btn.textContent=btnText;
+      enterSync();
+      refreshStatus();
+    }).catch(function(err){
+      /* any failure after the stream opened must close it again and
+         leave the error visible on the (not live) stage */
+      if(stream) stopCamera();
+      btn.disabled=false; btn.textContent=btnText;
+      showCamError(camErrorMessage(err));
+    });
+  }
+  /* leaving the item mid-test cancels it without a
+     partial record; age input and session history are untouched either way */
+  function cancelActiveTest(){
+    if(phase!=="running"&&phase!=="waiting"&&phase!=="countdown") return;
+    if(countdownEl.dataset.iv) clearInterval(+countdownEl.dataset.iv);
+    if(phoneCdIv) clearInterval(phoneCdIv); phoneCdIv=null;
+    if(phoneTickIv) clearInterval(phoneTickIv); phoneTickIv=null;
+    releaseWakeLock();
+    countdownEl.classList.remove("show","prep");
+    $("btnStart").hidden=false; $("btnStop").hidden=true;
+    $("btnStop").textContent="停下來";
+    phase="idle"; lostSince=0; stableMs=0; showAutoProgress(null);
+    if("speechSynthesis" in window) try{ speechSynthesis.cancel(); }catch(e){}
+  }
+  $("btnSyncStart").addEventListener("click",function(){
+    if(isPhoneMode()) startPhoneSensor(); else startCamera();
+  });
+
+  /* ---------- test flow (the open ready item decides the mode) ---------- */
+  var MODE_UI={
+    chair:{howto:"howtoChair",title:"做法：30 秒反覆站起坐下",unit:"次",clock:"30.0",clockUnit:"剩下秒數",
+      mainK:"站起次數",midK:"平均一次（秒）",sideK:"有用手扶（次）",sitChair:true},
+    leg:{howto:"howtoLeg",title:"做法：抬起一隻腳站穩",unit:"秒",clock:"0.0",clockUnit:"已站秒數",
+      mainK:"站立秒數",midK:"身體晃動",sideK:"站立腳"},
+    heel:{howto:"howtoHeel",title:"做法：30 秒反覆提踵（墊腳尖）",unit:"次",clock:"30.0",clockUnit:"剩下秒數",
+      mainK:"提踵次數",midK:"平均抬起幅度",sideK:"最高幅度"},
+    side:{howto:"howtoSide",title:"做法：30 秒單邊側抬腿",unit:"次",clock:"30.0",clockUnit:"剩下秒數",
+      mainK:"側抬次數",midK:"最大抬起角度",sideK:"抬起腳"},
+    tandem:{howto:"howtoTandem",title:"做法：前後腳站穩計時",unit:"秒",clock:"0.0",clockUnit:"已站秒數",
+      mainK:"站立秒數",midK:"身體晃動",sideK:"前腳"},
+    knee:{howto:"howtoKnee",title:"做法：30 秒坐姿伸膝（左右交替）",unit:"次",clock:"30.0",clockUnit:"剩下秒數",
+      mainK:"伸直總次數",midK:"左腳／右腳次數",sideK:"最大伸直角度",sitChair:true},
+    toe:{howto:"howtoToe",title:"做法：30 秒反覆勾腳尖",unit:"次",clock:"30.0",clockUnit:"剩下秒數",
+      mainK:"勾腳尖次數",midK:"平均勾起幅度",sideK:"最高幅度"},
+    squat:{howto:"howtoSquat",title:"做法：30 秒扶牆微蹲",unit:"次",clock:"30.0",clockUnit:"剩下秒數",
+      mainK:"微蹲次數",midK:"平均深度（膝角度）",sideK:"最深膝角度"},
+    shift:{howto:"howtoShift",title:"做法：30 秒左右重心轉移",unit:"次",clock:"30.0",clockUnit:"剩下秒數",
+      mainK:"轉移次數",midK:"左／右次數",sideK:"最大移動幅度"},
+    march:{howto:"howtoMarch",title:"做法：30 秒原地踏步",unit:"步",clock:"30.0",clockUnit:"剩下秒數",
+      mainK:"踏步數",midK:"左腳／右腳步數",sideK:"最高抬腿幅度"},
+    tug:{howto:"howtoTug",title:"做法：手機放口袋，起身走 3 公尺轉身回來坐下",unit:"步",clock:"0.0",clockUnit:"已用秒數",
+      mainK:"總秒數",midK:"步數",sideK:"轉身秒數（估計）"},
+    gait:{howto:"howtoGait",title:"做法：手機放口袋，走完量好的距離",unit:"步",clock:"0.0",clockUnit:"已用秒數",
+      mainK:"步速（公尺／秒）",midK:"步頻（步／分）",sideK:"步數"}
+  };
+  function setMode(m){
+    mode=m; phase="idle";
+    var ui=MODE_UI[m];
+    Object.keys(MODE_UI).forEach(function(k){
+      $(MODE_UI[k].howto).hidden = k!==m;
+    });
+    $("testTitle").textContent = ui.title;
+    $("result").className="result"; $("result").innerHTML="";
+    lastResultKind=null; lostSince=0;
+    autoArmed=true; stableMs=0; notFullMs=0; fullAnnounced=false; heldCueUntil=0;
+    $("btnStart").hidden=false; $("btnStop").hidden=true; $("btnStop").textContent="停下來";
+    hudNum.textContent="0";
+    hudUnit.textContent = ui.unit;
+    hudClock.textContent = ui.clock;
+    hudClockUnit.textContent = ui.clockUnit;
+    $("mMainK").textContent = ui.mainK;
+    $("mMidK").textContent  = ui.midK;
+    $("mSideK").textContent = ui.sideK;
+    $("mMain").textContent="–"; $("mMid").textContent="–"; $("mSide").textContent="–";
+    demoStart=performance.now();
+    demoLift=0; demoLastT=0;
+    /* demo backdrop chair matches the item: behind for seated items,
+       beside the model (hand support) for standing items */
+    $("demoChairSit").style.display = ui.sitChair ? "" : "none";
+    $("demoChairSide").style.display = ui.sitChair ? "none" : "";
+    /* phone-sensor items: no camera stage, pocket instructions instead */
+    var phone=isPhoneMode();
+    stage.classList.toggle("phone-stage",phone);
+    $("phoneSetup").hidden=!phone;
+    $("gaitDistField").hidden=mode!=="gait";
+    if(phone){
+      $("phoneSetupText").textContent = mode==="tug"
+        ? "椅子靠牆、往前量 3 公尺做記號、走道淨空。手機音量開大、不要鎖螢幕；按「開始準備」後把手機放進褲子口袋固定好，坐回椅子，聽語音開始。"
+        : "先量好距離、起點終點做記號、走道淨空。手機音量開大、不要鎖螢幕；按「開始準備」後把手機放進褲子口袋固定好，站到起點，聽語音出發。";
+      $("stageEmptyText").textContent = mode==="tug"
+        ? "這一項不用鏡頭：手機放口袋，感測器量起身、走路、轉身、坐下。坐穩不動會自動結束，語音和震動會告訴你完成。"
+        : "這一項不用鏡頭：手機放口袋，感測器數步伐和時間，換算步速。走到終點停下站穩會自動結束。";
+      $("signalText").textContent="感測器還沒開啟。按下下方按鈕後，晃一下手機，這條 bar 會跟著動，就表示收得到訊號。";
+      $("signalBar").style.width="0";
+      renderPhonePhases("calibrating");
+    }else{
+      $("stageEmptyText").textContent="手機靠牆或放在桌上，退到約 2–3 公尺外。全身入鏡、保持不動 2 秒，會自動倒數 8 秒開始，倒數時再就定位；示範在角落小窗，跟著做就好。";
+    }
+    /* a previous item's camera/sensor error must not leak into this one */
+    $("camError").style.display="none";
+    var stageIcon=document.querySelector(".stage-empty svg");
+    if(stageIcon) stageIcon.style.display="";
+    $("btnSyncStart").textContent=phone?"開啟手機感測開始":"開啟鏡頭開始";
+    $("privacyLine").textContent=phone
+      ? "感測資料只在手機上處理，不上傳；不用開鏡頭，按下才讀感測器。"
+      : "影像只在手機上處理，不上傳；按下才開鏡頭。";
+    refreshStatus();
+  }
+
+  /* one countdown for both entries: auto (8s, time to walk back and
+     sit/stand ready) and the manual button (3s, person already placed,
+     e.g. a helper pressed it). Cancellable via 取消倒數; at zero the
+     test only begins if the person is clearly seen with feet in frame,
+     otherwise it falls back to waiting for stable framing and retries
+     by itself — it never starts blind and never leaves a record. */
+  function startCountdown(seconds, isAuto){
+    if(phase==="countdown"||phase==="running"||phase==="waiting") return;
+    $("result").className="result"; $("result").innerHTML="";
+    lastResultKind=null;
+    phase="countdown"; lostSince=0; stableMs=0; showAutoProgress(null);
+    $("btnStart").hidden=true;
+    var stop=$("btnStop"); stop.hidden=false; stop.textContent="取消倒數";
+    var prep = prepText();
+    var n=seconds;
+    $("countdownNum").textContent=n;
+    $("countdownLabel").textContent="秒後開始，"+prep;
+    countdownEl.classList.add("show");
+    countdownEl.classList.toggle("prep", seconds>3);
+    setCue("倒數 "+n+" 秒，"+prep+"，不用碰手機");
+    speak(isAuto
+      ? "全身入鏡，"+seconds+"秒後開始，"+prep
+      : "準備，"+prep+"。三");
+    var iv=setInterval(function(){
+      n--;
+      if(n>0){
+        $("countdownNum").textContent=n;
+        if(n<=3) speak(String(n));
+        var seenNow = landmarks && (performance.now()-lastSeenAt<1200);
+        if(seenNow) setCue("倒數 "+n+" 秒，"+prep);
+      }else{
+        clearInterval(iv);
+        countdownEl.classList.remove("show","prep");
+        if(readyToBegin()) beginTest();
+        else abortCountdown();
+      }
+    },1000);
+    countdownEl.dataset.iv=iv;
+  }
+  function abortCountdown(){
+    phase="idle"; stableMs=0; notFullMs=0;
+    autoArmed=true; fullAnnounced=false; /* fix framing, it retries itself */
+    $("btnStart").hidden=false; $("btnStop").hidden=true;
+    $("btnStop").textContent="停下來";
+    var seen = !!(landmarks && (performance.now()-lastSeenAt<1200));
+    var issue=framingIssue(seen);
+    setCue("還沒準備好，沒有開始："+issue.long+"。全身入鏡保持不動，會重新自動倒數", true);
+    heldCueUntil=performance.now()+4500;
+    speak("還沒準備好，請回到畫面裡，全身入鏡");
+    refreshStatus();
+  }
+  $("btnStart").addEventListener("click",function(){
+    if(isPhoneMode()){ startPhoneCountdown(); return; }
+    if(source==="none") return;
+    if(!fullBodyInFrame()){
+      var seen = !!(landmarks && (performance.now()-lastSeenAt<1200));
+      var issue=framingIssue(seen);
+      setCue(issue.long+"，全身入鏡保持不動就會自動倒數", true);
+      heldCueUntil=performance.now()+3000;
+      speak(issue.long);
+      return;
+    }
+    startCountdown(3, false);
+  });
+  $("btnStop").addEventListener("click",function(){
+    if(isPhoneMode()){
+      if(phase==="countdown") cancelPhoneCountdown();
+      else if(phase==="running" && phoneTest){
+        phoneTest.manualStop(performance.now()); endPhoneTest();
+      }
+      return;
+    }
+    endTest(false);
+  });
+
+  function beginTest(){
+    var now=performance.now();
+    lostSince=0; $("btnStop").textContent="停下來";
+    if(mode==="chair"){
+      chair=freshChair(); chair.t0=now; chair.lastRepAt=now;
+      phase="running";
+      setCue("開始！站起來、坐下，反覆做");
+      speak("開始");
+    }else if(mode==="heel"){
+      heel=freshHeel(); heel.t0=now; heel.lastRepAt=now;
+      phase="running";
+      setCue("開始！腳跟抬起、停一下、慢慢放下");
+      speak("開始");
+    }else if(mode==="side"){
+      side=freshSide(); side.t0=now; side.lastRepAt=now;
+      phase="running";
+      setCue("開始！同一隻腳向側邊慢慢抬起、放下");
+      speak("開始");
+    }else if(mode==="knee"){
+      knee=freshKnee(); knee.t0=now; knee.lastRepAt=now;
+      phase="running";
+      setCue("開始！左右腳交替慢慢伸直、停一下、放下");
+      speak("開始");
+    }else if(mode==="toe"){
+      toe=freshToe(); toe.t0=now; toe.lastRepAt=now;
+      phase="running";
+      setCue("開始！腳掌先貼地一下，再把腳尖勾起來");
+      speak("開始，腳掌先貼地");
+    }else if(mode==="squat"){
+      squat=freshSquat(); squat.t0=now; squat.lastRepAt=now;
+      phase="running";
+      setCue("開始！慢慢蹲一小段，再站直");
+      speak("開始");
+    }else if(mode==="shift"){
+      shift=freshShift(); shift.t0=now; shift.lastRepAt=now;
+      phase="running";
+      setCue("開始！慢慢把重心移到一隻腳，再換邊");
+      speak("開始");
+    }else if(mode==="march"){
+      march=freshMarch(); march.t0=now; march.lastRepAt=now;
+      phase="running";
+      setCue("開始！原地交替抬腿踏步");
+      speak("開始");
+    }else if(mode==="tandem"){
+      tandem=freshTandem(); tandem.waitStart=now;
+      phase="waiting";
+      setCue("前腳跟貼著後腳尖站穩，計時就會開始");
+      speak("前後腳站穩");
+    }else{
+      leg=freshLeg(); leg.waitStart=now;
+      phase="waiting";
+      setCue("抬起一隻腳，計時就會開始");
+      speak("抬起一隻腳");
+    }
+  }
+
+  function endTest(completed){
+    if(countdownEl.dataset.iv) clearInterval(+countdownEl.dataset.iv);
+    countdownEl.classList.remove("show","prep");
+    $("btnStart").hidden=false; $("btnStop").hidden=true;
+    $("btnStop").textContent="停下來";
+    if(phase==="countdown"){
+      /* explicit cancel: stay disarmed while the person remains in
+         frame, so cancelling is not immediately undone by auto start */
+      phase="idle"; autoArmed=false; stableMs=0; notFullMs=0;
+      setCue("已取消倒數。按「開始測驗」，或走出畫面再回來入鏡");
+      heldCueUntil=performance.now()+4500;
+      speak("已取消倒數");
+      refreshStatus(); return;
+    }
+    phase="done";
+    autoArmed=false; stableMs=0; notFullMs=0; /* no surprise restart */
+    if(mode==="chair" && chair) finishChair(completed);
+    if(mode==="leg" && leg) finishLeg(completed);
+    if(mode==="heel" && heel) finishHeel(completed);
+    if(mode==="side" && side) finishSide(completed);
+    if(mode==="tandem" && tandem) finishTandem(completed);
+    if(mode==="knee" && knee) finishKnee(completed);
+    if(mode==="toe" && toe) finishToe(completed);
+    if(mode==="squat" && squat) finishSquat(completed);
+    if(mode==="shift" && shift) finishShift(completed);
+    if(mode==="march" && march) finishMarch(completed);
+    refreshStatus();
+  }
+
+  /* ---------- mid-test visibility: brief loss pauses the clock,
+     >3s without the full body voids the attempt (no record, no verdict) ---------- */
+  function voidTest(){
+    if(countdownEl.dataset.iv) clearInterval(+countdownEl.dataset.iv);
+    countdownEl.classList.remove("show","prep");
+    $("btnStart").hidden=false; $("btnStop").hidden=true;
+    $("btnStop").textContent="停下來";
+    phase="done"; lostSince=0; lastResultKind=null;
+    autoArmed=false; stableMs=0; notFullMs=0;
+    var box=$("result");
+    box.className="result show watch";
+    box.innerHTML='<p class="headline">這次作廢，沒有留下紀錄</p>'+
+      '<p>測驗中超過 3 秒看不到你的全身，數字不完整，所以不做同齡判定、'+
+      '也不進個人趨勢。走出畫面再回來全身入鏡、保持不動，會重新自動倒數。</p>';
+   
+    setCue("這次作廢，回到框裡重新開始", true);
+    speak("這次作廢，請回到畫面裡重新開始");
+    refreshStatus();
+  }
+  function checkTestVisibility(now){
+    if(source!=="sync") return true;
+    /* countdown is exempt: walking back / sitting down during the 8s
+       prep must not void anything; readyToBegin() gates at zero */
+    if(phase!=="running"&&phase!=="waiting") return true;
+    var ok = (now-lastSeenAt<1200) && fullBodyInFrame();
+    if(ok){
+      if(lostSince){
+        var shift=now-lostSince; lostSince=0;
+        /* pause every test clock by the lost interval, whichever item */
+        [chair,leg,heel,side,tandem,knee,toe,squat,shift,march].forEach(function(t){
+          if(!t) return;
+          if(t.t0) t.t0+=shift;
+          if(t.lastRepAt) t.lastRepAt+=shift;
+          if(t.waitStart) t.waitStart+=shift;
+          if(t.holdSince) t.holdSince+=shift;
+          if(t.downSince) t.downSince+=shift;
+        });
+        setCue(mode==="chair" ? "回來了，繼續站起坐下"
+          : mode==="heel" ? "回來了，繼續提踵"
+          : mode==="side" ? "回來了，繼續側抬腿"
+          : mode==="knee" ? "回來了，繼續伸膝"
+          : mode==="toe" ? "回來了，繼續勾腳尖"
+          : mode==="squat" ? "回來了，繼續微蹲"
+          : mode==="shift" ? "回來了，繼續重心轉移"
+          : mode==="march" ? "回來了，繼續踏步"
+          : "回來了，繼續站穩");
+      }
+      return true;
+    }
+    if(!lostSince) lostSince=now;
+    if(now-lostSince>3000){ voidTest(); return false; }
+    if(now-lostSince>700) setCue("看不到你了，回到框裡，不然這次會作廢", true);
+    return false;
+  }
+
+  /* ---------- chair analysis ---------- */
+  function analyzeChair(now){
+    var ka=kneeAngle();
+    var elapsed=(now-chair.t0)/1000, remain=Math.max(0,30-elapsed);
+    hudClock.textContent=remain.toFixed(1);
+    hudNum.textContent=chair.reps;
+    if(remain<=0){ endTest(true); return; }
+    if(remain<5.05 && remain>4.95) speak("剩下五秒");
+
+    if(ka<112){ /* seated */
+      if(chair.state==="rising"||chair.state==="standing") setCue("坐好了，再站起來");
+      chair.state="seated"; chair.handThisRep=false;
+    }else if(ka>152){ /* fully standing */
+      if(chair.state==="seated"||chair.state==="rising"){
+        if(now-chair.lastRepAt>700){
+          chair.reps++;
+          chair.repTimes.push((now-chair.lastRepAt)/1000);
+          chair.lastRepAt=now;
+          if(chair.handThisRep) chair.handReps++;
+          hudNum.textContent=chair.reps;
+          speak(String(chair.reps));
+          setCue(chair.handThisRep ? "第 "+chair.reps+" 次（手有扶，試著抱胸）" : "第 "+chair.reps+" 次，很好，坐下再來");
+        }
+      }
+      chair.state="standing";
+    }else{
+      if(chair.state==="seated"){ chair.state="rising"; chair.riseStart=now; }
+      /* hands below hips while rising = pushing on thighs/chair */
+      var hip=mid(pt(23),pt(24)), wl=pt(15), wr=pt(16);
+      if(chair.state==="rising" && ((wl&&wl.y>hip.y+0.02)||(wr&&wr.y>hip.y+0.02))){
+        chair.handThisRep=true;
+      }
+    }
+    $("mMain").textContent=chair.reps;
+    $("mMid").textContent=chair.repTimes.length
+      ? (chair.repTimes.reduce(function(a,b){return a+b;},0)/chair.repTimes.length).toFixed(1) : "–";
+    $("mSide").textContent=chair.handReps;
+  }
+  function finishChair(completed, rerender){
+    var reps=chair.reps, ready=hasAgeProfile();
+    if(!rerender){
+      chair.elapsed=Math.min(30,(performance.now()-chair.t0)/1000);
+      chair.completedFlag=completed;
+    }else completed=chair.completedFlag;
+    var elapsed=chair.elapsed, incomplete=!completed, hand=chair.handReps>0;
+    var th=ready?threshold():null, p=ready?profile():null;
+    hudClock.textContent=completed?"0.0":Math.max(0,30-elapsed).toFixed(1);
+    hudNum.textContent=reps;
+    /* a verdict needs all conditions: real camera, full 30s, arms crossed */
+    var canJudge = ready && completed && !hand;
+    var verdict=null, vClass=null;
+    if(canJudge){
+      if(reps>th.hi){ verdict="優於同齡參考"; vClass="high"; }
+      else if(reps>=th.lo-1){ verdict="接近同齡參考"; vClass="near"; }
+      else { verdict="低於同齡參考"; vClass="low"; }
+    }
+    var avg=chair.repTimes.length
+      ? (chair.repTimes.reduce(function(a,b){return a+b;},0)/chair.repTimes.length).toFixed(1) : null;
+    var box=$("result");
+    box.className="result show "+(!ready?"neutral":
+      incomplete||hand||vClass==="low"?"watch":"good");
+    var html='<p class="headline"><span class="sync-tag">示範＋鏡頭</span>'+
+      (completed ? "30 秒站起了 "+reps+" 次"
+                 : "未測滿："+elapsed.toFixed(1)+" 秒站起了 "+reps+" 次")+'</p>';
+    html+='<div class="layer"><h3>原始量測</h3><p>'+reps+' 次'+
+      (avg?'，平均一次 '+avg+' 秒':'')+
+      (hand?'，其中 '+chair.handReps+' 次有用手扶':'，全程雙手抱胸')+
+      (incomplete?'。這次在 '+elapsed.toFixed(1)+' 秒提早停止，未測滿 30 秒':'')+
+      '。這筆是跟著示範做、由鏡頭量測你的動作，列為正式紀錄。</p></div>';
+    if(!ready){
+      html+=setupPromptLayer("同齡對照");
+    }else if(incomplete){
+      html+='<div class="layer"><h3>同齡對照</h3><p>未測滿 30 秒，不做同齡判定'+
+        '<span class="verdict none">不判定</span></p>'+
+        '<p>門檻是 30 秒內能站起的次數，提早停止的次數不能直接比。'+
+        '測滿 30 秒後才會判定。</p>'+clampedNote(p)+'</div>';
+    }else if(hand){
+      html+='<div class="layer"><h3>同齡對照</h3><p>'+p.bandLabel+'門檻 '+th.text+
+        ' 是雙手抱胸的標準；這次有 '+chair.handReps+' 次手扶，條件不同，'+
+        '不直接判定優於／接近／低於同齡'+
+        '<span class="verdict none">手扶，不判定</span></p>'+
+        '<p>先扶著練是對的起步：每天 2 組、每組 8–10 次，力氣變好後試著雙手抱胸，'+
+        '那時再跟門檻比。</p>'+clampedNote(p)+'</div>';
+    }else{
+      html+='<div class="layer"><h3>同齡對照</h3><p>'+p.bandLabel+'門檻 '+th.text+
+        '<span class="verdict '+vClass+'">'+verdict+'</span></p>';
+      if(reps===0)
+        html+="<p>這次沒有數到站起。確認椅子靠牆、全身入鏡、站直時膝蓋打直，再試一次。</p>";
+      else if(vClass==="high")
+        html+="<p>腿力維持得不錯。保持每週幾次的椅子起身練習，下次挑戰多 1 次。</p>";
+      else if(vClass==="near")
+        html+="<p>已經在門檻附近。每天 2 組、每組 8–10 次慢慢練，練一段時間後再測一次。</p>";
+      else
+        html+="<p>先從扶著椅子練起：每天 2 組、每組 8–10 次，力氣變好後再試著雙手抱胸。低於門檻不代表生病，只表示腿力值得加強。</p>";
+      html+=clampedNote(p)+'</div>';
+    }
+    var trend;
+    if(incomplete)
+      trend="未測滿的結果會列入紀錄並標示，但不進個人趨勢；測滿 30 秒才跟自己比。";
+    else if(hand)
+      trend="這次有手扶，已列入紀錄並標示手扶次數；條件與抱胸不同，不跟抱胸紀錄直接比趨勢。";
+    else{
+      if(!rerender) lastTrend=trendText("chair",reps,"次",null,true);
+      trend=lastTrend;
+    }
+    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    box.innerHTML=html;
+   
+    if(rerender) return;
+    lastResultKind="chair"; lastResultCompleted=completed;
+    speak(incomplete ? "已停止，未測滿三十秒，站起了"+reps+"次"
+        : "完成，三十秒站起了"+reps+"次");
+    setCue(incomplete ? "未測滿，這次不判定；準備好再測滿 30 秒"
+        : "完成！看看結果，測完回清單選下一項");
+    if(completed||reps>0)
+      addHistory(completed?"椅子起身 30 秒":"椅子起身（未測滿）",
+        reps+" 次"+(hand?"（手扶 "+chair.handReps+"）":"")+
+        (incomplete?"（未測滿 "+elapsed.toFixed(1)+" 秒）":""),
+        "chair", reps, null, completed&&!hand);
+    renderItemHistory(); renderSession();
+  }
+
+  /* ---------- single-leg analysis ---------- */
+  function liftedSide(){
+    var la=pt(27), ra=pt(28), hip=mid(pt(23),pt(24));
+    var legLen=Math.max(.2, Math.abs(la.y-hip.y));
+    var diff=la.y-ra.y; /* positive: right foot higher (smaller y) */
+    var need=Math.max(.045, legLen*.12);
+    if(diff>need) return "right";   /* standing on left */
+    if(-diff>need) return "left";   /* standing on right */
+    return null;
+  }
+  function swayLabel(xs){
+    if(xs.length<10) return "–";
+    var mn=Math.min.apply(null,xs), mx=Math.max.apply(null,xs), range=mx-mn;
+    return range<0.02 ? "很穩" : range<0.045 ? "輕微晃" : "晃較大";
+  }
+  function analyzeLeg(now){
+    var lifted=liftedSide();
+    if(phase==="waiting"){
+      hudClock.textContent="0.0"; hudNum.textContent="0";
+      if(lifted){
+        leg.side = lifted==="right" ? "左腳" : "右腳";
+        leg.t0=now; leg.hipXs=[]; leg.downSince=0;
+        phase="running";
+        setCue("計時中，眼睛看前方，呼吸放鬆");
+        speak("開始計時");
+      }
+      return;
+    }
+    var secs=(now-leg.t0)/1000;
+    leg.seconds=secs;
+    hudClock.textContent=secs.toFixed(1);
+    hudNum.textContent=Math.floor(secs);
+    var hip=mid(pt(23),pt(24));
+    leg.hipXs.push(hip.x);
+    if(leg.hipXs.length>900) leg.hipXs.shift();
+    $("mMain").textContent=secs.toFixed(1);
+    $("mMid").textContent=swayLabel(leg.hipXs);
+    $("mSide").textContent=leg.side;
+    if(secs>=30){ setCue("30 秒到了，腳可以放下了"); endTest(true); return; }
+    if(!lifted){
+      if(!leg.downSince) leg.downSince=now;
+      else if(now-leg.downSince>450){ endTest(true); }
+    }else leg.downSince=0;
+  }
+  function finishLeg(completed, rerender){
+    var secs=leg.seconds||0, ready=hasAgeProfile();
+    if(!rerender) leg.completedFlag=completed;
+    else completed=leg.completedFlag;
+    var manualStop=!completed && secs>=1;
+    hudClock.textContent=secs.toFixed(1);
+    hudNum.textContent=Math.floor(secs);
+    var p=ready?profile():null;
+    var verdict, vClass, advice;
+    if(secs>=20){ verdict="平衡很穩"; vClass="high";
+      advice="可以挑戰手離開椅子，或左右腳都做到 20 秒以上。"; }
+    else if(secs>=10){ verdict="達到起步目標"; vClass="near";
+      advice="不錯的起點。每天扶著椅子練幾次，目標慢慢拉長到 20–30 秒，記得左右腳都要練。"; }
+    else { verdict="還在起步階段"; vClass="low";
+      advice="先扶著椅子練：每天每腳 3 次、每次盡量站滿，站不穩就放下休息。秒數會隨練習慢慢變長。"; }
+    var box=$("result");
+    box.className="result show "+(!ready?"neutral":
+      manualStop||secs<1||vClass==="low"?"watch":"good");
+    var html='<p class="headline"><span class="sync-tag">示範＋鏡頭</span>'+
+      (secs<1 ? "還沒站穩就結束了"
+              : (leg.side||"單腳")+"站了 "+secs.toFixed(1)+" 秒"+
+                (manualStop?"（手動結束）":""))+'</p>';
+    html+='<div class="layer"><h3>原始量測</h3><p>'+secs.toFixed(1)+' 秒，身體晃動：'+
+      swayLabel(leg.hipXs)+
+      (manualStop?'。這次是手動結束、腳還沒落地，秒數只是下限':'')+
+      '。這筆是跟著示範做、由鏡頭量測你的動作，列為正式紀錄。</p></div>';
+    if(!ready){
+      html+=setupPromptLayer("同齡對照");
+    }else if(secs<1){
+      html+='<div class="layer"><h3>同齡對照（一般練習目標）</h3>'+
+        '<p>腳還沒抬穩就結束了，不做判定。手輕扶椅背、眼睛看前方固定一點，再試一次。</p>'+
+        clampedNote(p)+'</div>';
+    }else if(manualStop){
+      html+='<div class="layer"><h3>同齡對照（一般練習目標）</h3>'+
+        '<p>手動結束時腳還沒落地，'+secs.toFixed(1)+' 秒只是下限，不做判定'+
+        '<span class="verdict none">不判定</span></p>'+
+        '<p>下次站到腳落地為止，秒數才完整。</p>'+clampedNote(p)+'</div>';
+    }else{
+      html+='<div class="layer"><h3>同齡對照（一般練習目標）</h3><p>'+
+        (p.clamped
+          ? p.outLabel+"，超出 65–79 歲常模範圍，借用 "+p.bandLabel+" 說明。"
+          : "你是 "+p.bandLabel+"。")+
+        '單腳站目前沒有像椅子起身那樣男女分開的同齡常模，這一層先用一般練習目標對照：10 秒起步、20 秒算穩、30 秒封頂'+
+        '<span class="verdict '+vClass+'">'+verdict+'</span></p>';
+      html+="<p>"+advice+"</p>";
+      html+="<p>單腳站秒數每天浮動大，這一項看個人趨勢比跟別人比更準。</p></div>";
+    }
+    var trend;
+    if(secs<1)
+      trend="站滿 1 秒以上才會留下紀錄。";
+    else if(manualStop)
+      trend="手動結束的結果會列入紀錄並標示，但秒數只是下限，不進個人趨勢。";
+    else{
+      if(!rerender) lastTrend=trendText("leg",secs,"秒",leg.side,true);
+      trend=lastTrend;
+    }
+    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    box.innerHTML=html;
+   
+    if(rerender) return;
+    lastResultKind="leg"; lastResultCompleted=completed;
+    if(secs>=1) speak("完成，站了"+Math.round(secs)+"秒");
+    setCue("完成！換另一隻腳試試，或回清單選下一項");
+    if(secs>=1)
+      addHistory("單腳站（"+leg.side+"）",
+        secs.toFixed(1)+" 秒"+(manualStop?"（手動結束）":""),
+        "leg", secs, leg.side, completed);
+    renderItemHistory(); renderSession();
+  }
+
+  /* ---------- shared result layer for items without age/sex norms:
+     judged against a general practice target, and said so plainly,
+     never dressed up as a same-age norm ---------- */
+  function practiceLayer(ready,p,state,verdict,vClass,advice){
+    if(!ready) return setupPromptLayer("同齡對照");
+    if(state==="incomplete")
+      return '<div class="layer"><h3>同齡對照（一般練習目標）</h3>'+
+        '<p>未測滿 30 秒，不做判定<span class="verdict none">不判定</span></p>'+
+        '<p>目標是 30 秒內的表現，提早停止的數字不能直接比。測滿 30 秒後才會判定。</p>'+
+        clampedNote(p)+'</div>';
+    if(state==="manual")
+      return '<div class="layer"><h3>同齡對照（一般練習目標）</h3>'+
+        '<p>手動結束時還沒站不穩，秒數只是下限，不做判定'+
+        '<span class="verdict none">不判定</span></p>'+
+        '<p>下次站到腳分開為止，秒數才完整。</p>'+clampedNote(p)+'</div>';
+    if(state==="zero")
+      return '<div class="layer"><h3>同齡對照（一般練習目標）</h3>'+
+        '<p>這次沒有數到完整動作，不做判定。確認全身入鏡、腳沒有被家具擋住，'+
+        '動作幅度大一點、放慢一點，再試一次。</p>'+clampedNote(p)+'</div>';
+    return '<div class="layer"><h3>同齡對照（一般練習目標）</h3><p>'+
+      (p.clamped
+        ? p.outLabel+"，超出 65–79 歲常模範圍，借用 "+p.bandLabel+" 說明。"
+        : "你是 "+p.bandLabel+"。")+
+      '這一項目前沒有像椅子起身那樣男女分開的同齡常模，這一層先用一般練習目標對照'+
+      '<span class="verdict '+vClass+'">'+verdict+'</span></p>'+
+      '<p>'+advice+'</p></div>';
+  }
+  function avgOf(xs){
+    return xs.length ? xs.reduce(function(a,b){return a+b;},0)/xs.length : 0;
+  }
+
+  /* ---------- heel raise analysis (30s reps + lift height) ---------- */
+  function heelRatio(){
+    /* ankle-toe vertical gap over leg length: flat foot is small,
+       heels raised lifts the ankle away from the planted toes */
+    var hip=mid(pt(23),pt(24));
+    var legLen=Math.max(.15,((pt(27).y-hip.y)+(pt(28).y-hip.y))/2);
+    var gap=((pt(31).y-pt(27).y)+(pt(32).y-pt(28).y))/2;
+    return gap/legLen;
+  }
+  function heelHeightLabel(r){
+    return r>=0.11 ? "明顯" : r>=0.08 ? "中等" : "小幅";
+  }
+  function analyzeHeel(now){
+    var elapsed=(now-heel.t0)/1000, remain=Math.max(0,30-elapsed);
+    hudClock.textContent=remain.toFixed(1);
+    hudNum.textContent=heel.reps;
+    if(remain<=0){ endTest(true); return; }
+    if(remain<5.05 && remain>4.95) speak("剩下五秒");
+    var r=heelRatio();
+    if(heel.state==="down"){
+      if(r>0.075 && now-heel.lastRepAt>700){
+        heel.state="up"; heel.peak=r; heel.reps++;
+        heel.repTimes.push((now-heel.lastRepAt)/1000);
+        heel.lastRepAt=now;
+        hudNum.textContent=heel.reps;
+        speak(String(heel.reps));
+        setCue("第 "+heel.reps+" 次，停一下，慢慢放下");
+      }
+    }else{
+      heel.peak=Math.max(heel.peak,r);
+      if(r<0.05){
+        heel.state="down"; heel.heights.push(heel.peak); heel.peak=0;
+        setCue("放好了，再抬起來");
+      }
+    }
+    var hs=heel.heights.concat(heel.state==="up"?[heel.peak]:[]);
+    $("mMain").textContent=heel.reps;
+    $("mMid").textContent=hs.length
+      ? heelHeightLabel(avgOf(hs))+"（"+Math.round(avgOf(hs)*100)+"%）" : "–";
+    $("mSide").textContent=hs.length
+      ? heelHeightLabel(Math.max.apply(null,hs))+"（"+Math.round(Math.max.apply(null,hs)*100)+"%）" : "–";
+  }
+  function finishHeel(completed, rerender){
+    var reps=heel.reps, ready=hasAgeProfile();
+    if(!rerender){
+      heel.elapsed=Math.min(30,(performance.now()-heel.t0)/1000);
+      heel.completedFlag=completed;
+    }else completed=heel.completedFlag;
+    var elapsed=heel.elapsed, incomplete=!completed;
+    var hs=heel.heights.concat(heel.state==="up"&&heel.peak?[heel.peak]:[]);
+    var avgH=avgOf(hs);
+    hudClock.textContent=completed?"0.0":Math.max(0,30-elapsed).toFixed(1);
+    hudNum.textContent=reps;
+    var p=ready?profile():null, verdict, vClass, advice;
+    if(reps>=18 && avgH>=0.075){ verdict="達到練習目標"; vClass="high";
+      advice="30 秒 18 次以上、抬起幅度也夠，小腿推蹬力維持得不錯。保持每週幾次，下次挑戰放下更慢一點。"; }
+    else if(reps>=10){ verdict="接近練習目標"; vClass="near";
+      advice="已經接近目標。每天扶著椅子做 2 組、每組 10–15 次，抬到最高點停一下，慢慢拉長到 30 秒 18 次。"; }
+    else { verdict="還在起步階段"; vClass="low";
+      advice="先扶穩慢慢練：每天 2 組、每組 8–10 次，幅度小沒關係，腳跟有離地、放下有控制就是進步。"; }
+    var box=$("result");
+    box.className="result show "+(!ready?"neutral":
+      incomplete||reps===0||vClass==="low"?"watch":"good");
+    var html='<p class="headline"><span class="sync-tag">示範＋鏡頭</span>'+
+      (completed ? "30 秒提踵 "+reps+" 次"
+                 : "未測滿："+elapsed.toFixed(1)+" 秒提踵 "+reps+" 次")+'</p>';
+    html+='<div class="layer"><h3>原始量測</h3><p>'+reps+' 次'+
+      (hs.length?'，平均抬起幅度 '+heelHeightLabel(avgH)+
+        '（約相對腿長 '+Math.round(avgH*100)+'%），最高 '+
+        Math.round(Math.max.apply(null,hs)*100)+'%':'')+
+      (incomplete?'。這次在 '+elapsed.toFixed(1)+' 秒提早停止，未測滿 30 秒':'')+
+      '。手輕扶是這一項的標準做法。這筆是跟著示範做、由鏡頭量測你的動作，列為正式紀錄。</p></div>';
+    html+=practiceLayer(ready,p,
+      incomplete?"incomplete":reps===0?"zero":"ok",verdict,vClass,advice);
+    var trend;
+    if(incomplete)
+      trend="未測滿的結果會列入紀錄並標示，但不進個人趨勢；測滿 30 秒才跟自己比。";
+    else if(reps===0)
+      trend="沒有數到完整提踵，這次不進個人趨勢。";
+    else{
+      if(!rerender) lastTrend=trendText("heelraise",reps,"次",null,true);
+      trend=lastTrend;
+    }
+    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    box.innerHTML=html;
+   
+    if(rerender) return;
+    lastResultKind="heel"; lastResultCompleted=completed;
+    speak(incomplete ? "已停止，未測滿三十秒，提踵"+reps+"次"
+        : "完成，三十秒提踵"+reps+"次");
+    setCue(incomplete ? "未測滿，這次不判定；準備好再測滿 30 秒"
+        : "完成！看看結果，測完回清單選下一項");
+    if(completed||reps>0)
+      addHistory(completed?"扶椅提踵 30 秒":"扶椅提踵（未測滿）",
+        reps+" 次"+(hs.length?"（幅度"+heelHeightLabel(avgH)+"）":"")+
+        (incomplete?"（未測滿 "+elapsed.toFixed(1)+" 秒）":""),
+        "heelraise", reps, null, completed&&reps>0);
+    renderItemHistory(); renderSession();
+  }
+
+  /* ---------- side leg raise analysis (30s, one side, max angle) ---------- */
+  function legAbduction(hipIdx,ankIdx){
+    var h=pt(hipIdx), a=pt(ankIdx);
+    return Math.atan2(Math.abs(a.x-h.x), Math.max(.05,a.y-h.y))*180/Math.PI;
+  }
+  function analyzeSide(now){
+    var elapsed=(now-side.t0)/1000, remain=Math.max(0,30-elapsed);
+    hudClock.textContent=remain.toFixed(1);
+    hudNum.textContent=side.reps;
+    if(remain<=0){ endTest(true); return; }
+    if(remain<5.05 && remain>4.95) speak("剩下五秒");
+    var angL=legAbduction(23,27), angR=legAbduction(24,28);
+    var liftedLeft=angL>=angR;
+    var ang=liftedLeft?angL:angR, label=liftedLeft?"左腳":"右腳";
+    var ankleDiff=Math.abs(pt(27).y-pt(28).y);
+    if(side.state==="down"){
+      if(ang>18 && ankleDiff>0.02 && now-side.lastRepAt>800){
+        if(!side.side) side.side=label;
+        if(label===side.side){
+          side.state="up"; side.peak=ang; side.reps++;
+          side.repTimes.push((now-side.lastRepAt)/1000);
+          side.lastRepAt=now;
+          hudNum.textContent=side.reps;
+          speak(String(side.reps));
+          setCue("第 "+side.reps+" 次，身體保持直立，慢慢放下");
+        }else{
+          setCue("這一輪先測"+side.side+"，換邊等下一輪", true);
+        }
+      }else if(ankleDiff>0.06 && ang<12){
+        setCue("向側邊抬，不要向前踢", true);
+      }
+    }else{
+      var cur=side.side==="左腳"?angL:angR;
+      side.peak=Math.max(side.peak,cur);
+      side.maxAngle=Math.max(side.maxAngle,side.peak);
+      if(cur<9){
+        side.state="down"; side.angles.push(side.peak); side.peak=0;
+        setCue("放好了，再向側邊抬起來");
+      }
+    }
+    $("mMain").textContent=side.reps;
+    $("mMid").textContent=side.maxAngle?Math.round(side.maxAngle)+"°":"–";
+    $("mSide").textContent=side.side||"–";
+  }
+  function finishSide(completed, rerender){
+    var reps=side.reps, ready=hasAgeProfile();
+    if(!rerender){
+      side.elapsed=Math.min(30,(performance.now()-side.t0)/1000);
+      side.completedFlag=completed;
+    }else completed=side.completedFlag;
+    var elapsed=side.elapsed, incomplete=!completed;
+    var maxA=Math.max(side.maxAngle,side.peak||0);
+    hudClock.textContent=completed?"0.0":Math.max(0,30-elapsed).toFixed(1);
+    hudNum.textContent=reps;
+    var p=ready?profile():null, verdict, vClass, advice;
+    if(reps>=12 && maxA>=25){ verdict="達到練習目標"; vClass="high";
+      advice="30 秒 12 次以上、角度也抬得開，臀部外側肌群有在出力。記得另一邊也要測，兩邊接近比較好。"; }
+    else if(reps>=7){ verdict="接近練習目標"; vClass="near";
+      advice="已經接近目標。每天每邊 2 組、每組 8–12 次，抬起放下都放慢，身體不要側彎代償。"; }
+    else { verdict="還在起步階段"; vClass="low";
+      advice="先扶穩小幅度練：每天每邊 2 組、每組 6–8 次，抬不高沒關係，穩穩放下、身體不歪就是進步。"; }
+    var box=$("result");
+    box.className="result show "+(!ready?"neutral":
+      incomplete||reps===0||vClass==="low"?"watch":"good");
+    var html='<p class="headline"><span class="sync-tag">示範＋鏡頭</span>'+
+      (completed ? (side.side||"單邊")+"側抬 "+reps+" 次（30 秒）"
+                 : "未測滿："+elapsed.toFixed(1)+" 秒"+(side.side||"")+"側抬 "+reps+" 次")+'</p>';
+    html+='<div class="layer"><h3>原始量測</h3><p>'+reps+' 次'+
+      (side.side?'，抬起腳：'+side.side:'')+
+      (maxA?'，最大抬起角度約 '+Math.round(maxA)+'°':'')+
+      (incomplete?'。這次在 '+elapsed.toFixed(1)+' 秒提早停止，未測滿 30 秒':'')+
+      '。手輕扶是這一項的標準做法。這筆是跟著示範做、由鏡頭量測你的動作，列為正式紀錄。</p></div>';
+    html+=practiceLayer(ready,p,
+      incomplete?"incomplete":reps===0?"zero":"ok",verdict,vClass,advice);
+    var trend;
+    if(incomplete)
+      trend="未測滿的結果會列入紀錄並標示，但不進個人趨勢；測滿 30 秒才跟自己比。";
+    else if(reps===0)
+      trend="沒有數到完整側抬，這次不進個人趨勢。";
+    else{
+      if(!rerender) lastTrend=trendText("sideleg",reps,"次",side.side,true);
+      trend=lastTrend+"（趨勢只跟同一邊比）";
+    }
+    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    box.innerHTML=html;
+   
+    if(rerender) return;
+    lastResultKind="side"; lastResultCompleted=completed;
+    speak(incomplete ? "已停止，未測滿三十秒，側抬"+reps+"次"
+        : "完成，三十秒側抬"+reps+"次");
+    setCue(incomplete ? "未測滿，這次不判定；準備好再測滿 30 秒"
+        : "完成！換另一邊再測一次，或回清單選下一項");
+    if(completed||reps>0)
+      addHistory((side.side?"側抬腿（"+side.side+"）":"側抬腿")+
+          (completed?" 30 秒":"（未測滿）"),
+        reps+" 次"+(maxA?"（最大 "+Math.round(maxA)+"°）":"")+
+        (incomplete?"（未測滿 "+elapsed.toFixed(1)+" 秒）":""),
+        "sideleg", reps, side.side, completed&&reps>0);
+    renderItemHistory(); renderSession();
+  }
+
+  /* ---------- tandem stance analysis (timed, like single-leg) ---------- */
+  function tandemPose(){
+    /* feet in a line: ankles close sideways, clearly apart front-back
+       (the front foot is nearer the camera, so lower in the image) */
+    var la=pt(27), ra=pt(28);
+    var dx=Math.abs(la.x-ra.x), dy=Math.abs(la.y-ra.y);
+    if(dx<0.075 && dy>0.035)
+      return la.y>ra.y ? "左腳在前" : "右腳在前";
+    return null;
+  }
+  function analyzeTandem(now){
+    var poseNow=tandemPose();
+    if(phase==="waiting"){
+      hudClock.textContent="0.0"; hudNum.textContent="0";
+      if(poseNow){
+        if(!tandem.holdSince){ tandem.holdSince=now; setCue("站穩一下，馬上開始計時"); }
+        else if(now-tandem.holdSince>=600){
+          tandem.front=poseNow; tandem.t0=now;
+          tandem.hipXs=[]; tandem.downSince=0;
+          phase="running";
+          setCue("計時中，眼睛看前方，手輕扶就好");
+          speak("開始計時");
+        }
+      }else{
+        tandem.holdSince=0;
+        setCue("前腳跟貼著後腳尖，兩腳成一直線站穩");
+      }
+      return;
+    }
+    var secs=(now-tandem.t0)/1000;
+    tandem.seconds=secs;
+    hudClock.textContent=secs.toFixed(1);
+    hudNum.textContent=Math.floor(secs);
+    var hip=mid(pt(23),pt(24));
+    tandem.hipXs.push(hip.x);
+    if(tandem.hipXs.length>900) tandem.hipXs.shift();
+    $("mMain").textContent=secs.toFixed(1);
+    $("mMid").textContent=swayLabel(tandem.hipXs);
+    $("mSide").textContent=tandem.front||"–";
+    if(secs>=30){ setCue("30 秒到了，腳可以分開了"); endTest(true); return; }
+    if(!poseNow){
+      if(!tandem.downSince) tandem.downSince=now;
+      else if(now-tandem.downSince>450){ endTest(true); }
+    }else tandem.downSince=0;
+  }
+  function finishTandem(completed, rerender){
+    var secs=tandem.seconds||0, ready=hasAgeProfile();
+    if(!rerender) tandem.completedFlag=completed;
+    else completed=tandem.completedFlag;
+    var manualStop=!completed && secs>=1;
+    hudClock.textContent=secs.toFixed(1);
+    hudNum.textContent=Math.floor(secs);
+    var p=ready?profile():null, verdict, vClass, advice;
+    if(secs>=20){ verdict="平衡很穩"; vClass="high";
+      advice="可以挑戰手離開椅子，或左右腳在前都做到 20 秒以上。"; }
+    else if(secs>=10){ verdict="達到起步目標"; vClass="near";
+      advice="不錯的起點。每天扶著椅子練幾次，目標慢慢拉長到 20–30 秒，記得左右腳在前都要練。"; }
+    else { verdict="還在起步階段"; vClass="low";
+      advice="先扶著椅子練：每天每邊 3 次、每次盡量站滿，站不穩就把腳分開休息。秒數會隨練習慢慢變長。"; }
+    var box=$("result");
+    box.className="result show "+(!ready?"neutral":
+      manualStop||secs<1||vClass==="low"?"watch":"good");
+    var html='<p class="headline"><span class="sync-tag">示範＋鏡頭</span>'+
+      (secs<1 ? "還沒站穩就結束了"
+              : "前後腳站（"+(tandem.front||"")+"）"+secs.toFixed(1)+" 秒"+
+                (manualStop?"（手動結束）":""))+'</p>';
+    html+='<div class="layer"><h3>原始量測</h3><p>'+secs.toFixed(1)+' 秒，身體晃動：'+
+      swayLabel(tandem.hipXs)+
+      (manualStop?'。這次是手動結束、腳還沒分開，秒數只是下限':'')+
+      '。這筆是跟著示範做、由鏡頭量測你的動作，列為正式紀錄。</p></div>';
+    html+=practiceLayer(ready,p,
+      secs<1?"zero":manualStop?"manual":"ok",verdict,vClass,advice);
+    var trend;
+    if(secs<1)
+      trend="站滿 1 秒以上才會留下紀錄。";
+    else if(manualStop)
+      trend="手動結束的結果會列入紀錄並標示，但秒數只是下限，不進個人趨勢。";
+    else{
+      if(!rerender) lastTrend=trendText("tandem",secs,"秒",tandem.front,true);
+      trend=lastTrend+"（趨勢只跟同一隻腳在前比）";
+    }
+    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    box.innerHTML=html;
+   
+    if(rerender) return;
+    lastResultKind="tandem"; lastResultCompleted=completed;
+    if(secs>=1) speak("完成，站了"+Math.round(secs)+"秒");
+    setCue("完成！換另一隻腳在前試試，或回清單選下一項");
+    if(secs>=1)
+      addHistory("前後腳站（"+tandem.front+"）",
+        secs.toFixed(1)+" 秒"+(manualStop?"（手動結束）":""),
+        "tandem", secs, tandem.front, completed);
+    renderItemHistory(); renderSession();
+  }
+
+  /* ---------- seated knee extension (30s alternating, per-side) ---------- */
+  function analyzeKnee(now){
+    var elapsed=(now-knee.t0)/1000, remain=Math.max(0,30-elapsed);
+    hudClock.textContent=remain.toFixed(1);
+    hudNum.textContent=knee.repsL+knee.repsR;
+    if(remain<=0){ endTest(true); return; }
+    if(remain<5.05 && remain>4.95) speak("剩下五秒");
+    var hip=mid(pt(23),pt(24));
+    /* seated guard: knees near hip height; standing knees sit far below,
+       so standing up mid-test cannot fake straight-leg reps */
+    var seatedL=(pt(25).y-hip.y)<0.18, seatedR=(pt(26).y-hip.y)<0.18;
+    /* frontal camera: a bent shank hangs far below the knee, an extended
+       one rises toward knee height — that ankle lift is the rep signal.
+       The 2D projected knee angle is meaningless head-on (the thigh
+       points at the camera), so the angle shown comes from the 3D
+       world landmarks when available, and is omitted when not. */
+    var gapL=pt(27).y-pt(25).y, gapR=pt(28).y-pt(26).y;
+    if(worldLandmarks){
+      function angle3D(a,b,c){
+        var A=worldLandmarks[a],B=worldLandmarks[b],C=worldLandmarks[c];
+        if(!A||!B||!C) return 0;
+        var v1={x:A.x-B.x,y:A.y-B.y,z:(A.z||0)-(B.z||0)};
+        var v2={x:C.x-B.x,y:C.y-B.y,z:(C.z||0)-(B.z||0)};
+        var d=(v1.x*v2.x+v1.y*v2.y+v1.z*v2.z)/
+          ((Math.hypot(v1.x,v1.y,v1.z)*Math.hypot(v2.x,v2.y,v2.z))||1);
+        return Math.acos(Math.max(-1,Math.min(1,d)))*180/Math.PI;
+      }
+      if(seatedL) knee.maxL=Math.max(knee.maxL,angle3D(23,25,27));
+      if(seatedR) knee.maxR=Math.max(knee.maxR,angle3D(24,26,28));
+    }
+    function step(sideKey,gap,seated){
+      var stKey=sideKey==="L"?"stateL":"stateR";
+      var repKey=sideKey==="L"?"repsL":"repsR";
+      if(knee[stKey]==="bent"){
+        if(seated && gap<0.10 && now-knee.lastRepAt>500){
+          knee[stKey]="extended"; knee[repKey]++;
+          knee.repTimes.push((now-knee.lastRepAt)/1000);
+          knee.lastRepAt=now;
+          hudNum.textContent=knee.repsL+knee.repsR;
+          speak(String(knee.repsL+knee.repsR));
+          setCue((sideKey==="L"?"左腳":"右腳")+"伸直了，停一下，慢慢放下換邊");
+        }
+      }else if(gap>0.18){
+        knee[stKey]="bent";
+      }
+    }
+    step("L",gapL,seatedL);
+    step("R",gapR,seatedR);
+    if(!seatedL && !seatedR)
+      setCue("請坐好再伸膝，站著不算喔", true);
+    $("mMain").textContent=knee.repsL+knee.repsR;
+    $("mMid").textContent=knee.repsL+"／"+knee.repsR;
+    var maxA=Math.max(knee.maxL,knee.maxR);
+    $("mSide").textContent=maxA?Math.round(maxA)+"°":"–";
+  }
+  function finishKnee(completed, rerender){
+    var total=knee.repsL+knee.repsR, ready=hasAgeProfile();
+    if(!rerender){
+      knee.elapsed=Math.min(30,(performance.now()-knee.t0)/1000);
+      knee.completedFlag=completed;
+    }else completed=knee.completedFlag;
+    var elapsed=knee.elapsed, incomplete=!completed;
+    var maxA=Math.max(knee.maxL,knee.maxR);
+    hudClock.textContent=completed?"0.0":Math.max(0,30-elapsed).toFixed(1);
+    hudNum.textContent=total;
+    var p=ready?profile():null, verdict, vClass, advice;
+    if(total>=16 && knee.repsL>=6 && knee.repsR>=6 && (!maxA || maxA>=155)){
+      verdict="達到練習目標"; vClass="high";
+      advice="30 秒左右交替 16 次以上、兩邊都伸得直，大腿前側肌力維持得不錯。保持每週幾次，下次挑戰伸直停久一點。"; }
+    else if(total>=10){ verdict="接近練習目標"; vClass="near";
+      advice="已經接近目標。每天 2 組、每組左右各 8–10 次，伸直停 2 秒再慢慢放下，不要用甩的。"; }
+    else { verdict="還在起步階段"; vClass="low";
+      advice="先小角度慢慢練：每天 2 組、每組左右各 6–8 次，伸不直沒關係，膝蓋不痛的範圍內盡量伸就是進步。"; }
+    var box=$("result");
+    box.className="result show "+(!ready?"neutral":
+      incomplete||total===0||vClass==="low"?"watch":"good");
+    var html='<p class="headline"><span class="sync-tag">示範＋鏡頭</span>'+
+      (completed ? "30 秒伸直 "+total+" 次（左 "+knee.repsL+"／右 "+knee.repsR+"）"
+                 : "未測滿："+elapsed.toFixed(1)+" 秒伸直 "+total+" 次（左 "+
+                   knee.repsL+"／右 "+knee.repsR+"）")+'</p>';
+    html+='<div class="layer"><h3>原始量測</h3><p>左腳 '+knee.repsL+' 次、右腳 '+
+      knee.repsR+' 次'+
+      (maxA?'，最大伸直角度約 '+Math.round(maxA)+'°'+
+        (knee.maxL&&knee.maxR
+          ? '（左 '+Math.round(knee.maxL)+'°／右 '+Math.round(knee.maxR)+'°）'
+          : ''):'')+
+      (incomplete?'。這次在 '+elapsed.toFixed(1)+' 秒提早停止，未測滿 30 秒':'')+
+      '。這筆是跟著示範做、由鏡頭量測你的動作，列為正式紀錄。</p></div>';
+    html+=practiceLayer(ready,p,
+      incomplete?"incomplete":total===0?"zero":"ok",verdict,vClass,advice);
+    var trend;
+    if(incomplete)
+      trend="未測滿的結果會列入紀錄並標示，但不進個人趨勢；測滿 30 秒才跟自己比。";
+    else if(total===0)
+      trend="沒有數到完整伸直，這次不進個人趨勢。";
+    else{
+      if(!rerender) lastTrend=trendText("kneeext",total,"次",null,true);
+      trend=lastTrend;
+    }
+    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    box.innerHTML=html;
+   
+    if(rerender) return;
+    lastResultKind="knee"; lastResultCompleted=completed;
+    speak(incomplete ? "已停止，未測滿三十秒，伸直"+total+"次"
+        : "完成，三十秒伸直"+total+"次");
+    setCue(incomplete ? "未測滿，這次不判定；準備好再測滿 30 秒"
+        : "完成！看看結果，測完回清單選下一項");
+    if(completed||total>0)
+      addHistory(completed?"坐姿伸膝 30 秒":"坐姿伸膝（未測滿）",
+        total+" 次（左 "+knee.repsL+"／右 "+knee.repsR+"）"+
+        (incomplete?"（未測滿 "+elapsed.toFixed(1)+" 秒）":""),
+        "kneeext", total, null, completed&&total>0);
+    renderItemHistory(); renderSession();
+  }
+
+  /* ---------- toe raise analysis (30s reps + lift from flat baseline) ---------- */
+  function toeGap(){
+    /* toe-minus-ankle height over leg length: flat foot is a small
+       positive gap; dorsiflexion lifts the toes and shrinks it. The
+       absolute gap varies with foot/camera, so reps are counted from
+       the flat-foot baseline sampled in the first second. */
+    var hip=mid(pt(23),pt(24));
+    var legLen=Math.max(.15,((pt(27).y-hip.y)+(pt(28).y-hip.y))/2);
+    return (((pt(31).y-pt(27).y)+(pt(32).y-pt(28).y))/2)/legLen;
+  }
+  function toeAmpLabel(a){ return a>=0.09?"明顯":a>=0.06?"中等":"小幅"; }
+  function analyzeToe(now){
+    var elapsed=(now-toe.t0)/1000, remain=Math.max(0,30-elapsed);
+    hudClock.textContent=remain.toFixed(1);
+    hudNum.textContent=toe.reps;
+    if(remain<=0){ endTest(true); return; }
+    if(remain<5.05 && remain>4.95) speak("剩下五秒");
+    if(toe.baseline==null){
+      toe.baseSamples.push(toeGap());
+      if(now-toe.t0>=900){
+        toe.baseline=avgOf(toe.baseSamples);
+        setCue("好，現在把腳尖往上勾起來");
+        speak("勾腳尖");
+      }
+      $("mMain").textContent=toe.reps;
+      $("mMid").textContent="–"; $("mSide").textContent="–";
+      return;
+    }
+    var drop=toe.baseline-toeGap();
+    if(toe.state==="down"){
+      if(drop>0.04 && now-toe.lastRepAt>700){
+        toe.state="up"; toe.peak=drop; toe.reps++;
+        toe.repTimes.push((now-toe.lastRepAt)/1000);
+        toe.lastRepAt=now;
+        hudNum.textContent=toe.reps;
+        speak(String(toe.reps));
+        setCue("第 "+toe.reps+" 次，停一下，慢慢放下");
+      }
+    }else{
+      toe.peak=Math.max(toe.peak,drop);
+      if(drop<0.015){
+        toe.state="down"; toe.amps.push(toe.peak); toe.peak=0;
+        setCue("放好了，再勾起來");
+      }
+    }
+    var amps=toe.amps.concat(toe.state==="up"?[toe.peak]:[]);
+    $("mMain").textContent=toe.reps;
+    $("mMid").textContent=amps.length
+      ? toeAmpLabel(avgOf(amps))+"（"+Math.round(avgOf(amps)*100)+"%）" : "–";
+    $("mSide").textContent=amps.length
+      ? toeAmpLabel(Math.max.apply(null,amps))+"（"+Math.round(Math.max.apply(null,amps)*100)+"%）" : "–";
+  }
+  function finishToe(completed, rerender){
+    var reps=toe.reps, ready=hasAgeProfile();
+    if(!rerender){
+      toe.elapsed=Math.min(30,(performance.now()-toe.t0)/1000);
+      toe.completedFlag=completed;
+    }else completed=toe.completedFlag;
+    var elapsed=toe.elapsed, incomplete=!completed;
+    var amps=toe.amps.concat(toe.state==="up"&&toe.peak?[toe.peak]:[]);
+    var avgA=avgOf(amps);
+    hudClock.textContent=completed?"0.0":Math.max(0,30-elapsed).toFixed(1);
+    hudNum.textContent=reps;
+    var p=ready?profile():null, verdict, vClass, advice;
+    if(reps>=15 && avgA>=0.05){ verdict="達到練習目標"; vClass="high";
+      advice="30 秒 15 次以上、勾起幅度也夠，腳背上勾的力氣維持得不錯，和提踵成對練，腳踝更穩。"; }
+    else if(reps>=10){ verdict="接近練習目標"; vClass="near";
+      advice="已經接近目標。每天扶著椅子做 2 組、每組 10–15 次，勾到最高點停一下，腳跟不要離地。"; }
+    else { verdict="還在起步階段"; vClass="low";
+      advice="先扶穩慢慢練：每天 2 組、每組 8–10 次，幅度小沒關係，腳尖有離地、放下有控制就是進步。"; }
+    var box=$("result");
+    box.className="result show "+(!ready?"neutral":
+      incomplete||reps===0||vClass==="low"?"watch":"good");
+    var html='<p class="headline"><span class="sync-tag">示範＋鏡頭</span>'+
+      (completed ? "30 秒勾腳尖 "+reps+" 次"
+                 : "未測滿："+elapsed.toFixed(1)+" 秒勾腳尖 "+reps+" 次")+'</p>';
+    html+='<div class="layer"><h3>原始量測</h3><p>'+reps+' 次'+
+      (amps.length?'，平均勾起幅度 '+toeAmpLabel(avgA)+
+        '（約相對腿長 '+Math.round(avgA*100)+'%），最高 '+
+        Math.round(Math.max.apply(null,amps)*100)+'%':'')+
+      (incomplete?'。這次在 '+elapsed.toFixed(1)+' 秒提早停止，未測滿 30 秒':'')+
+      '。手輕扶是這一項的標準做法。這筆是跟著示範做、由鏡頭量測你的動作，列為正式紀錄。</p></div>';
+    html+=practiceLayer(ready,p,
+      incomplete?"incomplete":reps===0?"zero":"ok",verdict,vClass,advice);
+    var trend;
+    if(incomplete)
+      trend="未測滿的結果會列入紀錄並標示，但不進個人趨勢；測滿 30 秒才跟自己比。";
+    else if(reps===0)
+      trend="沒有數到完整勾腳尖，這次不進個人趨勢。";
+    else{
+      if(!rerender) lastTrend=trendText("toeraise",reps,"次",null,true);
+      trend=lastTrend;
+    }
+    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    box.innerHTML=html;
+    if(rerender) return;
+    lastResultKind="toe"; lastResultCompleted=completed;
+    speak(incomplete ? "已停止，未測滿三十秒，勾腳尖"+reps+"次"
+        : "完成，三十秒勾腳尖"+reps+"次");
+    setCue(incomplete ? "未測滿，這次不判定；準備好再測滿 30 秒"
+        : "完成！看看結果，測完回清單選下一項");
+    if(completed||reps>0)
+      addHistory(completed?"勾腳尖 30 秒":"勾腳尖（未測滿）",
+        reps+" 次"+(amps.length?"（幅度"+toeAmpLabel(avgA)+"）":"")+
+        (incomplete?"（未測滿 "+elapsed.toFixed(1)+" 秒）":""),
+        "toeraise", reps, null, completed&&reps>0);
+    renderItemHistory(); renderSession();
+  }
+
+  /* ---------- mini squat analysis (30s reps + deepest knee angle) ---------- */
+  function squatDepthLabel(a){ return a<=145?"較深":a<=155?"中等":"小幅"; }
+  function analyzeSquat(now){
+    var elapsed=(now-squat.t0)/1000, remain=Math.max(0,30-elapsed);
+    hudClock.textContent=remain.toFixed(1);
+    hudNum.textContent=squat.reps;
+    if(remain<=0){ endTest(true); return; }
+    if(remain<5.05 && remain>4.95) speak("剩下五秒");
+    /* frontal projection understates true knee flexion, so the angle
+       is a depth reference, not a clinical measurement */
+    var ka=kneeAngle();
+    if(squat.state==="up"){
+      if(ka<160 && now-squat.lastRepAt>800){
+        squat.state="down"; squat.minAngle=ka; squat.reps++;
+        squat.repTimes.push((now-squat.lastRepAt)/1000);
+        squat.lastRepAt=now;
+        hudNum.textContent=squat.reps;
+        speak(String(squat.reps));
+        setCue("第 "+squat.reps+" 次，慢慢站直");
+      }
+    }else{
+      squat.minAngle=Math.min(squat.minAngle,ka);
+      if(ka>170){
+        squat.state="up"; squat.depths.push(squat.minAngle); squat.minAngle=180;
+        setCue("站直了，再慢慢蹲下去");
+      }
+    }
+    var ds=squat.depths.concat(squat.state==="down"?[squat.minAngle]:[]);
+    $("mMain").textContent=squat.reps;
+    $("mMid").textContent=ds.length?Math.round(avgOf(ds))+"°":"–";
+    $("mSide").textContent=ds.length?Math.round(Math.min.apply(null,ds))+"°":"–";
+  }
+  function finishSquat(completed, rerender){
+    var reps=squat.reps, ready=hasAgeProfile();
+    if(!rerender){
+      squat.elapsed=Math.min(30,(performance.now()-squat.t0)/1000);
+      squat.completedFlag=completed;
+    }else completed=squat.completedFlag;
+    var elapsed=squat.elapsed, incomplete=!completed;
+    var ds=squat.depths.concat(squat.state==="down"?[squat.minAngle]:[]);
+    var deepest=ds.length?Math.min.apply(null,ds):0;
+    hudClock.textContent=completed?"0.0":Math.max(0,30-elapsed).toFixed(1);
+    hudNum.textContent=reps;
+    var p=ready?profile():null, verdict, vClass, advice;
+    if(reps>=12 && deepest && deepest<=155){ verdict="達到練習目標"; vClass="high";
+      advice="30 秒 12 次以上、深度也夠，大腿和臀部耐力維持得不錯。保持每週幾次，下次挑戰站起更慢一點。"; }
+    else if(reps>=8){ verdict="接近練習目標"; vClass="near";
+      advice="已經接近目標。每天扶著牆或椅子做 2 組、每組 8–12 次，蹲下站起都放慢，膝蓋朝腳尖方向。"; }
+    else { verdict="還在起步階段"; vClass="low";
+      advice="先小幅度慢慢練：每天 2 組、每組 6–8 次，蹲不深沒關係，像要坐下再站直、膝蓋不痛就是進步。"; }
+    var box=$("result");
+    box.className="result show "+(!ready?"neutral":
+      incomplete||reps===0||vClass==="low"?"watch":"good");
+    var html='<p class="headline"><span class="sync-tag">示範＋鏡頭</span>'+
+      (completed ? "30 秒微蹲 "+reps+" 次"
+                 : "未測滿："+elapsed.toFixed(1)+" 秒微蹲 "+reps+" 次")+'</p>';
+    html+='<div class="layer"><h3>原始量測</h3><p>'+reps+' 次'+
+      (ds.length?'，平均深度'+squatDepthLabel(avgOf(ds))+
+        '（最深時膝角度約 '+Math.round(deepest)+'°，正面鏡頭投影，作幅度參考）':'')+
+      (incomplete?'。這次在 '+elapsed.toFixed(1)+' 秒提早停止，未測滿 30 秒':'')+
+      '。手輕扶是這一項的標準做法。這筆是跟著示範做、由鏡頭量測你的動作，列為正式紀錄。</p></div>';
+    html+=practiceLayer(ready,p,
+      incomplete?"incomplete":reps===0?"zero":"ok",verdict,vClass,advice);
+    var trend;
+    if(incomplete)
+      trend="未測滿的結果會列入紀錄並標示，但不進個人趨勢；測滿 30 秒才跟自己比。";
+    else if(reps===0)
+      trend="沒有數到完整微蹲，這次不進個人趨勢。";
+    else{
+      if(!rerender) lastTrend=trendText("wallsquat",reps,"次",null,true);
+      trend=lastTrend;
+    }
+    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    box.innerHTML=html;
+    if(rerender) return;
+    lastResultKind="squat"; lastResultCompleted=completed;
+    speak(incomplete ? "已停止，未測滿三十秒，微蹲"+reps+"次"
+        : "完成，三十秒微蹲"+reps+"次");
+    setCue(incomplete ? "未測滿，這次不判定；準備好再測滿 30 秒"
+        : "完成！看看結果，測完回清單選下一項");
+    if(completed||reps>0)
+      addHistory(completed?"扶牆微蹲 30 秒":"扶牆微蹲（未測滿）",
+        reps+" 次"+(ds.length?"（深度"+squatDepthLabel(deepest)+"）":"")+
+        (incomplete?"（未測滿 "+elapsed.toFixed(1)+" 秒）":""),
+        "wallsquat", reps, null, completed&&reps>0);
+    renderItemHistory(); renderSession();
+  }
+
+  /* ---------- weight shift analysis (30s side arrivals + hip travel) ---------- */
+  function shiftAmpLabel(a){ return a>=0.30?"明顯":a>=0.22?"中等":"小幅"; }
+  function analyzeShift(now){
+    var elapsed=(now-shift.t0)/1000, remain=Math.max(0,30-elapsed);
+    hudClock.textContent=remain.toFixed(1);
+    hudNum.textContent=shift.reps;
+    if(remain<=0){ endTest(true); return; }
+    if(remain<5.05 && remain>4.95) speak("剩下五秒");
+    var hip=mid(pt(23),pt(24)), ankleMid=(pt(27).x+pt(28).x)/2;
+    var shoulderW=Math.max(.08,Math.abs(pt(11).x-pt(12).x));
+    /* landmark x grows toward the person's own left (they face the
+       camera), so a positive ratio is weight over the left foot */
+    var ratio=(hip.x-ankleMid)/shoulderW;
+    shift.maxAmp=Math.max(shift.maxAmp,Math.abs(ratio));
+    if(Math.abs(ratio)<0.07) shift.armed=true;
+    if(shift.armed && Math.abs(ratio)>0.18 && now-shift.lastRepAt>700){
+      var toLeft=ratio>0;
+      shift.armed=false; shift.reps++;
+      if(toLeft) shift.repsL++; else shift.repsR++;
+      shift.repTimes.push((now-shift.lastRepAt)/1000);
+      shift.lastRepAt=now;
+      hudNum.textContent=shift.reps;
+      speak(String(shift.reps));
+      setCue("重心到"+(toLeft?"左":"右")+"腳了，慢慢移回中間再換邊");
+    }
+    $("mMain").textContent=shift.reps;
+    $("mMid").textContent=shift.repsL+"／"+shift.repsR;
+    $("mSide").textContent=shift.maxAmp
+      ? shiftAmpLabel(shift.maxAmp)+"（"+Math.round(shift.maxAmp*100)+"%）" : "–";
+  }
+  function finishShift(completed, rerender){
+    var reps=shift.reps, ready=hasAgeProfile();
+    if(!rerender){
+      shift.elapsed=Math.min(30,(performance.now()-shift.t0)/1000);
+      shift.completedFlag=completed;
+    }else completed=shift.completedFlag;
+    var elapsed=shift.elapsed, incomplete=!completed;
+    hudClock.textContent=completed?"0.0":Math.max(0,30-elapsed).toFixed(1);
+    hudNum.textContent=reps;
+    var p=ready?profile():null, verdict, vClass, advice;
+    if(reps>=12 && shift.maxAmp>=0.22 && shift.repsL>=4 && shift.repsR>=4){
+      verdict="達到練習目標"; vClass="high";
+      advice="30 秒左右各移到位 12 次以上、幅度也夠，平衡的基礎打得不錯。可以挑戰手扶輕一點，或移動再慢一點。"; }
+    else if(reps>=8){ verdict="接近練習目標"; vClass="near";
+      advice="已經接近目標。每天扶著椅子做 2 組、每組左右各 6–8 次，腳掌貼地，慢慢把重量移滿再換邊。"; }
+    else { verdict="還在起步階段"; vClass="low";
+      advice="先扶穩小幅度練：每天 2 組、每組左右各 4–6 次，移不到位沒關係，身體不歪、腳不離地就是進步。"; }
+    var box=$("result");
+    box.className="result show "+(!ready?"neutral":
+      incomplete||reps===0||vClass==="low"?"watch":"good");
+    var html='<p class="headline"><span class="sync-tag">示範＋鏡頭</span>'+
+      (completed ? "30 秒重心轉移 "+reps+" 次（左 "+shift.repsL+"／右 "+shift.repsR+"）"
+                 : "未測滿："+elapsed.toFixed(1)+" 秒重心轉移 "+reps+" 次")+'</p>';
+    html+='<div class="layer"><h3>原始量測</h3><p>左邊 '+shift.repsL+' 次、右邊 '+
+      shift.repsR+' 次，最大移動幅度 '+shiftAmpLabel(shift.maxAmp)+
+      '（約肩寬 '+Math.round(shift.maxAmp*100)+'%）'+
+      (incomplete?'。這次在 '+elapsed.toFixed(1)+' 秒提早停止，未測滿 30 秒':'')+
+      '。手輕扶是這一項的標準做法。這筆是跟著示範做、由鏡頭量測你的動作，列為正式紀錄。</p></div>';
+    html+=practiceLayer(ready,p,
+      incomplete?"incomplete":reps===0?"zero":"ok",verdict,vClass,advice);
+    var trend;
+    if(incomplete)
+      trend="未測滿的結果會列入紀錄並標示，但不進個人趨勢；測滿 30 秒才跟自己比。";
+    else if(reps===0)
+      trend="沒有數到完整轉移，這次不進個人趨勢。";
+    else{
+      if(!rerender) lastTrend=trendText("weightshift",reps,"次",null,true);
+      trend=lastTrend;
+    }
+    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    box.innerHTML=html;
+    if(rerender) return;
+    lastResultKind="shift"; lastResultCompleted=completed;
+    speak(incomplete ? "已停止，未測滿三十秒，轉移"+reps+"次"
+        : "完成，三十秒轉移"+reps+"次");
+    setCue(incomplete ? "未測滿，這次不判定；準備好再測滿 30 秒"
+        : "完成！看看結果，測完回清單選下一項");
+    if(completed||reps>0)
+      addHistory(completed?"重心轉移 30 秒":"重心轉移（未測滿）",
+        reps+" 次（左 "+shift.repsL+"／右 "+shift.repsR+"）"+
+        (incomplete?"（未測滿 "+elapsed.toFixed(1)+" 秒）":""),
+        "weightshift", reps, null, completed&&reps>0);
+    renderItemHistory(); renderSession();
+  }
+
+  /* ---------- marching analysis (30s steps + knee-lift height) ---------- */
+  function marchLiftLabel(a){ return a>=0.16?"明顯":a>=0.10?"中等":"小幅"; }
+  function analyzeMarch(now){
+    var elapsed=(now-march.t0)/1000, remain=Math.max(0,30-elapsed);
+    hudClock.textContent=remain.toFixed(1);
+    hudNum.textContent=march.steps;
+    if(remain<=0){ endTest(true); return; }
+    if(remain<5.05 && remain>4.95) speak("剩下五秒");
+    var hip=mid(pt(23),pt(24));
+    var legLen=Math.max(.15,Math.max(pt(27).y,pt(28).y)-hip.y);
+    /* a step = that ankle clearly above the other AND its knee raised,
+       so heel kicks behind do not count as marching */
+    function step(isLeft){
+      var ankleDiff=isLeft ? pt(28).y-pt(27).y : pt(27).y-pt(28).y;
+      var kneeDiff=isLeft ? pt(26).y-pt(25).y : pt(25).y-pt(26).y;
+      var stKey=isLeft?"stateL":"stateR";
+      if(march[stKey]==="down"){
+        if(ankleDiff>0.05 && kneeDiff>0.03 && now-march.lastRepAt>350){
+          march[stKey]="up"; march.steps++;
+          if(isLeft) march.stepsL++; else march.stepsR++;
+          march.maxLift=Math.max(march.maxLift,ankleDiff/legLen);
+          march.repTimes.push((now-march.lastRepAt)/1000);
+          march.lastRepAt=now;
+          hudNum.textContent=march.steps;
+          /* steps come about once a second; voice marks every ten
+             instead of truncating a number every step */
+          if(march.steps%10===0) speak(march.steps+"步");
+          setCue("第 "+march.steps+" 步，節奏保持穩定");
+        }
+      }else{
+        march.maxLift=Math.max(march.maxLift,ankleDiff/legLen);
+        if(ankleDiff<0.02) march[stKey]="down";
+      }
+    }
+    step(true); step(false);
+    $("mMain").textContent=march.steps;
+    $("mMid").textContent=march.stepsL+"／"+march.stepsR;
+    $("mSide").textContent=march.maxLift
+      ? marchLiftLabel(march.maxLift)+"（"+Math.round(march.maxLift*100)+"%）" : "–";
+  }
+  function finishMarch(completed, rerender){
+    var steps=march.steps, ready=hasAgeProfile();
+    if(!rerender){
+      march.elapsed=Math.min(30,(performance.now()-march.t0)/1000);
+      march.completedFlag=completed;
+    }else completed=march.completedFlag;
+    var elapsed=march.elapsed, incomplete=!completed;
+    hudClock.textContent=completed?"0.0":Math.max(0,30-elapsed).toFixed(1);
+    hudNum.textContent=steps;
+    var p=ready?profile():null, verdict, vClass, advice;
+    if(steps>=30 && march.stepsL>=12 && march.stepsR>=12){
+      verdict="達到練習目標"; vClass="high";
+      advice="30 秒 30 步以上、左右也均衡，耐力和抬腿都維持得不錯。可以挑戰膝蓋抬高一點，或連續做兩組。"; }
+    else if(steps>=20){ verdict="接近練習目標"; vClass="near";
+      advice="已經接近目標。每天扶著椅子做 2 組、每組 30 秒，節奏穩定就好，慢慢把步數拉上去。"; }
+    else { verdict="還在起步階段"; vClass="low";
+      advice="先扶穩慢慢踏：每天 2 組、每組 20–30 秒，抬不高沒關係，左右交替、節奏穩就是進步。"; }
+    var box=$("result");
+    box.className="result show "+(!ready?"neutral":
+      incomplete||steps===0||vClass==="low"?"watch":"good");
+    var html='<p class="headline"><span class="sync-tag">示範＋鏡頭</span>'+
+      (completed ? "30 秒踏步 "+steps+" 步（左 "+march.stepsL+"／右 "+march.stepsR+"）"
+                 : "未測滿："+elapsed.toFixed(1)+" 秒踏步 "+steps+" 步")+'</p>';
+    html+='<div class="layer"><h3>原始量測</h3><p>左腳 '+march.stepsL+' 步、右腳 '+
+      march.stepsR+' 步'+
+      (march.maxLift?'，最高抬腿幅度 '+marchLiftLabel(march.maxLift)+
+        '（約相對腿長 '+Math.round(march.maxLift*100)+'%）':'')+
+      (incomplete?'。這次在 '+elapsed.toFixed(1)+' 秒提早停止，未測滿 30 秒':'')+
+      '。手輕扶是這一項的標準做法。這筆是跟著示範做、由鏡頭量測你的動作，列為正式紀錄。</p></div>';
+    html+=practiceLayer(ready,p,
+      incomplete?"incomplete":steps===0?"zero":"ok",verdict,vClass,advice);
+    var trend;
+    if(incomplete)
+      trend="未測滿的結果會列入紀錄並標示，但不進個人趨勢；測滿 30 秒才跟自己比。";
+    else if(steps===0)
+      trend="沒有數到完整踏步，這次不進個人趨勢。";
+    else{
+      if(!rerender) lastTrend=trendText("marching",steps,"步",null,true);
+      trend=lastTrend;
+    }
+    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    box.innerHTML=html;
+    if(rerender) return;
+    lastResultKind="march"; lastResultCompleted=completed;
+    speak(incomplete ? "已停止，未測滿三十秒，踏步"+steps+"步"
+        : "完成，三十秒踏步"+steps+"步");
+    setCue(incomplete ? "未測滿，這次不判定；準備好再測滿 30 秒"
+        : "完成！看看結果，測完回清單選下一項");
+    if(completed||steps>0)
+      addHistory(completed?"原地踏步 30 秒":"原地踏步（未測滿）",
+        steps+" 步（左 "+march.stepsL+"／右 "+march.stepsR+"）"+
+        (incomplete?"（未測滿 "+elapsed.toFixed(1)+" 秒）":""),
+        "marching", steps, null, completed&&steps>0);
+    renderItemHistory(); renderSession();
+  }
+
+  /* ---------- phone motion analysis (pure: no DOM, synthetic-testable) ----------
+     The phone in a trouser pocket is the IMU: accelerationIncludingGravity
+     gives the up direction, linear acceleration gives movement/steps, and
+     rotationRate projected onto up gives turning (yaw) rate regardless of
+     which way the phone faces in the pocket. Walking-type items leave the
+     camera frame, so they are measured here instead of by skeleton. */
+  /* PHONE-ANALYZER-START */
+  function createMotionAnalyzer(){
+    var g=null, dynS=0, vertS=0, lastT=0, stillSince=null, moveCand=null;
+    var stepCand=null, stepArmed=true, lastStepAt=-1e9, onsetArmed=true;
+    return {
+      feed:function(now,a,rot){
+        var dt=lastT?Math.max(0.001,(now-lastT)/1000):0.016;
+        var gap=!!lastT && dt>2.5;
+        lastT=now;
+        if(!g) g={x:a.x,y:a.y,z:a.z};
+        var ag=1-Math.exp(-dt/0.9);
+        g.x+=ag*(a.x-g.x); g.y+=ag*(a.y-g.y); g.z+=ag*(a.z-g.z);
+        var gm=Math.hypot(g.x,g.y,g.z)||9.81;
+        var up={x:g.x/gm,y:g.y/gm,z:g.z/gm};
+        var lin={x:a.x-g.x,y:a.y-g.y,z:a.z-g.z};
+        var dyn=Math.hypot(lin.x,lin.y,lin.z);
+        var vert=lin.x*up.x+lin.y*up.y+lin.z*up.z;
+        dynS+=(1-Math.exp(-dt/0.07))*(dyn-dynS);
+        vertS+=(1-Math.exp(-dt/0.05))*(vert-vertS);
+        if(dynS<0.35){ if(stillSince==null) stillSince=now; }
+        else stillSince=null;
+        var onset=null;
+        if(dynS>0.5){ if(moveCand==null) moveCand=now; }
+        else if(dynS<0.35) moveCand=null;
+        if(onsetArmed && dynS>1.1 && moveCand!=null){
+          onset=moveCand; onsetArmed=false;
+        }
+        if(dynS<0.35) onsetArmed=true;
+        var stepAt=null;
+        if(stepArmed && !stepCand && vertS>0.7)
+          stepCand={peak:vertS,peakAt:now};
+        if(stepCand){
+          if(vertS>stepCand.peak){ stepCand.peak=vertS; stepCand.peakAt=now; }
+          if(vertS<0.25 || vertS<stepCand.peak-0.9){
+            if(stepCand.peak>1.0 && stepCand.peakAt-lastStepAt>330){
+              stepAt=stepCand.peakAt; lastStepAt=stepAt;
+            }
+            stepCand=null; stepArmed=false;
+          }
+        }
+        if(!stepArmed && vertS<0.1) stepArmed=true;
+        var yawRate=null;
+        if(rot && rot.alpha!=null && rot.beta!=null && rot.gamma!=null)
+          yawRate=rot.beta*up.x+rot.gamma*up.y+rot.alpha*up.z;
+        return {dyn:dynS,vert:vertS,stillSince:stillSince,onset:onset,
+                stepAt:stepAt,yawRate:yawRate,gap:gap};
+      }
+    };
+  }
+  /* one phone test: tug (stand-walk-turn-walk-sit) or gait (walk a set
+     distance). Feed motion samples from the countdown on (still samples
+     calibrate gyro bias), call begin() at the voice "go", tick() for
+     timeouts. Phase times are estimates from steps/yaw; total time and
+     step count are the primary measures. */
+  function createPhoneTest(kind){
+    var an=createMotionAnalyzer();
+    var st={kind:kind,phase:"calibrating",steps:0,stepTimes:[],goAt:0,
+      startAt:0,endAt:0,standAt:0,firstStepAt:0,turnStartAt:0,turnEndAt:0,
+      turnSource:null,yaw:0,returnSteps:0,finished:false,completed:false,
+      reason:null,lastDyn:0,lastFeedAt:0,stillSince:null,sawGyro:false};
+    var biasSum=0,biasN=0,prevStepAt=0,lastYawT=0;
+    function finish(endAt,completed,reason){
+      if(st.finished) return;
+      st.finished=true; st.completed=completed; st.reason=reason;
+      st.endAt=endAt; st.phase="done";
+    }
+    function median(xs){
+      if(!xs.length) return 0;
+      var s=xs.slice().sort(function(a,b){return a-b;});
+      return s[Math.floor(s.length/2)];
+    }
+    function checkFinish(now,r){
+      if(r.stillSince==null) return;
+      var stillMs=now-r.stillSince;
+      if(kind==="gait"){
+        if(st.startAt && st.steps>=3 && stillMs>=2200){
+          var iv=[]; for(var i=1;i<st.stepTimes.length;i++)
+            iv.push(st.stepTimes[i]-st.stepTimes[i-1]);
+          var last=st.stepTimes[st.stepTimes.length-1];
+          finish(last+Math.min(600,median(iv)/2),true,null);
+        }else if(st.startAt && st.steps>0 && stillMs>=4500){
+          finish(r.stillSince,false,"too-few-steps");
+        }
+      }else{
+        if(st.turnEndAt && st.returnSteps>=2 && stillMs>=2000)
+          finish(r.stillSince,true,null);
+        else if(st.steps>=6 && stillMs>=4000)
+          finish(r.stillSince,false,
+            st.turnEndAt?"too-few-return-steps":"turn-not-detected");
+        else if(st.standAt && st.steps===0 && stillMs>=5000)
+          finish(r.stillSince,false,"no-steps");
+      }
+    }
+    return {
+      state:function(){ return st; },
+      begin:function(now){
+        st.goAt=now;
+        st.phase=(kind==="tug")?"stand-wait":"walk-wait";
+      },
+      manualStop:function(now){ finish(now,false,"manual"); },
+      tick:function(now){
+        if(st.finished || st.phase==="calibrating") return st;
+        if(st.lastFeedAt && now-st.lastFeedAt>4000){
+          finish(now,false,"sensor-gap"); return st;
+        }
+        if(kind==="tug"){
+          if(!st.standAt && now-st.goAt>30000) finish(now,false,"no-movement");
+          else if(now-st.goAt>90000) finish(now,false,"timeout");
+        }else{
+          if(!st.startAt && now-st.goAt>30000) finish(now,false,"no-movement");
+          else if(st.startAt && now-st.startAt>90000) finish(now,false,"timeout");
+        }
+        return st;
+      },
+      feed:function(now,a,rot){
+        if(st.finished) return st;
+        var r=an.feed(now,a,rot);
+        st.lastDyn=r.dyn; st.lastFeedAt=now; st.stillSince=r.stillSince;
+        if(r.gap && st.phase!=="calibrating"){
+          finish(now,false,"sensor-gap"); return st;
+        }
+        if(st.phase==="calibrating"){
+          if(r.dyn<0.35 && r.yawRate!=null){ biasSum+=r.yawRate; biasN++; }
+          return st;
+        }
+        var yawRate=(r.yawRate==null)?null:r.yawRate-(biasN?biasSum/biasN:0);
+        if(yawRate!=null) st.sawGyro=true;
+        if(kind==="tug" && st.firstStepAt && !st.turnEndAt &&
+           yawRate!=null && lastYawT){
+          var dt=(now-lastYawT)/1000;
+          if(dt>0 && dt<0.5) st.yaw+=yawRate*dt;
+          if(!st.turnStartAt && Math.abs(st.yaw)>55){
+            st.turnStartAt=now; st.phase="turn";
+          }
+          if(st.turnStartAt && Math.abs(st.yaw)>130){
+            st.turnEndAt=now; st.turnSource="gyro"; st.phase="return";
+          }
+        }
+        lastYawT=now;
+        if(r.onset){
+          if(kind==="tug" && !st.standAt){ st.standAt=r.onset; st.phase="stand"; }
+          if(kind==="gait" && !st.startAt){ st.startAt=r.onset; st.phase="walk"; }
+        }
+        if(r.stepAt){
+          var standBurst=(kind==="tug" && st.standAt &&
+                          r.stepAt-st.standAt<900);
+          if(!standBurst){
+            if(kind==="tug" && !st.turnEndAt && !st.sawGyro &&
+               prevStepAt && st.steps>=3 && r.stepAt-prevStepAt>1400){
+              st.turnStartAt=prevStepAt; st.turnEndAt=r.stepAt;
+              st.turnSource="pause"; st.phase="return";
+            }
+            st.steps++; st.stepTimes.push(r.stepAt); prevStepAt=r.stepAt;
+            if(kind==="tug"){
+              if(!st.firstStepAt){
+                st.firstStepAt=r.stepAt;
+                if(!st.turnStartAt) st.phase="out";
+              }else if(st.turnEndAt && r.stepAt>=st.turnEndAt){
+                st.returnSteps++;
+              }else if(st.phase==="stand"){
+                st.phase="out";
+              }
+            }
+          }
+        }
+        checkFinish(now,r);
+        return st;
+      }
+    };
+  }
+  /* PHONE-ANALYZER-END */
+
+  /* ---------- phone-sensor test flow (TUG / gait speed) ----------
+     Entry is explicit like the camera: tap to allow motion sensing,
+     verify real samples arrive, then a voice countdown gives time to
+     pocket the phone and get seated / to the start line. Mid-test there
+     are no voice cues (they would change the performance); completion
+     is announced by voice + vibration because the phone is in a pocket. */
+  var phoneTest=null, phoneCdIv=null, phoneTickIv=null, wakeLock=null;
+  var motionListening=false, motionValid=false, lastMotionAt=0;
+  var lastSignalUi=0, phoneDist=4, phonePhaseShown="";
+  function isPhoneMode(){ return mode==="tug" || mode==="gait"; }
+  function vibrate(pattern){
+    try{ if(navigator.vibrate) navigator.vibrate(pattern); }catch(e){}
+  }
+  function requestWakeLock(){
+    try{
+      if(navigator.wakeLock && navigator.wakeLock.request)
+        navigator.wakeLock.request("screen").then(function(w){ wakeLock=w; })
+          .catch(function(){});
+    }catch(e){}
+  }
+  function releaseWakeLock(){
+    try{ if(wakeLock) wakeLock.release(); }catch(e){}
+    wakeLock=null;
+  }
+  function phonePhaseLabel(ph){
+    return {"stand-wait":"準備起身","stand":"起身中","out":"走出去",
+      "turn":"轉身中","return":"走回來","walk-wait":"準備走","walk":"走路中",
+      "calibrating":"準備中","done":"完成"}[ph]||"量測中";
+  }
+  function renderPhonePhases(ph){
+    var box=$("phonePhases");
+    var steps=(mode==="tug")
+      ? [["stand","起身"],["out","走出去"],["turn","轉身"],["return","走回來"],["done","坐下完成"]]
+      : [["walk-wait","準備"],["walk","走路中"],["done","完成"]];
+    var cur=(ph==="stand-wait")?"stand":ph;
+    var idx=-1;
+    steps.forEach(function(s,i){ if(s[0]===cur) idx=i; });
+    if(ph==="calibrating") idx=-1;
+    box.innerHTML=steps.map(function(s,i){
+      var cls=i<idx?"done":i===idx?"on":"";
+      return '<span class="'+cls+'">'+s[1]+'</span>';
+    }).join("");
+    phonePhaseShown=ph;
+  }
+  function updateSignalBar(dyn){
+    var now=performance.now();
+    if(now-lastSignalUi<120) return;
+    lastSignalUi=now;
+    $("signalBar").style.width=Math.min(100,Math.round(dyn/4*100))+"%";
+  }
+  function onDeviceMotion(e){
+    var a=e.accelerationIncludingGravity;
+    if(!a || a.x==null || a.y==null || a.z==null) return;
+    var now=performance.now();
+    lastMotionAt=now; motionValid=true;
+    if(phoneTest && (phase==="countdown" || phase==="running")){
+      var st=phoneTest.feed(now,a,e.rotationRate||null);
+      updateSignalBar(st.lastDyn);
+      if(phase==="running") updatePhoneLive(st,now);
+      if(st.finished && phase==="running") endPhoneTest();
+    }else{
+      updateSignalBar(Math.abs(Math.hypot(a.x,a.y,a.z)-9.81));
+    }
+  }
+  function showPhoneError(msg){
+    var e=$("camError"); e.textContent=msg; e.style.display="block";
+    var icon=document.querySelector(".stage-empty svg");
+    if(icon) icon.style.display="none";
+    $("signalText").textContent=msg;
+  }
+  function startPhoneSensor(){
+    $("camError").style.display="none";
+    if(window.isSecureContext===false){
+      showPhoneError("這個開啟方式不是安全連線，瀏覽器不允許讀取手機感測器。請改用手機瀏覽器（Safari 或 Chrome）開啟這個頁面再試。");
+      return;
+    }
+    if(typeof DeviceMotionEvent==="undefined"){
+      showPhoneError("這台裝置或瀏覽器沒有動作感測器（電腦通常沒有）。請用手機開啟這個頁面，再按下方按鈕。");
+      return;
+    }
+    var btn=$("btnSyncStart"), btnText=btn.textContent;
+    btn.disabled=true; btn.textContent="連接感測器中…";
+    function listen(){
+      if(!motionListening){
+        window.addEventListener("devicemotion",onDeviceMotion);
+        motionListening=true;
+      }
+      motionValid=false;
+      var waited=0;
+      var iv=setInterval(function(){
+        waited+=150;
+        if(motionValid){
+          clearInterval(iv);
+          btn.disabled=false; btn.textContent=btnText;
+          source="phone";
+          applySourceUI();
+          $("signalText").textContent="感測器已連上，晃一下手機，上面的 bar 會跟著動。準備好就按下方「開始準備」，再把手機放進口袋。";
+          setCue(mode==="tug"
+            ? "感測器已連上。確認 3 公尺記號和椅子都就位，按「開始準備」"
+            : "感測器已連上。確認距離記號就位，按「開始準備」");
+          refreshStatus();
+        }else if(waited>=3000){
+          clearInterval(iv);
+          btn.disabled=false; btn.textContent=btnText;
+          if(motionListening){
+            window.removeEventListener("devicemotion",onDeviceMotion);
+            motionListening=false;
+          }
+          showPhoneError("收不到感測器訊號，所以還不能量測。電腦和部分 App 內嵌畫面讀不到手機感測器；請改用手機瀏覽器（Safari 或 Chrome）開啟這個頁面，允許動作感測後再按下方按鈕重試。");
+        }
+      },150);
+    }
+    if(typeof DeviceMotionEvent.requestPermission==="function"){
+      DeviceMotionEvent.requestPermission().then(function(res){
+        if(res==="granted") listen();
+        else{
+          btn.disabled=false; btn.textContent=btnText;
+          showPhoneError("動作感測權限被拒絕，所以還不能量測。請重新整理頁面再按一次並允許；若一直被拒，到手機設定裡允許瀏覽器使用動作與方向感測。");
+        }
+      }).catch(function(){
+        btn.disabled=false; btn.textContent=btnText;
+        showPhoneError("感測器權限請求失敗。請再按一次下方按鈕，並在跳出的詢問中允許動作感測。");
+      });
+    }else listen();
+  }
+  function stopPhoneSensor(){
+    if(phoneCdIv) clearInterval(phoneCdIv); phoneCdIv=null;
+    if(phoneTickIv) clearInterval(phoneTickIv); phoneTickIv=null;
+    releaseWakeLock();
+    if(motionListening){
+      window.removeEventListener("devicemotion",onDeviceMotion);
+      motionListening=false;
+    }
+    if(source==="phone") source="none";
+    phoneTest=null;
+  }
+  function startPhoneCountdown(){
+    if(source!=="phone" || phase==="countdown" || phase==="running") return;
+    $("result").className="result"; $("result").innerHTML="";
+    lastResultKind=null;
+    phoneDist=+$("selGaitDist").value||4;
+    phoneTest=createPhoneTest(mode);
+    phase="countdown";
+    requestWakeLock();
+    var seconds=(mode==="tug")?10:8, n=seconds;
+    $("countdownNum").textContent=n;
+    $("countdownLabel").textContent="秒後開始，把手機放進口袋";
+    countdownEl.classList.add("show","prep");
+    renderPhonePhases("calibrating");
+    setCue(mode==="tug"
+      ? "倒數 "+n+" 秒：手機放進口袋，坐回椅子，聽到「開始」再站起來"
+      : "倒數 "+n+" 秒：手機放進口袋，站到起點線後，聽到「開始走」再出發");
+    speak(mode==="tug"
+      ? seconds+"秒後開始。請把手機放進褲子口袋，坐好，聽到開始再站起來"
+      : seconds+"秒後開始。請把手機放進褲子口袋，站到起點，聽到開始走再出發");
+    refreshStatus();
+    phoneCdIv=setInterval(function(){
+      n--;
+      if(n>0){
+        $("countdownNum").textContent=n;
+        if(n===5) speak("五秒");
+        else if(n<=3) speak(String(n));
+      }else{
+        clearInterval(phoneCdIv); phoneCdIv=null;
+        countdownEl.classList.remove("show","prep");
+        phase="running";
+        phoneTest.begin(performance.now());
+        vibrate(200);
+        speak(mode==="tug"?"開始":"開始走");
+        setCue(mode==="tug"?"開始！站起來，走到記號、轉身、走回來坐下"
+                          :"開始走！以平常速度走到終點線停下");
+        renderPhonePhases(phoneTest.state().phase);
+        phoneTickIv=setInterval(function(){
+          if(!phoneTest) return;
+          var st=phoneTest.tick(performance.now());
+          updatePhoneLive(st,performance.now());
+          if(st.finished) endPhoneTest();
+        },200);
+        refreshStatus();
+      }
+    },1000);
+  }
+  function cancelPhoneCountdown(){
+    if(phoneCdIv) clearInterval(phoneCdIv); phoneCdIv=null;
+    countdownEl.classList.remove("show","prep");
+    phase="idle"; phoneTest=null; releaseWakeLock();
+    setCue("已取消倒數。準備好再按「開始準備」");
+    speak("已取消");
+    refreshStatus();
+  }
+  function updatePhoneLive(st,now){
+    hudNum.textContent=st.steps;
+    var elapsed=0;
+    if(mode==="tug" && st.goAt) elapsed=Math.max(0,(now-st.goAt)/1000);
+    if(mode==="gait" && st.startAt) elapsed=Math.max(0,(now-st.startAt)/1000);
+    hudClock.textContent=elapsed.toFixed(1);
+    if(st.phase!==phonePhaseShown) renderPhonePhases(st.phase);
+    if(mode==="tug"){
+      $("mMain").textContent=elapsed?elapsed.toFixed(1):"–";
+      $("mMid").textContent=st.steps;
+      $("mSide").textContent=phonePhaseLabel(st.phase);
+    }else{
+      $("mMain").textContent=(st.startAt&&elapsed>1)
+        ? (phoneDist/elapsed).toFixed(2):"–";
+      $("mMid").textContent=cadenceOf(st)||"–";
+      $("mSide").textContent=st.steps;
+    }
+  }
+  function cadenceOf(st){
+    var ts=st.stepTimes;
+    if(ts.length<2) return 0;
+    return Math.round((ts.length-1)/((ts[ts.length-1]-ts[0])/1000)*60);
+  }
+  function endPhoneTest(){
+    if(phoneTickIv) clearInterval(phoneTickIv); phoneTickIv=null;
+    if(phoneCdIv) clearInterval(phoneCdIv); phoneCdIv=null;
+    countdownEl.classList.remove("show","prep");
+    phase="done"; releaseWakeLock();
+    vibrate([200,100,200]);
+    if(mode==="tug") finishTug(false);
+    else finishGait(false);
+    refreshStatus();
+  }
+  function phoneReasonText(reason){
+    return {"manual":"這次是手動結束的",
+      "turn-not-detected":"沒偵測到轉身（手機可能在口袋裡晃動，或沒有走到記號就回頭）",
+      "too-few-return-steps":"回程步數太少，沒確認走回椅子坐下",
+      "too-few-steps":"數到的步數太少",
+      "no-steps":"有起身但沒數到步伐",
+      "no-movement":"一直沒偵測到起身或走路的動作",
+      "sensor-gap":"感測訊號中斷了（螢幕鎖定或瀏覽器把頁面暫停）",
+      "timeout":"時間太久，先停在這裡"}[reason]||"這次沒有量完整";
+  }
+  function finishTug(rerender){
+    var st=phoneTest.state(), ready=hasAgeProfile();
+    var total=st.goAt?Math.max(0,(st.endAt-st.goAt)/1000):0;
+    var completed=st.completed;
+    hudClock.textContent=total.toFixed(1);
+    hudNum.textContent=st.steps;
+    $("mMain").textContent=total?total.toFixed(1):"–";
+    $("mMid").textContent=st.steps;
+    $("mSide").textContent=st.turnEndAt&&st.turnStartAt
+      ? ((st.turnEndAt-st.turnStartAt)/1000).toFixed(1):"–";
+    var p=ready?profile():null, verdict, vClass, advice;
+    if(total<12){ verdict="在 12 秒參考內"; vClass="high";
+      advice="起身、走路、轉身、坐下串起來還算俐落。維持現在的活動量，定期用同樣距離和椅子再測，看趨勢。"; }
+    else { verdict="超過 12 秒參考"; vClass="low";
+      advice="CDC STEADI 把 TUG 12 秒以上列為跌倒風險篩檢參考，不是診斷。建議把這個數字帶去和醫師或物理治療師討論，並加強椅子起身、平衡這類練習；第一次測先確認距離和椅子都照標準，再測一次。"; }
+    var box=$("result");
+    box.className="result show "+(!ready?"neutral":
+      !completed||vClass==="low"?"watch":"good");
+    var html='<p class="headline"><span class="phone-tag">手機感測</span>'+
+      (completed?"起身行走總共 "+total.toFixed(1)+" 秒"
+                :"未量完整："+total.toFixed(1)+" 秒、"+st.steps+" 步")+'</p>';
+    var seg="";
+    if(st.firstStepAt&&st.turnStartAt&&st.turnEndAt){
+      seg="各段估計：起身到第一步 "+((st.firstStepAt-st.goAt)/1000).toFixed(1)+
+        " 秒、走出去 "+((st.turnStartAt-st.firstStepAt)/1000).toFixed(1)+
+        " 秒、轉身 "+((st.turnEndAt-st.turnStartAt)/1000).toFixed(1)+
+        " 秒、走回來坐下 "+((st.endAt-st.turnEndAt)/1000).toFixed(1)+" 秒"+
+        (st.turnSource==="pause"?"（轉身用步伐停頓推估）":"")+"。";
+    }
+    html+='<div class="layer"><h3>原始量測</h3><p>總時間 '+total.toFixed(1)+
+      ' 秒（聽到「開始」到坐穩不動）、共 '+st.steps+' 步。'+seg+
+      (completed?"":"這次"+phoneReasonText(st.reason)+"，所以不做判定。")+
+      '手機放口袋量測，不用鏡頭；各段時間是感測推估，總時間和步數是主要數字。</p></div>';
+    if(!ready) html+=setupPromptLayer("同齡對照");
+    else if(!completed){
+      html+='<div class="layer"><h3>同齡對照</h3><p>未量完整，不做判定'+
+        '<span class="verdict none">不判定</span></p><p>'+
+        phoneReasonText(st.reason)+'。確認手機在口袋固定好、螢幕不要鎖、走滿 3 公尺再轉身，重新測一次。'+
+        '</p>'+clampedNote(p)+'</div>';
+    }else{
+      html+='<div class="layer"><h3>同齡對照（CDC STEADI 參考）</h3><p>'+
+        (p.clamped?p.outLabel+"，超出 65–79 歲常模範圍，借用 "+p.bandLabel+" 說明。":"你是 "+p.bandLabel+"。")+
+        'TUG 參考值是 12 秒，你這次 '+total.toFixed(1)+' 秒'+
+        '<span class="verdict '+vClass+'">'+verdict+'</span></p><p>'+advice+'</p></div>';
+    }
+    var trend;
+    if(!completed)
+      trend="未量完整的結果會列入紀錄並標示，但不進個人趨勢；完整測完一次才跟自己比。";
+    else{
+      if(!rerender) lastTrend=trendText("tug",total,"秒",null,false);
+      trend=lastTrend;
+    }
+    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    box.innerHTML=html;
+    if(rerender) return;
+    lastResultKind="tug"; lastResultCompleted=completed;
+    speak(completed?"完成，總共"+total.toFixed(1)+"秒，請拿出手機看結果"
+                   :"這次沒有量完整，請拿出手機看說明");
+    setCue(completed?"完成！拿出手機看結果，測完回清單選下一項"
+                     :"未量完整，看下方說明後再測一次",!completed);
+    if(completed||st.steps>0)
+      addHistory(completed?"起身行走 TUG":"起身行走 TUG（未量完整）",
+        total.toFixed(1)+" 秒・"+st.steps+" 步","tug",total,null,completed,"phone");
+    renderItemHistory(); renderSession();
+  }
+  function finishGait(rerender){
+    var st=phoneTest.state(), ready=hasAgeProfile();
+    var dur=(st.startAt&&st.endAt)?Math.max(0,(st.endAt-st.startAt)/1000):0;
+    var speed=dur>0?phoneDist/dur:0;
+    var cad=cadenceOf(st);
+    var completed=st.completed;
+    hudClock.textContent=dur.toFixed(1);
+    hudNum.textContent=st.steps;
+    $("mMain").textContent=speed?speed.toFixed(2):"–";
+    $("mMid").textContent=cad||"–";
+    $("mSide").textContent=st.steps;
+    var p=ready?profile():null, verdict, vClass, advice;
+    if(speed>=1.0){ verdict="達到一般參考"; vClass="high";
+      advice="每秒 1.0 公尺以上是常見的健康步速參考。維持散步習慣，定期用同樣距離再測看趨勢。"; }
+    else if(speed>=0.8){ verdict="接近一般參考"; vClass="near";
+      advice="在 0.8–1.0 公尺／秒之間。把散步時間慢慢拉長、加強椅子起身和提踵，幾週後用同樣距離再測。"; }
+    else { verdict="低於一般參考"; vClass="low";
+      advice="低於每秒 0.8 公尺是研究上和行動能力下降有關的參考值，不是診斷。先確認距離量對、是平常速度走的；若平常走路也明顯變慢或不穩，建議和醫師或物理治療師討論。"; }
+    var box=$("result");
+    box.className="result show "+(!ready?"neutral":
+      !completed||vClass==="low"?"watch":"good");
+    var html='<p class="headline"><span class="phone-tag">手機感測</span>'+
+      (completed?phoneDist+" 公尺走了 "+dur.toFixed(1)+" 秒，步速 "+speed.toFixed(2)+" 公尺／秒"
+                :"未量完整："+st.steps+" 步")+'</p>';
+    html+='<div class="layer"><h3>原始量測</h3><p>'+phoneDist+' 公尺、'+
+      dur.toFixed(1)+' 秒、'+st.steps+' 步'+
+      (cad?'、步頻約每分鐘 '+cad+' 步':'')+
+      (st.steps?'、平均一步約 '+(phoneDist/st.steps).toFixed(2)+' 公尺':'')+
+      '。'+(completed?"":"這次"+phoneReasonText(st.reason)+"，所以不做判定。")+
+      '時間從第一步的動作到停下，含起步和停下，會比診間「通過起點線才計時」略慢；同樣距離、同樣做法比趨勢最準。</p></div>';
+    if(!ready) html+=setupPromptLayer("同齡對照");
+    else if(!completed){
+      html+='<div class="layer"><h3>同齡對照</h3><p>未量完整，不做判定'+
+        '<span class="verdict none">不判定</span></p><p>'+
+        phoneReasonText(st.reason)+'。確認手機在口袋固定好、螢幕不要鎖、一口氣走到終點再停，重新測一次。'+
+        '</p>'+clampedNote(p)+'</div>';
+    }else{
+      html+='<div class="layer"><h3>同齡對照（一般步速參考）</h3><p>'+
+        (p.clamped?p.outLabel+"，超出 65–79 歲常模範圍，借用 "+p.bandLabel+" 說明。":"你是 "+p.bandLabel+"。")+
+        '這一項用一般步速參考（0.8 和 1.0 公尺／秒）對照，不是男女分開的同齡常模，你這次 '+
+        speed.toFixed(2)+' 公尺／秒'+
+        '<span class="verdict '+vClass+'">'+verdict+'</span></p><p>'+advice+'</p></div>';
+    }
+    var trend;
+    if(!completed)
+      trend="未量完整的結果會列入紀錄並標示，但不進個人趨勢；完整測完一次才跟自己比。";
+    else{
+      if(!rerender) lastTrend=trendText("gaitspeed",speed,"公尺／秒",
+        phoneDist+" 公尺",true,2);
+      trend=lastTrend;
+    }
+    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+
+      '趨勢只跟同樣距離的紀錄比。</p></div>';
+    box.innerHTML=html;
+    if(rerender) return;
+    lastResultKind="gait"; lastResultCompleted=completed;
+    speak(completed?"完成，步速"+speed.toFixed(2)+"公尺每秒，請拿出手機看結果"
+                   :"這次沒有量完整，請拿出手機看說明");
+    setCue(completed?"完成！拿出手機看結果，測完回清單選下一項"
+                     :"未量完整，看下方說明後再測一次",!completed);
+    if(completed||st.steps>0)
+      addHistory(completed?"步行速度 "+phoneDist+" 公尺":"步行速度（未量完整）",
+        speed.toFixed(2)+" 公尺／秒・"+st.steps+" 步","gaitspeed",speed,
+        phoneDist+" 公尺",completed,"phone");
+    renderItemHistory(); renderSession();
+  }
+
+  /* ---------- history (this session only) ---------- */
+  var records=[]; /* {itemId, what, val, num, side, time, comparable, source} newest first */
+  function prevRecord(itemId, side){
+    /* trend compares only like-with-like formal tests: unfinished and
+       hand-supported attempts are recorded but skipped here */
+    for(var i=0;i<records.length;i++)
+      if(records[i].comparable && records[i].itemId===itemId &&
+         (side==null||records[i].side===side)) return records[i];
+    return null;
+  }
+  function trendText(itemId, num, unit, side, betterWhenHigher, decimals){
+    var prev=prevRecord(itemId, side);
+    if(!prev) return "這是本次開啟內這一項的第一次正式紀錄；趨勢只比較這次開啟內的紀錄，關掉頁面就清除。";
+    var d=num-prev.num, ad=Math.abs(d);
+    var shown=(decimals!=null?ad.toFixed(decimals)
+      :unit==="秒"?ad.toFixed(1):Math.round(ad))+" "+unit;
+    if(ad<0.05) return "跟本次開啟內上次一樣（"+prev.val+"），維持住也是進步。";
+    var better = betterWhenHigher ? d>0 : d<0;
+    return "本次開啟內上次 "+prev.val+"，這次"+(better?"多了 ":"少了 ")+shown+
+      (better?"，有進步，繼續保持。":"。單次會上下浮動，多測幾次看走向比較準。");
+  }
+  function addHistory(what,val,itemId,num,side,comparable,sourceTag){
+    var now=new Date();
+    var hh=String(now.getHours()).padStart(2,"0"), mm=String(now.getMinutes()).padStart(2,"0");
+    records.unshift({itemId:itemId,what:what,val:val,num:num,side:side||null,
+      time:hh+":"+mm, comparable:!!comparable, source:sourceTag||"camera"});
+  }
+  function historyRowHtml(r){
+    return '<li><span><span class="what"></span>'+
+      '<span class="sync-badge">'+(r.source==="phone"?"手機感測":"示範＋鏡頭")+'</span>'+
+      '<br><span class="when">'+r.time+' 完成</span></span>'+
+      '<span class="val"></span></li>';
+  }
+  function historyListHtml(list){
+    return '<ul class="history">'+list.map(historyRowHtml).join("")+'</ul>';
+  }
+  function fillHistoryText(container, list){
+    var items=container.querySelectorAll("li");
+    list.forEach(function(r,i){
+      if(!items[i]) return;
+      items[i].querySelector(".what").textContent=r.what;
+      items[i].querySelector(".val").textContent=r.val;
+    });
+  }
+  function renderSession(){
+    var card=$("sessionCard");
+    card.hidden = records.length===0;
+    if(!records.length) return;
+    var ul=$("sessionHistory");
+    ul.innerHTML=records.map(historyRowHtml).join("");
+    fillHistoryText(ul, records);
+  }
+
+  /* ---------- rehab item catalog ---------- */
+  var STATUS={
+    ready:{label:"已可鏡頭分析",cls:"ready"},
+    phone:{label:"手機感測分析",cls:"phone"},
+    next:{label:"下一批開發",cls:"next"},
+    assisted:{label:"需空間或輔助判斷",cls:"assisted"},
+    planned:{label:"規劃中",cls:"planned"}
+  };
+  var CATS=["評估","肌力","平衡","步態功能","活動度／耐力"];
+  /* id, name, cats, status, purpose, how, safety, metrics */
+  var ITEMS=[
+   ["chair","椅子起身（30 秒）",["評估","肌力"],"ready","看下肢肌力：從椅子站起來夠不夠有力。",
+    "先站著全身入鏡保持不動，自動倒數時坐到穩固椅子前半部、雙腳踩地、雙手交叉抱胸，30 秒內反覆站直、坐下。",
+    "椅子靠牆、沒有輪子；頭暈或膝蓋痛就停下。","30 秒次數、平均一次秒數、是否用手扶；對照 CDC STEADI 同齡門檻。"],
+   ["fourstage","四階段平衡",["評估"],"planned","依序挑戰四種站姿，找出平衡目前在哪一階。",
+    "雙腳並排 → 半前後腳 → 前後腳成直線 → 單腳站，每階站滿 10 秒再進下一階。",
+    "全程站在椅子或牆邊，手隨時能扶。","能站滿 10 秒的最高階段、每階晃動程度。"],
+   ["tug","起身行走 TUG",["評估"],"phone","把起身、走路、轉身、坐下串起來，看日常行動是否俐落。會走出鏡頭畫面，改用手機放口袋量。",
+    "按「開始準備」後手機放進褲子口袋、坐回椅子；聽到「開始」站起，走 3 公尺、轉身、走回來坐下，坐穩自動結束。",
+    "需要約 4 公尺淨空走道，椅子靠牆；第一次最好有人陪。","總秒數（對照 CDC STEADI 12 秒參考）、步數、起身／走出去／轉身／走回來各段估計時間。"],
+   ["gaitspeed","步行速度",["評估"],"phone","走路速度是整體行動能力的簡單指標。會走出鏡頭畫面，改用手機放口袋量。",
+    "先量好距離（預設 4 公尺）；按「開始準備」後手機放進褲子口袋、站到起點，聽到「開始走」以平常速度走到終點停下站穩。",
+    "走道淨空、穿防滑鞋；不要為了快而小跑，也不要邊走邊看手機。","步速（公尺／秒，對照 0.8／1.0 一般參考）、時間、步數、步頻、平均步長。"],
+   ["heelraise","扶椅提踵",["肌力"],"ready","練小腿與腳踝推蹬力，走路和爬樓梯都用得到。",
+    "全身入鏡保持不動，自動倒數時站到椅子旁手輕扶，30 秒內腳跟慢慢抬起、停一下、慢慢放下，反覆做。",
+    "扶穩再抬；腳踝痛就減少幅度。","30 秒次數、平均與最高抬起幅度；對照一般練習目標。"],
+   ["toeraise","勾腳尖",["肌力"],"ready","練腳背上勾的力氣，減少走路拖腳、絆倒。",
+    "全身入鏡保持不動，自動倒數時站到椅子旁手輕扶、腳掌先貼地，30 秒內腳跟貼地、腳尖慢慢勾起、停一下、慢慢放下，反覆做。",
+    "重心放在扶手與腳跟，不要向後倒。","30 秒次數、平均與最高勾起幅度；對照一般練習目標。"],
+   ["sideleg","側抬腿",["肌力"],"ready","練臀部外側肌群，走路時骨盆比較穩。",
+    "全身入鏡保持不動，自動倒數時站到椅子旁手輕扶，先測一邊：30 秒內同一隻腳慢慢向側邊抬起、身體保持直立、再慢慢放下，測完換邊再測一次。",
+    "不要聳肩或側彎身體代償；髖部痛就停。","每邊 30 秒次數、最大抬起角度、左右差異與趨勢。"],
+   ["backleg","後抬腿",["肌力"],"planned","練臀大肌，起身和上樓梯的推力來源。",
+    "扶椅站立，一腳慢慢向後抬，膝蓋打直，再慢慢放下。",
+    "腰不要過度後仰；幅度小而穩比抬高重要。","次數、抬起高度、腰部代償程度。"],
+   ["kneeext","坐姿伸膝",["肌力"],"ready","坐著練大腿前側，膝蓋不舒服時也能做的肌力練習。",
+    "先站著全身入鏡保持不動，自動倒數時坐好、雙腳踩地，30 秒內左右腳交替慢慢伸直、停一下、慢慢放下。",
+    "伸直時不要用力甩；膝蓋痛就縮小角度。","30 秒左右腳各伸直次數、最大伸直角度；對照一般練習目標。"],
+   ["stepup","踏階",["肌力"],"planned","模擬上樓梯，練單腳支撐與推蹬。",
+    "扶扶手或牆，一腳踏上低階梯站直，再慢慢退下，左右交替。",
+    "階梯要穩固防滑，從低階開始；有人陪同更安全。","次數、踏階高度、是否需要拉扶手。"],
+   ["wallsquat","扶牆微蹲",["肌力"],"ready","靠牆小幅度蹲，練大腿與臀部耐力。",
+    "全身入鏡保持不動，自動倒數時站到牆邊或椅子旁手輕扶、雙腳與肩同寬，30 秒內像要坐下一樣慢慢蹲一小段、再站直，反覆做。",
+    "膝蓋朝腳尖方向、不要內夾；痛就縮小幅度。","30 秒次數、平均與最深膝角度；對照一般練習目標。"],
+   ["band","彈力帶阻力訓練",["肌力"],"assisted","用彈力帶增加阻力，肌力進步後加重負荷。",
+    "依治療師指示把彈力帶固定在腳踝或大腿，做側抬、後抬等動作。",
+    "阻力大小鏡頭看不出來，需人工設定與確認；帶子老化要換。","次數與動作幅度；阻力等級需手動記錄。"],
+   ["weightshift","重心轉移",["平衡"],"ready","練習把身體重量左右移動，是平衡的基礎。",
+    "全身入鏡保持不動，自動倒數時站到椅子旁手輕扶、雙腳與肩同寬，30 秒內慢慢把重心移到一隻腳、回中間、再換到另一隻腳。",
+    "腳掌保持貼地、不要跨步；扶手不要離開太遠。","30 秒左右轉移次數、最大移動幅度；對照一般練習目標。"],
+   ["tandem","前後腳站",["平衡"],"ready","一腳在前、一腳在後成直線，挑戰左右平衡。",
+    "全身入鏡保持不動，自動倒數時站到椅子旁手輕扶，前腳跟貼著後腳尖站穩後開始計時，腳一分開就停；左右腳在前各測一次。",
+    "旁邊一定要有可扶的家具；站不穩就回到扶持。","站立秒數、身體晃動、左右腳在前差異與趨勢。"],
+   ["leg","單腳站",["平衡"],"ready","看單腳平衡：能站幾秒、晃多少、左右差多少。",
+    "全身入鏡保持不動，自動倒數時站到椅子旁，手輕扶不撐身體，抬起一隻腳，眼睛看前方固定一點。",
+    "手隨時能扶；腳落地就停，不要硬撐。","站立秒數、身體晃動、左右腳差異與趨勢。"],
+   ["tandemwalk","直線走",["平衡"],"assisted","沿直線一腳接一腳走，挑戰行走中的平衡。",
+    "沿地面直線或牆邊，腳跟接腳尖慢慢向前走。",
+    "旁邊有牆或家具可扶；空間淨空再做。","走完步數、偏離直線次數、是否需要扶。"],
+   ["sidewalk","側走",["平衡"],"planned","向側邊跨步走，練髖部與側向平衡。",
+    "扶著檯面或牆，向側邊一步一步移動，再走回來。",
+    "步幅小一點，腳不要交叉絆到自己。","步數、步幅一致性、是否需要扶。"],
+   ["obstacle","跨越小障礙",["平衡"],"assisted","練習跨過門檻、電線等日常小障礙。",
+    "在地面放低矮障礙物，扶著家具慢慢跨過去再跨回來。",
+    "障礙要低且穩，第一次有人陪同；不要用會滑動的物品。","跨越是否碰到障礙、抬腳高度、是否需要扶。"],
+   ["turnreach","轉身伸手",["平衡"],"planned","轉身拿東西是日常最容易失衡的動作之一。",
+    "扶椅站立，慢慢轉身伸手碰身後目標，再轉回來。",
+    "轉身用小碎步，不要扭腰硬轉；頭暈就停。","伸手距離、轉身步數、晃動程度。"],
+   ["walking","平地行走",["步態功能"],"assisted","觀察日常走路的步伐、對稱與穩定。",
+    "在淨空走道以平常速度來回走，鏡頭從側面或正面看。",
+    "穿防滑鞋，走道不要有雜物與電線。","步速、步幅對稱、是否拖腳或偏斜。"],
+   ["turning","轉彎",["步態功能"],"assisted","轉彎不穩是跌倒常見情境，值得單獨練習。",
+    "走一小段後慢慢轉身走回，練習用小步完成轉向。",
+    "轉彎放慢，旁邊有可扶物；頭暈就坐下休息。","轉身步數、時間、是否需要扶。"],
+   ["carry","拿物行走",["步態功能"],"assisted","邊拿東西邊走，模擬買菜、端水等日常任務。",
+    "雙手拿輕物品（例如水杯）慢慢走一小段再放下。",
+    "先用輕且不會碎的物品；走道淨空。","步速變化、是否灑出、身體晃動。"],
+   ["stairs","上下樓梯",["步態功能"],"assisted","樓梯是家中高風險場景，需要肌力與平衡一起配合。",
+    "扶扶手，一階一階慢慢上下，先練上、再練下。",
+    "一定要扶扶手並有人陪同；鏡頭角度與安全需輔助判斷。","每階時間、是否兩腳同階、扶手使用程度。"],
+   ["transfer","床椅轉移",["步態功能"],"assisted","從床到椅子、椅子到馬桶的移動，關係到生活自理。",
+    "練習從床邊坐起、站起、轉身坐到椅子上。",
+    "家具高度與距離因人而異，需家人或治療師在場評估。","完成時間、是否需要扶、轉身步數。"],
+   ["mobility","關節活動",["活動度／耐力"],"planned","維持肩、髖、膝、踝的活動範圍，動作才做得開。",
+    "依序慢慢活動各關節到不痛的範圍，每個方向停留幾秒。",
+    "不痛為原則，不要硬扳；術後需依醫囑。","活動角度、左右差異。"],
+   ["stretch","伸展",["活動度／耐力"],"planned","放鬆小腿、大腿後側等常緊繃的肌群。",
+    "扶椅做小腿伸展等動作，每次停留 15–30 秒，呼吸放鬆。",
+    "拉到緊但不痛；不要彈震式拉扯。","停留秒數、伸展角度。"],
+   ["marching","原地踏步",["活動度／耐力"],"ready","在家就能做的有氧與抬腿練習。",
+    "全身入鏡保持不動，自動倒數時站到椅子旁手輕扶，30 秒內原地交替抬腿踏步，節奏穩定。",
+    "抬腿高度量力而為；喘到說不出話就停下休息。","30 秒踏步數、左右腳步數、最高抬腿幅度；對照一般練習目標。"],
+   ["walkplan","步行計畫",["活動度／耐力"],"planned","把每天散步變成可追蹤的耐力目標。",
+    "依能力設定每日步行時間或距離，逐週慢慢增加。",
+    "選平坦熟悉路線；天熱或身體不適就改室內。","步行時間、距離、完成天數趨勢。"]
+  ];
+  /* why each remaining item is not measured yet, in sensor terms:
+     camera-only, phone-IMU candidate, or neither can measure it */
+  var SENSOR_NOTE={
+    fourstage:"這一項用鏡頭分階計時就做得到，是鏡頭下一批候選，不需要穿戴裝置。",
+    backleg:"正面鏡頭看不到向後抬的角度，需要側面鏡頭；手機放口袋也量不到抬腿角度。",
+    stepup:"需要側面鏡頭看踏階高度，階梯安全也要有人陪，先不開放。",
+    band:"彈力帶阻力大小，鏡頭和手機感測器都量不到，只能手動記錄阻力等級。",
+    tandemwalk:"沿直線走會走出鏡頭畫面；手機放口袋數得到步數，但偏離直線多少量不到。",
+    sidewalk:"需要橫向空間；手機放口袋可數步數，是手機感測下一批候選。",
+    obstacle:"有沒有碰到障礙、抬腳多高，需要鏡頭和空間；手機感測器看不到障礙物。",
+    turnreach:"轉身角度手機陀螺儀量得到，但伸手距離需要鏡頭，兩者要合併才完整。",
+    walking:"手機放口袋量得到步數和步頻，和步行速度用同一套感測，是下一批候選。",
+    turning:"手機陀螺儀量得到轉身時間和步數，是手機感測下一批候選。",
+    carry:"手機放口袋量得到拿物前後的步速變化，是手機感測下一批候選。",
+    stairs:"手機數得到階數，但樓梯風險高，需要扶手和陪同，不先開放自動量測。",
+    transfer:"手機量得到移動時間，但床椅高度因人而異，需要家人或治療師在場評估。",
+    mobility:"關節角度需要鏡頭，或戴在關節上的感測器；手機放口袋單一點量不到。",
+    stretch:"停留秒數可以計時，但拉伸角度用正面鏡頭和手機都量不準。",
+    walkplan:"全天步數需要手機背景計步，網頁關掉就停，做不到整天追蹤。"
+  };
+  var activeCat="全部", activeItem=null;
+  var DUR={chair:"30 秒",heelraise:"30 秒",sideleg:"30 秒 × 左右",
+    kneeext:"30 秒",tandem:"計時（左右各一次）",leg:"計時（左右各一次）",
+    toeraise:"30 秒",wallsquat:"30 秒",weightshift:"30 秒",marching:"30 秒",
+    tug:"手機放口袋・約 1 分鐘",gaitspeed:"手機放口袋・4 公尺"};
+  function itemById(id){ for(var i=0;i<ITEMS.length;i++) if(ITEMS[i][0]===id) return ITEMS[i]; return null; }
+  function catCount(c){
+    /* chips filter the folded-away others; the six ready items are
+       already listed above, so counts cover the others only */
+    var others=ITEMS.filter(function(it){ return it[3]!=="ready" && it[3]!=="phone"; });
+    if(c==="全部") return others.length;
+    return others.filter(function(it){ return it[2].indexOf(c)>=0; }).length;
+  }
+  function renderChips(){
+    var box=$("catChips"); box.innerHTML="";
+    ["全部"].concat(CATS).forEach(function(c){
+      var b=document.createElement("button");
+      b.type="button"; b.className="chip";
+      b.innerHTML='<span class="cname"></span><span class="n">'+catCount(c)+' 項</span>';
+      b.querySelector(".cname").textContent=c;
+      b.setAttribute("aria-pressed", c===activeCat);
+      b.addEventListener("click",function(){ activeCat=c; renderChips(); renderItems(); });
+      box.appendChild(b);
+    });
+    $("othersCount").textContent=catCount("全部")+" 項";
+  }
+  function renderReady(){
+    var ready=ITEMS.filter(function(it){ return it[3]==="ready"; });
+    var phone=ITEMS.filter(function(it){ return it[3]==="phone"; });
+    $("readyLabel").textContent="現在可以測（"+(ready.length+phone.length)+" 項）";
+    [["readyList",ready],["phoneList",phone]].forEach(function(pair){
+      var list=$(pair[0]); list.innerHTML="";
+      pair[1].forEach(function(it){
+        var b=document.createElement("button");
+        b.type="button"; b.className="item-row";
+        b.setAttribute("aria-pressed", it[0]===activeItem);
+        b.innerHTML='<span class="row-main"><span class="name"></span>'+
+          '<span class="meta"></span></span><span class="arrow" aria-hidden="true">›</span>';
+        b.querySelector(".name").textContent=it[1];
+        b.querySelector(".meta").textContent=(DUR[it[0]]||"")+" · "+it[2].join("／");
+        b.addEventListener("click",function(){ openItem(it[0]); });
+        list.appendChild(b);
+      });
+    });
+  }
+  function renderItems(){
+    var grid=$("itemGrid"); grid.innerHTML="";
+    ITEMS.filter(function(it){ return it[3]!=="ready" && it[3]!=="phone" &&
+      (activeCat==="全部" || it[2].indexOf(activeCat)>=0); })
+    .forEach(function(it){
+      var b=document.createElement("button");
+      b.type="button"; b.className="item-card";
+      b.setAttribute("aria-pressed", it[0]===activeItem);
+      var st=STATUS[it[3]];
+      b.innerHTML='<span class="name"></span><span class="purpose"></span>'+
+        '<span class="card-foot"><span class="status '+st.cls+'">'+st.label+'</span>'+
+        '<span class="go">'+(it[3]==="ready"?"點開開始測 →":"點開看做法 →")+'</span></span>';
+      b.querySelector(".name").textContent=it[1];
+      b.querySelector(".purpose").textContent=it[4];
+      b.addEventListener("click",function(){ openItem(it[0]); });
+      grid.appendChild(b);
+    });
+  }
+
+  /* ---------- item detail view ---------- */
+  function syncBelow(){
+    $("belowArea").hidden = $("detailCard").hidden && $("historyCard").hidden;
+  }
+  function renderItemHistory(){
+    var box=$("itemHistory");
+    if(!activeItem){ box.innerHTML=""; return; }
+    var it=itemById(activeItem);
+    var mine=records.filter(function(r){ return r.itemId===activeItem; });
+    $("historyCard").hidden = !mine.length; /* records appear when they exist */
+    if(!mine.length){
+      box.innerHTML='<p class="empty">'+((it[3]==="ready"||it[3]==="phone")
+        ? "還沒有紀錄。完成一次測驗後，結果會出現在這裡，也能跟上次比趨勢。"
+        : "尚無紀錄——這一項還不能在這裡測量，開放後紀錄會累積在這裡。")+'</p>';
+      syncBelow();
+      return;
+    }
+    box.innerHTML=historyListHtml(mine);
+    fillHistoryText(box, mine);
+    syncBelow();
+  }
+  function openItem(id){
+    var it=itemById(id); if(!it) return;
+    cancelActiveTest();
+    stopSource();
+    activeItem=id;
+    var st=STATUS[it[3]], ready=it[3]==="ready"||it[3]==="phone";
+    var badge=$("detailStatus");
+    badge.className="status "+st.cls; badge.textContent=st.label;
+    badge.hidden=it[3]==="ready"; /* camera items need no pill; phone items say so */
+    $("detailName").textContent=it[1];
+    $("detailCats").textContent=it[2].join(" · ")+(DUR[id]?" · "+DUR[id]:"");
+    $("detailPurpose").textContent=it[4];
+    $("readyArea").hidden=!ready;
+    $("introHeader").hidden=true;
+    $("bottomBar").hidden=!ready;
+    document.body.classList.toggle("has-bottom-bar", ready);
+    $("btnBackBottom").hidden=ready;
+    $("detailCard").hidden=ready;
+    $("howtoBody").hidden=true;
+    $("howtoToggle").setAttribute("aria-expanded","false");
+    /* ready items: purpose sits under the title once, steps/safety/
+       metrics fold into the panel; other items get the full explanation */
+    var fields = ready ? []
+      : [["目的",it[4]],["做法",it[5]],["安全提醒",it[6]],["分析指標",it[7]]];
+    $("detailGrid").innerHTML=fields.map(function(f){
+      return '<div><h4>'+f[0]+'</h4><p></p></div>';
+    }).join("");
+    var ps=$("detailGrid").querySelectorAll("p");
+    fields.forEach(function(f,i){ ps[i].textContent=f[1]; });
+    var nr=$("notReadyBox");
+    nr.hidden=ready;
+    if(!ready){
+      nr.innerHTML="<strong>這一項目前"+st.label+"，還不能在這裡測量。</strong>"+
+        (SENSOR_NOTE[id]||"")+
+        "先看做法與安全提醒，實際練習請依醫師或物理治療師指示；開放量測後，會直接在這一頁開始測。";
+    }
+    if(ready){
+      $("safetyLineText").textContent=it[6];
+      $("safetyText").textContent=(it[3]==="phone")
+        ? "走道先淨空，第一次最好有人陪；頭暈、胸悶或走不穩就扶牆停下坐好，不要邊走邊看手機。"
+        : "旁邊要有可以扶的家具；頭暈、胸悶或關節痛就立刻停下坐好。第一次做，最好有人在旁邊。";
+      $("detailMetrics").textContent=it[7];
+      setMode({chair:"chair",leg:"leg",heelraise:"heel",sideleg:"side",
+        tandem:"tandem",kneeext:"knee",toeraise:"toe",wallsquat:"squat",
+        weightshift:"shift",marching:"march",tug:"tug",gaitspeed:"gait"}[id] || "chair");
+    }
+    renderItemHistory();
+    $("viewCatalog").hidden=true;
+    $("viewDetail").hidden=false;
+    $("viewDetail").scrollIntoView();
+    sizeCanvas();
+    refreshStatus();
+  }
+  function showCatalog(){
+    cancelActiveTest();
+    stopSource();          /* camera off while choosing the next item */
+    phase="idle";
+    $("viewDetail").hidden=true;
+    $("viewCatalog").hidden=false;
+    $("introHeader").hidden=false;
+    $("bottomBar").hidden=true;
+    document.body.classList.remove("has-bottom-bar");
+    renderReady();         /* keep the just-tested item highlighted */
+    renderItems();
+    renderSession();
+    window.scrollTo(0,0);
+  }
+  $("btnBackTop").addEventListener("click",showCatalog);
+  $("btnBackBottom").addEventListener("click",showCatalog);
+  $("btnBackBar").addEventListener("click",showCatalog);
+  function wireToggle(btnId, bodyId){
+    $(btnId).addEventListener("click",function(){
+      var body=$(bodyId), open=body.hidden;
+      body.hidden=!open;
+      $(btnId).setAttribute("aria-expanded", open);
+      /* the how-to opens below the fixed bottom bar: bring it into view */
+      if(open && btnId==="howtoToggle"){
+        var reduced = window.matchMedia &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        $(btnId).scrollIntoView({behavior: reduced?"auto":"smooth", block:"start"});
+      }
+    });
+  }
+  wireToggle("ageToggle","ageBody");
+  wireToggle("othersToggle","othersBody");
+  wireToggle("howtoToggle","howtoBody");
+
+  /* ---------- main loop ---------- */
+  function loop(now){
+    rafId=requestAnimationFrame(loop);
+    if(source==="sync"){
+      /* demo animates in the corner window; only camera landmarks feed
+         the analyzer, so the measured record is the real person's */
+      demoLm=demoLandmarks(now);
+      if(pose && !poseBusy && video.readyState>=2){
+        poseBusy=true;
+        pose.send({image:video}).catch(function(){ poseBusy=false; });
+      }
+    }
+    if(!$("viewDetail").hidden){
+      drawSkeleton();
+      var visOk=checkTestVisibility(now);
+      if(visOk && landmarks && performance.now()-lastSeenAt<1200){
+        if(phase==="running" && mode==="chair" && chair) analyzeChair(now);
+        else if((phase==="running"||phase==="waiting") && mode==="leg" && leg) analyzeLeg(now);
+        else if(phase==="running" && mode==="heel" && heel) analyzeHeel(now);
+        else if(phase==="running" && mode==="side" && side) analyzeSide(now);
+        else if((phase==="running"||phase==="waiting") && mode==="tandem" && tandem) analyzeTandem(now);
+        else if(phase==="running" && mode==="knee" && knee) analyzeKnee(now);
+        else if(phase==="running" && mode==="toe" && toe) analyzeToe(now);
+        else if(phase==="running" && mode==="squat" && squat) analyzeSquat(now);
+        else if(phase==="running" && mode==="shift" && shift) analyzeShift(now);
+        else if(phase==="running" && mode==="march" && march) analyzeMarch(now);
+      }
+      refreshStatus();
+    }
+  }
+  renderChips(); renderReady(); renderItems(); renderSession();
+  setMode("chair");
+  rafId=requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
