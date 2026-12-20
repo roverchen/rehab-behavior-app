@@ -381,6 +381,78 @@
     border-radius:999px;padding:1px 14px;font-size:16px;font-weight:900;margin-right:8px;vertical-align:2px}
   .sync-badge{display:inline-block;background:var(--teal-soft);color:var(--teal);
     border-radius:999px;padding:0 10px;font-size:13.5px;font-weight:900;margin-left:8px;vertical-align:1px}
+
+  /* ---------- trust pack: privacy page, records, report ---------- */
+  .history .concl{color:var(--muted);font-size:15px;font-weight:700}
+  .records-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .records-actions .btn{flex:1;min-width:200px}
+  .btn-export{background:var(--teal);color:#fff}
+  .btn-export:active{background:var(--teal-2)}
+  .btn-clear{background:transparent;color:var(--red);border:2.5px solid var(--red)}
+  .btn-clear-yes{background:var(--red);color:#fff}
+  @media (prefers-color-scheme:dark){.btn-clear-yes{color:#2a0f0d}}
+  .export-hint{margin:12px 0 0;background:var(--amber-soft);border-radius:14px;
+    padding:12px 16px;font-size:17px;font-weight:700}
+  .storage-warn{background:var(--amber-soft);border-radius:14px;padding:12px 16px;
+    font-size:16.5px;font-weight:700;color:var(--ink)}
+  .clear-confirm{margin-top:14px;background:var(--red-soft);border-radius:16px;padding:16px 18px}
+  .clear-confirm p{margin:0;font-size:18px}
+  .privacy-row{display:flex;align-items:center;gap:10px;width:100%;margin-top:16px;
+    background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
+    padding:16px 18px;min-height:64px;font-size:18px;font-weight:900;color:var(--ink);text-align:left}
+  .privacy-row .privacy-sub{flex:1;color:var(--muted);font-size:15.5px;font-weight:700}
+  .overlay{position:fixed;inset:0;z-index:100;background:var(--bg);overflow-y:auto;
+    -webkit-overflow-scrolling:touch}
+  .privacy-inner{max-width:680px;margin:0 auto;padding:22px 20px 24px}
+  .privacy-inner h2{font-family:"Noto Serif TC",serif;font-weight:900;
+    font-size:clamp(27px,5vw,34px);line-height:1.3;margin:0 0 8px}
+  .privacy-inner .privacy-lead{margin:0 0 14px;color:var(--muted);font-size:17.5px}
+  .privacy-point{display:flex;gap:16px;background:var(--panel);border:1px solid var(--line);
+    border-radius:20px;box-shadow:var(--shadow);padding:16px 18px;margin-bottom:10px}
+  .privacy-icon{flex:none;width:50px;height:50px;border-radius:50%;background:var(--teal-soft);
+    display:flex;align-items:center;justify-content:center}
+  .privacy-icon svg{width:30px;height:30px;stroke:var(--teal);fill:none;
+    stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .privacy-point h3{margin:2px 0 3px;font-size:21px;font-weight:900}
+  .privacy-point p{margin:0;font-size:18px;line-height:1.58}
+  .privacy-foot{position:sticky;bottom:0;margin:6px -20px -24px;
+    padding:16px 20px calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    background:linear-gradient(to bottom,transparent,var(--bg) 38%)}
+  .btn-privacy-ok{width:100%;min-height:70px;border:0;border-radius:18px;background:var(--teal);
+    color:#fff;font-size:23px;font-weight:900;box-shadow:0 8px 22px rgba(11,60,72,.28)}
+  .btn-privacy-ok:active{background:var(--teal-2)}
+  .report-overlay{z-index:110}
+  .report-bar{max-width:860px;margin:0 auto;padding:16px 18px 0}
+  .report-bar .records-actions{margin-top:0}
+  .report-hint{margin:12px 2px 0;color:var(--muted);font-size:16.5px}
+  .report-sheet{background:#fff;color:#16323c;max-width:860px;margin:16px auto 40px;
+    border-radius:8px;box-shadow:var(--shadow);padding:34px 36px 30px;font-size:16.5px}
+  .report-sheet h1{font-family:"Noto Serif TC",serif;font-size:28px;margin:0 0 6px;color:#0b3d47}
+  .report-sheet .report-meta{margin:0 0 4px;color:#48636c}
+  .report-sheet h2{font-size:21px;margin:26px 0 4px;color:#0b3d47;
+    border-bottom:2px solid #0e7c86;padding-bottom:5px}
+  .report-sheet .report-latest{margin:8px 0 10px;font-size:17.5px}
+  .report-sheet table{width:100%;border-collapse:collapse}
+  .report-sheet th,.report-sheet td{text-align:left;vertical-align:top;
+    padding:8px 10px 8px 0;border-bottom:1px solid #d7e3e6}
+  .report-sheet th{color:#48636c;font-size:14.5px;font-weight:900;white-space:nowrap}
+  .report-sheet td.when{white-space:nowrap;font-variant-numeric:tabular-nums}
+  .report-sheet .report-disclaimer{margin:30px 0 0;background:#fdf0dd;border-radius:12px;
+    padding:14px 16px;font-size:16.5px;font-weight:700}
+  .report-sheet .report-foot{margin:12px 0 0;color:#48636c;font-size:14.5px}
+  @media (max-width:560px){
+    .report-sheet{margin:12px 10px 32px;padding:24px 18px 22px}
+    .report-sheet td.when{white-space:normal}
+    .privacy-point{padding:16px}
+    .privacy-point p{font-size:18px}
+  }
+  @media print{
+    @page{margin:14mm}
+    body.printing-report .wrap,body.printing-report #privacyOverlay,
+    body.printing-report .report-bar{display:none!important}
+    body.printing-report .report-overlay{position:static;overflow:visible;background:#fff}
+    body.printing-report .report-sheet{box-shadow:none;max-width:none;margin:0;padding:0}
+  }
   @media (prefers-reduced-motion:reduce){*{transition:none!important}.age-bar.flash{animation:none;box-shadow:0 0 0 5px var(--amber),var(--shadow)}}
 </style>
 </head>
@@ -446,11 +518,30 @@
       <h3 class="sensor-label">手機放口袋量測（2 項）</h3>
       <p class="sensor-note">起身、走路、轉身這類會走出鏡頭畫面的項目，改用手機內建的加速度與陀螺儀感測器，不用開鏡頭、不用另外買穿戴裝置。</p>
       <div class="ready-list" id="phoneList"></div>
-      <section class="card session-card" id="sessionCard" aria-label="這次已測的項目" hidden>
-        <h2>這次已測</h2>
+      <section class="card session-card" id="sessionCard" aria-label="我的紀錄">
+        <h2>我的紀錄</h2>
+        <p class="empty" id="recordsEmpty">還沒有紀錄。完成一次量測後，結果會保存在這支手機裡，關閉頁面再打開還在。</p>
         <ul class="history" id="sessionHistory"></ul>
-        <p class="note">紀錄只留在這次開啟的頁面裡，關閉或重新整理就清除；個人趨勢只跟這次開啟內的正式測驗比，不跨日累積。紀錄會標示是「示範＋鏡頭」還是「手機感測」量測的。</p>
+        <p class="note" id="recordsNote">紀錄和出生年月只存在這支手機裡，不會上傳；個人趨勢跟上一次正式量測比，跨天也算。紀錄會標示是「示範＋鏡頭」還是「手機感測」量測的。</p>
+        <p class="note storage-warn" id="storageWarn" hidden>這支手機的瀏覽器目前不允許保存（例如無痕模式）：紀錄和年齡設定只會保留到關閉這個頁面為止，關掉就清除。想跨天保存，請用一般模式開啟。</p>
+        <div class="records-actions">
+          <button type="button" class="btn btn-export" id="btnExport">匯出報告（PDF）</button>
+          <button type="button" class="btn btn-clear" id="btnClearRecords">清除全部紀錄</button>
+        </div>
+        <p class="export-hint" id="exportHint" role="status" hidden></p>
+        <div class="clear-confirm" id="clearConfirm" hidden>
+          <p><strong>確定要清除嗎？</strong>全部量測紀錄和年齡設定會一起歸零，清除後無法復原。</p>
+          <div class="records-actions">
+            <button type="button" class="btn btn-clear-yes" id="btnClearYes">確定清除</button>
+            <button type="button" class="btn btn-ghost" id="btnClearNo">取消</button>
+          </div>
+        </div>
       </section>
+      <button type="button" class="privacy-row" id="btnPrivacy">
+        <span>隱私說明</span>
+        <span class="privacy-sub">影像與紀錄只存在這支手機</span>
+        <span class="chev" aria-hidden="true">›</span>
+      </button>
       <button type="button" class="others-toggle" id="othersToggle" aria-expanded="false" aria-controls="othersBody">
         <span>其他復健項目（規劃中）</span>
         <span class="others-count" id="othersCount">16 項</span>
@@ -640,7 +731,7 @@
         <div class="not-ready" id="notReadyBox" hidden></div>
       </section>
       <section class="card" id="historyCard" aria-label="這一項的紀錄" hidden>
-        <h2>這一項的紀錄（本次開啟）</h2>
+        <h2>這一項的紀錄（保存在這支手機）</h2>
         <div id="itemHistory"></div>
       </section>
     </div>
@@ -661,6 +752,53 @@
       </div>
     </div>
   </main>
+</div>
+
+
+<!-- ===== trust pack: first-open privacy page, re-openable from home ===== -->
+<div class="overlay" id="privacyOverlay" role="dialog" aria-modal="true" aria-labelledby="privacyTitle">
+  <div class="privacy-inner">
+    <h2 id="privacyTitle">開始之前，先知道這些事</h2>
+    <p class="privacy-lead">這個工具用手機鏡頭和感測器，在家量測你的動作。先花十秒看完下面三點，再開始。</p>
+    <section class="privacy-point">
+      <div class="privacy-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h2.5l1.8-2.5h7.4L17.5 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4"/></svg></div>
+      <div>
+        <h3>鏡頭只用來量測動作</h3>
+        <p>按下「開啟鏡頭開始」才會開啟鏡頭，不會偷偷開。鏡頭追蹤的是你的關節位置，用來數次數、計時；手機放口袋的項目改用動作感測器，同樣只在這支手機上處理。</p>
+      </div>
+    </section>
+    <section class="privacy-point">
+      <div class="privacy-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 2.6v5.2c0 4.6-3 8-7 9.7-4-1.7-7-5.1-7-9.7V5.6z"/><path d="M9 11.6l2.1 2.1L15.4 9.4"/></svg></div>
+      <div>
+        <h3>影像不會被錄下來</h3>
+        <p>所有處理都在這支手機本機完成。影像不錄影、不儲存、不上傳，測完關閉頁面，影像什麼都不留。</p>
+      </div>
+    </section>
+    <section class="privacy-point">
+      <div class="privacy-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="7" y="2.8" width="10" height="18.4" rx="2.2"/><path d="M10.8 18.4h2.4"/></svg></div>
+      <div>
+        <h3>紀錄只存在這支手機</h3>
+        <p>量測紀錄和出生年月保存在這支手機的瀏覽器裡，不會傳到任何伺服器。想刪掉時，首頁「我的紀錄」裡有「清除全部紀錄」。</p>
+      </div>
+    </section>
+    <p class="storage-warn" id="privacyStorageWarn" hidden>這支手機的瀏覽器目前不允許保存（例如無痕模式）：這頁下次開啟還會出現，紀錄也只保留到關閉頁面為止。想跨天保存，請用一般模式開啟。</p>
+    <div class="privacy-foot">
+      <button type="button" class="btn-privacy-ok" id="btnPrivacyOk">我知道了，開始使用</button>
+    </div>
+  </div>
+</div>
+<script>(function(){try{var d=JSON.parse(localStorage.getItem("rehab-trust-v1")||"null");if(d&&d.privacySeen)document.getElementById("privacyOverlay").hidden=true;}catch(e){}})();</script>
+
+<!-- ===== trust pack: printable report (print / save as PDF) ===== -->
+<div class="overlay report-overlay" id="reportOverlay" role="dialog" aria-modal="true" aria-label="量測報告" hidden>
+  <div class="report-bar">
+    <div class="records-actions">
+      <button type="button" class="btn btn-ghost" id="btnReportBack">← 回去</button>
+      <button type="button" class="btn btn-export" id="btnReportPrint">列印／儲存為 PDF</button>
+    </div>
+    <p class="report-hint">按「列印／儲存為 PDF」後，在列印畫面選「儲存為 PDF」，就能分享給家人或醫師。若按鈕沒有反應，請用瀏覽器選單的「列印」或「分享 → 列印」。</p>
+  </div>
+  <article class="report-sheet" id="reportSheet"></article>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js" crossorigin="anonymous"></script>
@@ -695,6 +833,61 @@
   var autoArmed = true, stableMs = 0, notFullMs = 0, lastAutoTick = 0;
   var fullAnnounced = false, heldCueUntil = 0;
   var AUTO_STABLE_MS = 2000, AUTO_COUNTDOWN_S = 8, REARM_OUT_MS = 1500;
+  /* ---------- trust pack: on-device storage ----------
+     Profile + records + privacy-seen live in this phone's localStorage
+     only; nothing is sent anywhere. If storage is unavailable (private
+     browsing, quota), degrade to in-memory for this page session and
+     say so on screen instead of crashing or silently losing data. */
+  var STORE_KEY="rehab-trust-v1";
+  var storageOk=false, privacySeen=false, storedProfile=null, records=[];
+  var lastRecordTs=0;
+  function validRecord(r){
+    return !!r && typeof r.itemId==="string" && typeof r.what==="string" &&
+      typeof r.val==="string" && typeof r.num==="number" && isFinite(r.num);
+  }
+  (function loadStore(){
+    try{
+      localStorage.setItem("__rehab_test__","1");
+      localStorage.removeItem("__rehab_test__");
+      storageOk=true;
+      var raw=localStorage.getItem(STORE_KEY);
+      if(raw){
+        var data=JSON.parse(raw);
+        privacySeen=!!data.privacySeen;
+        storedProfile=data.profile||null;
+        if(Array.isArray(data.records))
+          records=data.records.filter(validRecord).slice(0,500);
+      }
+    }catch(e){ storageOk=false; }
+  })();
+  function saveState(){
+    if(!storageOk) return;
+    try{
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        privacySeen:privacySeen,
+        profile:{ageMode:ageMode,
+          birthYear:$("selBirthYear").value, birthMonth:$("selBirthMonth").value,
+          ageRange:$("selAgeRange").value, sex:$("selSex").value},
+        records:records.slice(0,500)
+      }));
+    }catch(e){ storageOk=false; showStorageWarn(); }
+  }
+  function showStorageWarn(){
+    var w=$("storageWarn"); if(w) w.hidden=storageOk;
+    var pw=$("privacyStorageWarn"); if(pw) pw.hidden=storageOk;
+  }
+  function formatRecordWhen(r){
+    if(r && r.ts){
+      var d=new Date(r.ts);
+      var base=(d.getMonth()+1)+"/"+d.getDate()+" "+
+        String(d.getHours()).padStart(2,"0")+":"+
+        String(d.getMinutes()).padStart(2,"0");
+      return d.getFullYear()===new Date().getFullYear()
+        ? base : d.getFullYear()+"/"+base;
+    }
+    return (r && r.time) || "";
+  }
+
 
   /* chair test */
   var chair = null;
@@ -823,6 +1016,7 @@
     }, reduced?60:500);
   }
   function renderProfile(){
+    saveState(); /* birth year/month, age band, sex persist on this phone */
     var summary=$("profileSummary");
     if(!hasAgeProfile()){
       $("ageSummaryValue").textContent="尚未設定";
@@ -857,6 +1051,7 @@
     else if(lastResultKind==="march" && march) finishMarch(lastResultCompleted, true);
     else if(lastResultKind==="tug" && phoneTest) finishTug(true);
     else if(lastResultKind==="gait" && phoneTest) finishGait(true);
+    updateLatestConclusion();
   }
   function setAgeMode(m){
     ageMode=m;
@@ -874,6 +1069,20 @@
   $("result").addEventListener("click",function(e){
     if(e.target.closest && e.target.closest(".btn-go-setup")) goToAgeSetup();
   });
+  /* restore the saved profile before the first render; values that no
+     longer match an option fall back to unselected, never guessed */
+  if(storedProfile){
+    if(storedProfile.birthYear) $("selBirthYear").value=storedProfile.birthYear;
+    if(storedProfile.birthMonth) $("selBirthMonth").value=storedProfile.birthMonth;
+    if(storedProfile.ageRange) $("selAgeRange").value=storedProfile.ageRange;
+    if(storedProfile.sex) $("selSex").value=storedProfile.sex;
+    if(storedProfile.ageMode==="range"||storedProfile.ageMode==="birth")
+      ageMode=storedProfile.ageMode;
+    $("segBirth").setAttribute("aria-pressed", ageMode==="birth");
+    $("segRange").setAttribute("aria-pressed", ageMode==="range");
+    $("birthFields").hidden = ageMode!=="birth";
+    $("rangeFields").hidden = ageMode!=="range";
+  }
   renderProfile();
 
   /* ---------- voice ---------- */
@@ -1396,7 +1605,7 @@
     });
   }
   /* leaving the item mid-test cancels it without a
-     partial record; age input and session history are untouched either way */
+     partial record; age input and saved history are untouched either way */
   function cancelActiveTest(){
     if(phase!=="running"&&phase!=="waiting"&&phase!=="countdown") return;
     if(countdownEl.dataset.iv) clearInterval(+countdownEl.dataset.iv);
@@ -1814,7 +2023,7 @@
       if(!rerender) lastTrend=trendText("chair",reps,"次",null,true);
       trend=lastTrend;
     }
-    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    html+='<div class="layer"><h3>個人趨勢</h3><p>'+trend+'</p></div>';
     box.innerHTML=html;
    
     if(rerender) return;
@@ -1931,7 +2140,7 @@
       if(!rerender) lastTrend=trendText("leg",secs,"秒",leg.side,true);
       trend=lastTrend;
     }
-    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    html+='<div class="layer"><h3>個人趨勢</h3><p>'+trend+'</p></div>';
     box.innerHTML=html;
    
     if(rerender) return;
@@ -2059,7 +2268,7 @@
       if(!rerender) lastTrend=trendText("heelraise",reps,"次",null,true);
       trend=lastTrend;
     }
-    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    html+='<div class="layer"><h3>個人趨勢</h3><p>'+trend+'</p></div>';
     box.innerHTML=html;
    
     if(rerender) return;
@@ -2159,7 +2368,7 @@
       if(!rerender) lastTrend=trendText("sideleg",reps,"次",side.side,true);
       trend=lastTrend+"（趨勢只跟同一邊比）";
     }
-    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    html+='<div class="layer"><h3>個人趨勢</h3><p>'+trend+'</p></div>';
     box.innerHTML=html;
    
     if(rerender) return;
@@ -2258,7 +2467,7 @@
       if(!rerender) lastTrend=trendText("tandem",secs,"秒",tandem.front,true);
       trend=lastTrend+"（趨勢只跟同一隻腳在前比）";
     }
-    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    html+='<div class="layer"><h3>個人趨勢</h3><p>'+trend+'</p></div>';
     box.innerHTML=html;
    
     if(rerender) return;
@@ -2371,7 +2580,7 @@
       if(!rerender) lastTrend=trendText("kneeext",total,"次",null,true);
       trend=lastTrend;
     }
-    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    html+='<div class="layer"><h3>個人趨勢</h3><p>'+trend+'</p></div>';
     box.innerHTML=html;
    
     if(rerender) return;
@@ -2481,7 +2690,7 @@
       if(!rerender) lastTrend=trendText("toeraise",reps,"次",null,true);
       trend=lastTrend;
     }
-    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    html+='<div class="layer"><h3>個人趨勢</h3><p>'+trend+'</p></div>';
     box.innerHTML=html;
     if(rerender) return;
     lastResultKind="toe"; lastResultCompleted=completed;
@@ -2569,7 +2778,7 @@
       if(!rerender) lastTrend=trendText("wallsquat",reps,"次",null,true);
       trend=lastTrend;
     }
-    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    html+='<div class="layer"><h3>個人趨勢</h3><p>'+trend+'</p></div>';
     box.innerHTML=html;
     if(rerender) return;
     lastResultKind="squat"; lastResultCompleted=completed;
@@ -2654,7 +2863,7 @@
       if(!rerender) lastTrend=trendText("weightshift",reps,"次",null,true);
       trend=lastTrend;
     }
-    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    html+='<div class="layer"><h3>個人趨勢</h3><p>'+trend+'</p></div>';
     box.innerHTML=html;
     if(rerender) return;
     lastResultKind="shift"; lastResultCompleted=completed;
@@ -2750,7 +2959,7 @@
       if(!rerender) lastTrend=trendText("marching",steps,"步",null,true);
       trend=lastTrend;
     }
-    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    html+='<div class="layer"><h3>個人趨勢</h3><p>'+trend+'</p></div>';
     box.innerHTML=html;
     if(rerender) return;
     lastResultKind="march"; lastResultCompleted=completed;
@@ -3229,7 +3438,7 @@
       if(!rerender) lastTrend=trendText("tug",total,"秒",null,false);
       trend=lastTrend;
     }
-    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+'</p></div>';
+    html+='<div class="layer"><h3>個人趨勢</h3><p>'+trend+'</p></div>';
     box.innerHTML=html;
     if(rerender) return;
     lastResultKind="tug"; lastResultCompleted=completed;
@@ -3293,7 +3502,7 @@
         phoneDist+" 公尺",true,2);
       trend=lastTrend;
     }
-    html+='<div class="layer"><h3>個人趨勢（本次開啟內）</h3><p>'+trend+
+    html+='<div class="layer"><h3>個人趨勢</h3><p>'+trend+
       '趨勢只跟同樣距離的紀錄比。</p></div>';
     box.innerHTML=html;
     if(rerender) return;
@@ -3309,8 +3518,9 @@
     renderItemHistory(); renderSession();
   }
 
-  /* ---------- history (this session only) ---------- */
-  var records=[]; /* {itemId, what, val, num, side, time, comparable, source} newest first */
+  /* ---------- history (persisted on this phone) ----------
+     records: {itemId, what, val, num, side, ts, comparable, source,
+     conclusion} newest first; loaded by the storage layer above */
   function prevRecord(itemId, side){
     /* trend compares only like-with-like formal tests: unfinished and
        hand-supported attempts are recorded but skipped here */
@@ -3320,26 +3530,55 @@
     return null;
   }
   function trendText(itemId, num, unit, side, betterWhenHigher, decimals){
+    /* records persist on this phone, so the comparison is simply the
+       last formal test of this item, whenever it was — across days too.
+       Unfinished / hand-supported attempts stay out, as before. */
     var prev=prevRecord(itemId, side);
-    if(!prev) return "這是本次開啟內這一項的第一次正式紀錄；趨勢只比較這次開啟內的紀錄，關掉頁面就清除。";
+    if(!prev) return "這是這一項的第一次正式紀錄，保存在這支手機裡；之後再測，會跟上一次正式量測比，跨天也算。";
     var d=num-prev.num, ad=Math.abs(d);
     var shown=(decimals!=null?ad.toFixed(decimals)
       :unit==="秒"?ad.toFixed(1):Math.round(ad))+" "+unit;
-    if(ad<0.05) return "跟本次開啟內上次一樣（"+prev.val+"），維持住也是進步。";
+    var when=formatRecordWhen(prev);
+    if(ad<0.05) return "跟上次（"+when+"）一樣（"+prev.val+"），維持住也是進步。";
     var better = betterWhenHigher ? d>0 : d<0;
-    return "本次開啟內上次 "+prev.val+"，這次"+(better?"多了 ":"少了 ")+shown+
+    return "上次（"+when+"）"+prev.val+"，這次"+(better?"多了 ":"少了 ")+shown+
       (better?"，有進步，繼續保持。":"。單次會上下浮動，多測幾次看走向比較準。");
   }
+  function currentConclusion(){
+    /* the finish functions have just rendered the verdict into the
+       result box; capture that exact wording for the record/report */
+    var vEl=$("result").querySelector(".verdict");
+    if(vEl) return vEl.textContent.trim();
+    return hasAgeProfile() ? "不判定" : "年齡未設定，未做同齡對照";
+  }
   function addHistory(what,val,itemId,num,side,comparable,sourceTag){
-    var now=new Date();
-    var hh=String(now.getHours()).padStart(2,"0"), mm=String(now.getMinutes()).padStart(2,"0");
+    lastRecordTs=Date.now();
     records.unshift({itemId:itemId,what:what,val:val,num:num,side:side||null,
-      time:hh+":"+mm, comparable:!!comparable, source:sourceTag||"camera"});
+      ts:lastRecordTs, comparable:!!comparable, source:sourceTag||"camera",
+      conclusion:currentConclusion()});
+    if(records.length>500) records.length=500;
+    saveState();
+  }
+  function updateLatestConclusion(){
+    /* age set/changed after a test: the result layer was just refilled,
+       so refresh that same record's conclusion — only that record,
+       identified by its timestamp, never an older one */
+    if(!lastResultKind || !lastRecordTs) return;
+    for(var i=0;i<records.length;i++){
+      if(records[i].ts===lastRecordTs){
+        var c=currentConclusion();
+        if(records[i].conclusion!==c){
+          records[i].conclusion=c; saveState(); renderSession();
+        }
+        break;
+      }
+    }
   }
   function historyRowHtml(r){
     return '<li><span><span class="what"></span>'+
       '<span class="sync-badge">'+(r.source==="phone"?"手機感測":"示範＋鏡頭")+'</span>'+
-      '<br><span class="when">'+r.time+' 完成</span></span>'+
+      '<br><span class="when"></span>'+
+      '<br><span class="concl"></span></span>'+
       '<span class="val"></span></li>';
   }
   function historyListHtml(list){
@@ -3351,15 +3590,23 @@
       if(!items[i]) return;
       items[i].querySelector(".what").textContent=r.what;
       items[i].querySelector(".val").textContent=r.val;
+      items[i].querySelector(".when").textContent=formatRecordWhen(r)+" 完成";
+      var concl=items[i].querySelector(".concl");
+      concl.textContent=r.conclusion||"";
+      concl.parentNode.querySelectorAll("br")[1].hidden=!r.conclusion;
     });
   }
+  var RECORDS_NOTE="紀錄和出生年月只存在這支手機裡，不會上傳；個人趨勢跟上一次正式量測比，跨天也算。紀錄會標示是「示範＋鏡頭」還是「手機感測」量測的。";
   function renderSession(){
-    var card=$("sessionCard");
-    card.hidden = records.length===0;
-    if(!records.length) return;
+    $("recordsEmpty").hidden = records.length>0;
+    var list=records.slice(0,12); /* home shows the latest; report has all */
     var ul=$("sessionHistory");
-    ul.innerHTML=records.map(historyRowHtml).join("");
-    fillHistoryText(ul, records);
+    ul.innerHTML=list.map(historyRowHtml).join("");
+    fillHistoryText(ul, list);
+    $("recordsNote").textContent = records.length>12
+      ? "共 "+records.length+" 筆紀錄，這裡顯示最近 12 筆，完整紀錄在匯出報告裡。紀錄只存在這支手機，不會上傳。"
+      : RECORDS_NOTE;
+    showStorageWarn();
   }
 
   /* ---------- rehab item catalog ---------- */
@@ -3680,6 +3927,136 @@
       refreshStatus();
     }
   }
+
+  /* ---------- trust pack UI: privacy page, PDF report, clear all ---------- */
+  function escapeHtml(t){
+    return String(t==null?"":t).replace(/[&<>"']/g,function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function showExportHint(text){
+    var hint=$("exportHint");
+    hint.textContent=text; hint.hidden=!text;
+  }
+  var privacyReopened=false;
+  function openPrivacy(firstTime){
+    privacyReopened=!firstTime;
+    $("btnPrivacyOk").textContent=firstTime?"我知道了，開始使用":"看完了，回去";
+    $("privacyOverlay").hidden=false;
+    document.body.style.overflow="hidden";
+    showStorageWarn();
+    try{ $("btnPrivacyOk").focus({preventScroll:true}); }catch(e){}
+  }
+  function closePrivacy(){
+    privacySeen=true; saveState();
+    $("privacyOverlay").hidden=true;
+    document.body.style.overflow="";
+    if(privacyReopened){ privacyReopened=false; $("btnPrivacy").focus(); }
+  }
+  $("btnPrivacy").addEventListener("click",function(){ openPrivacy(false); });
+  $("btnPrivacyOk").addEventListener("click",closePrivacy);
+  if(!privacySeen) openPrivacy(true);
+  else $("privacyOverlay").hidden=true;
+
+  function conclusionLabel(r){
+    var c=r.conclusion||"";
+    if(c==="年齡未設定，未做同齡對照") return "當時未設定年齡，未做同齡對照";
+    if(!c) return r.comparable ? "" : "未測滿／條件不符，不判定";
+    if(c.indexOf("不判定")>=0) return c;
+    var kind = r.itemId==="chair" ? "同齡對照（CDC STEADI）"
+      : r.itemId==="tug" ? "同齡對照（CDC STEADI 參考）"
+      : r.itemId==="gaitspeed" ? "一般步速參考"
+      : "一般練習目標（非同齡常模）";
+    return kind+"："+c;
+  }
+  function buildReport(){
+    var now=new Date();
+    var stamp=now.getFullYear()+"/"+(now.getMonth()+1)+"/"+now.getDate()+" "+
+      String(now.getHours()).padStart(2,"0")+":"+
+      String(now.getMinutes()).padStart(2,"0");
+    var html='<h1>居家復健量測報告</h1>'+
+      '<p class="report-meta">匯出日期：'+stamp+'</p>';
+    if(hasAgeProfile()){
+      var p=profile(), sex=$("selSex").value;
+      var sexLabel=sex==="f"?"・女性":sex==="m"?"・男性":"";
+      html+='<p class="report-meta">'+
+        (ageMode==="range"
+          ? "年齡層："+escapeHtml(p.ageLabel)
+          : "年齡："+escapeHtml(p.ageLabel)+"（"+escapeHtml(p.bandLabel)+"）")+
+        sexLabel+
+        (p.clamped?"（超出 65–79 歲常模範圍，對照借用 "+
+          escapeHtml(p.bandLabel)+"，僅供參考）":"")+'</p>';
+    }
+    ITEMS.forEach(function(it){
+      var mine=records.filter(function(r){ return r.itemId===it[0]; });
+      if(!mine.length) return;
+      var latest=mine[0];
+      html+='<h2>'+escapeHtml(it[1])+'</h2>'+
+        '<p class="report-latest"><strong>最新結果：</strong>'+
+        escapeHtml(formatRecordWhen(latest))+' 完成，'+
+        escapeHtml(latest.what)+' '+escapeHtml(latest.val)+
+        (conclusionLabel(latest)
+          ? '（'+escapeHtml(conclusionLabel(latest))+'）' : '')+'</p>'+
+        '<table><thead><tr><th>日期時間</th><th>量測結果</th><th>對照結論</th></tr></thead><tbody>'+
+        mine.map(function(r){
+          return '<tr><td class="when">'+escapeHtml(formatRecordWhen(r))+' 完成</td>'+
+            '<td>'+escapeHtml(r.what)+' '+escapeHtml(r.val)+
+            '（'+(r.source==="phone"?"手機感測":"示範＋鏡頭")+'）</td>'+
+            '<td>'+escapeHtml(conclusionLabel(r)||"—")+'</td></tr>';
+        }).join("")+
+        '</tbody></table>';
+    });
+    html+='<p class="report-disclaimer">本報告為居家自我量測紀錄，不是醫療診斷；疼痛、頭暈或胸悶請停止並就醫諮詢。</p>'+
+      '<p class="report-foot">紀錄保存在使用者手機本機，由使用者自行匯出分享；未測滿、手扶或條件不符的紀錄不做同齡判定，也不進個人趨勢。</p>';
+    $("reportSheet").innerHTML=html;
+  }
+  $("btnExport").addEventListener("click",function(){
+    if(!records.length){
+      showExportHint("還沒有紀錄，先完成一次量測，再回來匯出報告。");
+      return;
+    }
+    showExportHint("");
+    buildReport();
+    $("reportOverlay").hidden=false;
+    document.body.classList.add("printing-report");
+    document.body.style.overflow="hidden";
+    $("reportOverlay").scrollTop=0;
+    try{ $("btnReportPrint").focus({preventScroll:true}); }catch(e){}
+  });
+  $("btnReportBack").addEventListener("click",function(){
+    $("reportOverlay").hidden=true;
+    document.body.classList.remove("printing-report");
+    document.body.style.overflow="";
+    $("btnExport").focus();
+  });
+  $("btnReportPrint").addEventListener("click",function(){
+    try{ window.print(); }catch(e){}
+  });
+
+  $("btnClearRecords").addEventListener("click",function(){
+    if(!records.length && !hasAgeProfile() && !$("selSex").value){
+      showExportHint("目前沒有紀錄和年齡設定，不用清除。");
+      return;
+    }
+    showExportHint("");
+    $("clearConfirm").hidden=false;
+    $("btnClearYes").focus();
+  });
+  $("btnClearNo").addEventListener("click",function(){
+    $("clearConfirm").hidden=true;
+    $("btnClearRecords").focus();
+  });
+  $("btnClearYes").addEventListener("click",function(){
+    records=[]; lastRecordTs=0; lastResultKind=null; lastTrend=null;
+    $("selBirthYear").value=""; $("selBirthMonth").value="";
+    $("selAgeRange").value=""; $("selSex").value="";
+    setAgeMode("birth"); /* renderProfile inside saves the cleared state */
+    $("clearConfirm").hidden=true;
+    renderSession(); renderItemHistory();
+    showExportHint("已清除全部紀錄和年齡設定。");
+    $("btnClearRecords").focus();
+  });
+
   renderChips(); renderReady(); renderItems(); renderSession();
   setMode("chair");
   rafId=requestAnimationFrame(loop);
