@@ -583,7 +583,7 @@
 <div class="wrap">
   <header class="intro" id="introHeader">
     <h1>選本次要測的項目</h1>
-    <p>中年預防與高齡復健共用同一套量測：<strong>40–64 歲</strong>提早存肌力與平衡，<strong>65 歲以上</strong>安全練回來。28 項全部開放：原地動作<strong>用鏡頭</strong>跟著示範做；走動的項目<strong>把手機放口袋</strong>用感測器量；感測器量不到的，<strong>手動記錄</strong>並誠實標示。</p>
+    <p>全年齡共用同一套量測，依年齡自動分軌、推薦適合的項目，不適合的直接隱藏：<strong>6–12 歲兒童</strong>（家長陪同）、<strong>13–17 歲青少年</strong>、<strong>18–39 歲年輕成人</strong>、<strong>40–64 歲中年預防</strong>、<strong>65–79 歲高齡復健</strong>、<strong>80 歲以上加強扶持</strong>。原地動作<strong>用鏡頭</strong>跟著示範做；走動的項目<strong>把手機放口袋</strong>用感測器量；感測器量不到的，<strong>手動記錄</strong>並誠實標示。</p>
   </header>
 
   <section class="track-banner unset" id="trackBanner" aria-label="目前分軌" role="status"></section>
@@ -612,6 +612,10 @@
         <label for="selAgeRange">年齡區間</label>
         <select id="selAgeRange">
           <option value="" selected>請選擇</option>
+          <option value="6">6–12 歲（兒童）</option>
+          <option value="13">13–17 歲（青少年）</option>
+          <option value="18">18–29 歲</option>
+          <option value="30">30–39 歲</option>
           <option value="40">40–49 歲</option>
           <option value="50">50–59 歲</option>
           <option value="60">60–64 歲</option>
@@ -631,7 +635,7 @@
       </div>
     </div>
     <div class="profile-summary" id="profileSummary" role="status"></div>
-    <p class="note">只填出生年月即可，不用完整生日，系統會自動分軌：40–64 歲「中年預防」、65–79 歲「高齡復健」、80 歲以上「高齡復健（加強扶持）」。常模依年齡組換來源（椅子起身：Barros-Poblete 2025／Rikli &amp; Jones 1999／CDC STEADI；單腳站：Springer 2007），不填性別顯示男女範圍；年齡只用來對照，不混成總分。</p>
+    <p class="note">只填出生年月即可，不用完整生日，系統會自動分軌：6–12 歲「兒童」、13–17 歲「青少年」、18–39 歲「年輕成人」、40–64 歲「中年預防」、65–79 歲「高齡復健」、80 歲以上「加強扶持」，並依年齡推薦項目、不適合的隱藏。常模依年齡組換來源（兒童青少年：教育部體適能；伏地挺身：ACSM／CSEP；中年：Barros-Poblete 2025／Rikli &amp; Jones 1999；高齡：CDC STEADI；單腳站：Springer 2007），不填性別顯示男女範圍；年齡只用來對照，不混成總分。</p>
     </div>
   </section>
 
@@ -653,7 +657,9 @@
         <p class="retest-line" id="retestLine" hidden></p>
         <p class="note" id="todayNote">依你最近的量測挑比較弱的項目給一般練習建議，劑量依分軌調整，點項目進去就能跟著做；做完按「打卡」。這不是個人化醫療處方，疼痛、頭暈或胸悶就停下休息。</p>
       </section>
-      <h2 class="section-label" id="readyLabel">現在可以測（28 項）</h2>
+      <p class="today-warn" id="guardianBanner" hidden>兒童項目請家長全程在旁邊陪同：先確認地面淨空、防滑，跳躍落地膝蓋微彎；孩子說痛、頭暈或不舒服就停下。兒童的紀錄只存在這支手機，需要家長同意後再使用。</p>
+      <h2 class="section-label" id="readyLabel">為你推薦</h2>
+      <p class="sensor-note" id="readyNote"></p>
       <h3 class="sensor-label" id="cameraLabel">鏡頭量測（16 項）</h3>
       <p class="sensor-note">原地做的動作，手機放桌上拍全身。</p>
       <div class="ready-list" id="readyList"></div>
@@ -663,6 +669,16 @@
       <h3 class="sensor-label" id="manualLabel">手動記錄（2 項）</h3>
       <p class="sensor-note">阻力大小、全天步行時間這類鏡頭和感測器都量不到的，由你選填或打卡，紀錄明示「手動記錄」，不假裝自動量測。</p>
       <div class="ready-list" id="manualList"></div>
+      <button type="button" class="others-toggle" id="othersToggle" aria-expanded="false" aria-controls="othersBody">
+        <span>其他項目</span>
+        <span class="others-count" id="othersCount"></span>
+        <span class="chev" aria-hidden="true">›</span>
+      </button>
+      <div class="others-body" id="othersBody" hidden>
+        <div class="chips" id="catChips" role="group" aria-label="分類"></div>
+        <div class="item-grid" id="itemGrid"></div>
+        <p class="all-open" id="othersNote">適合但非主推的項目收在這裡，想測還是找得到；不適合這個年齡的項目不會出現。</p>
+      </div>
       <section class="card session-card" id="sessionCard" aria-label="我的紀錄">
         <h2>我的紀錄</h2>
         <p class="empty" id="recordsEmpty">還沒有紀錄。完成一次量測後，結果會保存在這支手機裡，關閉頁面再打開還在。</p>
@@ -691,16 +707,6 @@
         <span class="privacy-sub">影像與紀錄只存在這支手機</span>
         <span class="chev" aria-hidden="true">›</span>
       </button>
-      <button type="button" class="others-toggle" id="othersToggle" aria-expanded="false" aria-controls="othersBody">
-        <span>全部項目已開放</span>
-        <span class="others-count" id="othersCount">28 項全可測／可記錄</span>
-        <span class="chev" aria-hidden="true">›</span>
-      </button>
-      <div class="others-body" id="othersBody" hidden>
-        <div class="chips" id="catChips" role="group" aria-label="分類"></div>
-        <div class="item-grid" id="itemGrid"></div>
-        <p class="all-open">28 個項目已全部開放（中年預防與高齡復健共用）：鏡頭量測 16 項、手機放口袋量測 10 項、手動記錄 2 項，沒有規劃中的項目了。量不到的部分會請你手動確認或標示「未量測」，不會假裝量到了。</p>
-      </div>
       <p class="note">以上是健康促進的練習與自我對照，不是醫療診斷。若常頭暈、走路不穩或疼痛加劇，請和醫師或物理治療師討論適合你的計畫。</p>
     </section>
   </main>
@@ -733,6 +739,14 @@
         </div>
         <div class="signal-meter" aria-hidden="true"><div id="signalBar"></div></div>
         <p class="signal-text" id="signalText">感測器還沒開啟。按下下方按鈕後，晃一下手機，這條 bar 會跟著動，就表示收得到訊號。</p>
+      </section>
+      <section class="phone-setup" id="variantSetup" aria-label="做法選擇" hidden>
+        <h3>先選做法</h3>
+        <p id="variantText"></p>
+        <div class="field">
+          <label for="selVariant" id="variantLabel">做法</label>
+          <select id="selVariant"></select>
+        </div>
       </section>
       <!-- stage -->
       <section class="manual-panel" id="manualPanel" aria-label="手動記錄" hidden></section>
@@ -934,6 +948,62 @@
               <li>今天走完後，填入今天走的分鐘數打卡；有做「平地行走」量測可以帶入。</li>
               <li>全天步數網頁追蹤不到（關掉就停），所以用手動打卡，紀錄標示「手動記錄」。</li>
             </ol>
+
+            <ol class="howto" id="howtoLongjump" hidden>
+              <li>在地面貼一條起跳線，量好落地距離；跳之前先暖身，地面要防滑、淨空，兒童請家長陪同。</li>
+              <li>雙腳站在起跳線後，擺臂下蹲後向前跳，雙腳落地、膝蓋微彎緩衝。</li>
+              <li>量起跳線到腳跟落點的距離（公分），填在下方儲存。距離是手動量測，紀錄會標示「手動記錄」。</li>
+            </ol>
+            <ol class="howto" id="howtoHop" hidden>
+              <li>全身入鏡保持不動；地面淨空防滑，旁邊有可扶物，兒童請家長陪同。</li>
+              <li>聽語音先用左腳原地單腳跳 15 秒（另一腳抬起），再換右腳 15 秒。</li>
+              <li>落地膝蓋微彎緩衝，跳不穩就扶著停下。想量跳遠距離，測完在結果頁手動填。</li>
+            </ol>
+            <ol class="howto" id="howtoAgility" hidden>
+              <li>全身入鏡保持不動，左右各留一步的空間，地面防滑淨空。</li>
+              <li>聽到「開始」後，30 秒內快速向左、向右側併步移動，腳不要交叉。</li>
+              <li>膝蓋微彎、重心放低；頭暈或腳踝痛就停下。</li>
+            </ol>
+            <ol class="howto" id="howtoSitup" hidden>
+              <li>在墊子上側身對鏡頭躺好，膝蓋彎曲、腳掌踩地，雙手交叉抱胸或輕觸耳邊。</li>
+              <li>先站著全身入鏡保持不動，自動倒數時躺好就定位。</li>
+              <li>60 秒內上半身抬起靠近膝蓋再躺回，動作連續；脖子不要用力拉，腰痛就停。</li>
+            </ol>
+            <ol class="howto" id="howtoPushup" hidden>
+              <li>先在上方選標準版或跪姿版。側身對鏡頭，在墊子上撐好，身體成一直線。</li>
+              <li>先站著全身入鏡保持不動，自動倒數時到墊子上就定位。</li>
+              <li>60 秒內手肘彎曲讓胸口靠近地面、再推直；腰不要塌，肩膀或手腕痛就停。</li>
+            </ol>
+            <ol class="howto" id="howtoSitreach" hidden>
+              <li>坐在地上雙腳伸直、腳掌抵住箱子或牆，膝蓋不要彎。</li>
+              <li>雙手交疊慢慢向前伸，停住 2 秒，量指尖超過腳尖的公分數（到不了腳尖填負數）。</li>
+              <li>不要彈震式硬壓，腿後側緊但不痛就好。數字手動填，紀錄標示「手動記錄」。</li>
+            </ol>
+            <ol class="howto" id="howtoDeepsquat" hidden>
+              <li>全身入鏡保持不動，雙腳與肩同寬、腳尖微外開，旁邊有可扶物。</li>
+              <li>30 秒內慢慢蹲深（大腿接近水平）、再站直，反覆做。</li>
+              <li>膝蓋朝腳尖方向、腳跟盡量貼地；膝蓋痛就縮小幅度或停下。</li>
+            </ol>
+            <ol class="howto" id="howtoPlank" hidden>
+              <li>側身對鏡頭，在墊子上用前臂和腳尖撐起身體，頭、背、臀、腿成一直線。</li>
+              <li>先站著全身入鏡保持不動，自動倒數時到墊子上撐好。</li>
+              <li>撐到姿勢垮掉（腰塌下或臀部翹高）會自動結束，也可以按「停下來」；腰痛就停。</li>
+            </ol>
+            <ol class="howto" id="howtoVerticaljump" hidden>
+              <li>全身入鏡保持不動，頭上方淨空，地面防滑，兒童請家長陪同。</li>
+              <li>30 秒內下蹲擺臂、原地向上跳、雙腳落地膝蓋微彎緩衝，可以跳多次。</li>
+              <li>鏡頭估計身體上升幅度；想記錄公分，測完在結果頁手動填摸高或跳高。</li>
+            </ol>
+            <ol class="howto" id="howtoPullup" hidden>
+              <li>使用穩固的單槓，先確認承重與地面淨空；兒童青少年請家長或教練在旁。</li>
+              <li>雙手握槓，下巴超過槓算一次，慢慢放下到手臂伸直。</li>
+              <li>做完選填輔助方式（無輔助／彈力帶／跳躍輔助）和次數儲存，紀錄標示「手動記錄」。</li>
+            </ol>
+            <ol class="howto" id="howtoShuttle" hidden>
+              <li>量好 10 公尺，兩端做記號，直線淨空防滑，轉身處留緩衝空間。</li>
+              <li>按「開始準備」後手機放進褲子口袋，站到起點，聽到「開始跑」跑到對面、轉身跑回來，共 4 趟（40 公尺）。</li>
+              <li>轉身放慢、腳步踩穩；喘到說不出話、頭暈或腳痛就停下按「停下來」。</li>
+            </ol>
             <div class="safety" id="safetyBox">
               <strong>安全第一：</strong><span id="safetyText"></span>
             </div>
@@ -1017,6 +1087,13 @@
       <div>
         <h3>紀錄只存在這支手機</h3>
         <p>量測紀錄和出生年月保存在這支手機的瀏覽器裡，不會傳到任何伺服器。想刪掉時，首頁「我的紀錄」裡有「清除全部紀錄」。</p>
+      </div>
+    </section>
+    <section class="privacy-point">
+      <div class="privacy-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.6-3.4 2.8-5 5.5-5s4.9 1.6 5.5 5"/><circle cx="17.5" cy="9.5" r="2.4"/><path d="M16 15.2c2.3.2 4 1.7 4.5 4.3"/></svg></div>
+      <div>
+        <h3>兒童使用需家長同意與陪同</h3>
+        <p>6–12 歲兒童的項目請家長同意後、全程在旁邊陪同使用。兒童的年齡與量測紀錄同樣只存在這支手機，不上傳、不建立帳號；想刪掉一樣用首頁「清除全部紀錄」。</p>
       </div>
     </section>
     <p class="storage-warn" id="privacyStorageWarn" hidden>這支手機的瀏覽器目前不允許保存（例如無痕模式）：這頁下次開啟還會出現，紀錄也只保留到關閉頁面為止。想跨天保存，請用一般模式開啟。</p>
@@ -1253,6 +1330,13 @@
     if(mode==="obstacle") return "請站到障礙物旁、手扶家具，有人陪";
     if(mode==="mobility") return "請站到椅子旁、手輕扶";
     if(mode==="stretch") return "請站到椅子或牆邊、手輕扶";
+    if(mode==="hop") return "請站穩、旁邊有可扶物，先用左腳跳";
+    if(mode==="agility") return "請站到中間、左右留一步空間";
+    if(mode==="situp") return "請側身躺到墊子上、膝蓋彎曲腳掌踩地";
+    if(mode==="pushup") return "請側身到墊子上撐好、身體成一直線";
+    if(mode==="deepsquat") return "請站好、雙腳與肩同寬、旁邊有可扶物";
+    if(mode==="plank") return "請側身到墊子上用前臂撐好、身體成一直線";
+    if(mode==="verticaljump") return "請站穩、頭上方淨空、地面防滑";
     return "請站到椅子旁、手輕扶";
   }
 
@@ -1262,13 +1346,17 @@
      one dose level lower). Unset age keeps the previous conservative
      behaviour and never guesses a track. */
   var TRACKS={
+    child:{label:"兒童",line:"家長陪同一起動：跳躍、平衡和柔軟度，玩中練身體控制。"},
+    teen:{label:"青少年",line:"體適能打底：肌力、爆發力與柔軟度，對照教育部體適能常模。"},
+    young:{label:"年輕成人",line:"肌力與體能組：推、蹲、拉、跳，練出能用一輩子的本錢。"},
     prevent:{label:"中年預防",line:"提早存肌力與平衡，現在練的是十年後的行動力。"},
     rehab:{label:"高齡復健",line:"安全練回來：扶持版、保守組數，穩穩進步。"},
     plus:{label:"高齡復健（加強扶持）",line:"安全練回來：全程有人陪、扶穩再做，劑量再降一級。"}
   };
   var todayReady=false; /* renderToday exists only after PRACTICE loads */
   function trackForAge(ageLo){
-    return ageLo>=80?"plus":ageLo>=65?"rehab":"prevent";
+    return ageLo>=80?"plus":ageLo>=65?"rehab":ageLo>=40?"prevent"
+      :ageLo>=18?"young":ageLo>=13?"teen":"child";
   }
   function currentTrack(){ return hasAgeProfile()?profile().track:null; }
   /* unset age = previous conservative (rehab) doses/targets */
@@ -1278,26 +1366,37 @@
      targets, never age norms. */
   function tgt(base,factor){
     var t=doseTier();
+    if(t==="young") return Math.round(base*(factor||1.4));
+    if(t==="teen") return Math.round(base*(factor||1.3));
     if(t==="prevent") return Math.round(base*(factor||1.25));
+    if(t==="child") return Math.max(1,Math.round(base*0.8));
     if(t==="plus") return Math.max(1,Math.round(base*0.8));
     return base;
   }
   function tgtTime(base){ /* lower-is-better seconds */
     var t=doseTier();
+    if(t==="young"||t==="teen") return Math.round(base*0.75*10)/10;
     if(t==="prevent") return Math.round(base*0.85*10)/10;
-    if(t==="plus") return Math.round(base*1.2*10)/10;
+    if(t==="child"||t==="plus") return Math.round(base*1.2*10)/10;
     return base;
   }
   function tgtSpeed(base){
     var t=doseTier();
+    if(t==="young"||t==="teen") return Math.round(base*1.35*100)/100;
     if(t==="prevent") return Math.round(base*1.2*100)/100;
-    if(t==="plus") return Math.round(base*0.85*100)/100;
+    if(t==="child"||t==="plus") return Math.round(base*0.85*100)/100;
     return base;
   }
   /* advice strings are written at rehab dose; shift the dose wording
      for the other tracks instead of duplicating every advice text */
   function doseAdjust(advice){
     var t=doseTier();
+    if(t==="child")
+      return "家長陪同，"+advice.replace(/每天/g,"每週 3 天");
+    if(t==="teen"||t==="young")
+      return advice.replace(/每天/g,"每週至少 3 天")
+                   .replace(/每週幾次/g,"每週 3 次")
+                   .replace(/2–3 組/g,"3 組").replace(/2 組/g,"3 組");
     if(t==="prevent")
       return advice.replace(/每天/g,"每週至少 3 天")
                    .replace(/每週幾次/g,"每週 3 次")
@@ -1309,6 +1408,12 @@
   }
   function trackDoseNote(p){
     if(!p) return "";
+    if(p.track==="child")
+      return "<p>兒童版：家長全程陪同，遊戲化、少量多次，落地膝蓋微彎；孩子說痛、頭暈或不舒服就停。</p>";
+    if(p.track==="teen")
+      return "<p>青少年版劑量：3 組起、動作正確優先於次數，跳躍落地膝蓋微彎緩衝。疼痛、頭暈就停。</p>";
+    if(p.track==="young")
+      return "<p>年輕成人版劑量：3 組起、能輕鬆完成就加難度或加重；跳躍落地膝蓋微彎緩衝。疼痛、頭暈就停。</p>";
     if(p.track==="prevent")
       return "<p>中年預防版劑量：3 組起、能輕鬆完成就加難度（放慢離心、加大幅度；提踵可挑戰單腳版、單腳站挑戰不扶）。疼痛、頭暈就停。</p>";
     if(p.track==="plus")
@@ -1317,13 +1422,101 @@
   }
   function ageIntro(p){
     return p.clamped
-      ? p.outLabel+"，低於 40 歲分軌起點，借用 "+p.bandLabel+" 說明。"
+      ? p.outLabel+"，低於 6 歲分軌起點，借用 "+p.bandLabel+" 說明。"
       : "你是 "+p.bandLabel+"（"+p.trackLabel+"）。";
+  }
+  /* ---------- youth / young-adult norms (sources named) ----------
+     教育部體適能 PR50（12–16 歲逐歲）：立定跳遠、仰臥起坐；
+     坐姿體前彎 PR50 範圍 12–16 歲。12 歲以下沒有對應常模，
+     不借用，改練習目標並明示。伏地挺身 ACSM／CSEP 良好範圍
+     （女性為跪姿條件），條件不同就不套用。 */
+  var EDU_PR50={
+    longjump:{12:[155,135],13:[170,138],14:[185,138],15:[195,140],16:[200,145]},
+    situp:{12:[30,27],13:[33,29],14:[35,27],15:[37,27],16:[38,29]}
+  };
+  function eduNorm(kind,p){
+    var sex=$("selSex").value, unit=kind==="longjump"?"公分":"次";
+    var name=kind==="longjump"?"立定跳遠":"仰臥起坐（60 秒）";
+    if(p.age!=null && p.age<12) return null;
+    if(p.age==null && p.ageLo<12) return null;
+    var age=p.age!=null?Math.min(16,Math.max(12,p.age)):null;
+    var borrow=(p.age!=null&&p.age>16)
+      ? "17 歲沒有逐歲值，借用 16 歲 PR50 對照，僅供參考。":"";
+    if(age!=null){
+      var v=EDU_PR50[kind][age];
+      if(sex==="m") return {lo:v[0],hi:v[0],text:age+" 歲男性 PR50 約 "+v[0]+" "+unit,
+        src:"教育部體適能常模 PR50（"+name+"）",borrow:borrow};
+      if(sex==="f") return {lo:v[1],hi:v[1],text:age+" 歲女性 PR50 約 "+v[1]+" "+unit,
+        src:"教育部體適能常模 PR50（"+name+"）",borrow:borrow};
+      return {lo:Math.min(v[0],v[1]),hi:Math.max(v[0],v[1]),
+        text:age+" 歲 PR50 男性約 "+v[0]+"、女性約 "+v[1]+" "+unit,
+        src:"教育部體適能常模 PR50（"+name+"）",borrow:borrow};
+    }
+    var ages=p.track==="child"?[12]:[13,14,15,16];
+    var ms=ages.map(function(a){return EDU_PR50[kind][a][0];});
+    var fs=ages.map(function(a){return EDU_PR50[kind][a][1];});
+    function rng(xs){ return Math.min.apply(null,xs)+"–"+Math.max.apply(null,xs); }
+    if(sex==="m") return {lo:Math.min.apply(null,ms),hi:Math.max.apply(null,ms),
+      text:"男性 PR50 約 "+rng(ms)+" "+unit,src:"教育部體適能常模 PR50（"+name+"，12–16 歲）",borrow:"填出生年月可對照逐歲值。"};
+    if(sex==="f") return {lo:Math.min.apply(null,fs),hi:Math.max.apply(null,fs),
+      text:"女性 PR50 約 "+rng(fs)+" "+unit,src:"教育部體適能常模 PR50（"+name+"，12–16 歲）",borrow:"填出生年月可對照逐歲值。"};
+    return {lo:Math.min.apply(null,fs),hi:Math.max.apply(null,ms),
+      text:"PR50 男性約 "+rng(ms)+"、女性約 "+rng(fs)+" "+unit,
+      src:"教育部體適能常模 PR50（"+name+"，12–16 歲）",borrow:"填出生年月可對照逐歲值。"};
+  }
+  function sitreachNorm(p){
+    if((p.age!=null&&p.age<12)||(p.age==null&&p.ageLo<12)) return null;
+    var sex=$("selSex").value;
+    var borrow=(p.age!=null&&p.age>16)?"17 歲借用 12–16 歲範圍對照，僅供參考。":"";
+    if(sex==="m") return {lo:23,hi:26,text:"男性 PR50 約 23–26 公分",
+      src:"教育部體適能常模 PR50（坐姿體前彎，12–16 歲）",borrow:borrow};
+    if(sex==="f") return {lo:29,hi:32,text:"女性 PR50 約 29–32 公分",
+      src:"教育部體適能常模 PR50（坐姿體前彎，12–16 歲）",borrow:borrow};
+    return {lo:23,hi:32,text:"PR50 男性約 23–26、女性約 29–32 公分",
+      src:"教育部體適能常模 PR50（坐姿體前彎，12–16 歲）",borrow:borrow};
+  }
+  function pushupNorm(p,variant){
+    var sex=$("selSex").value;
+    if(p.ageLo<18||p.ageLo>=40) return null;
+    var band=p.ageLo>=30?"30–39":"20–29";
+    var borrow=p.ageLo<20?"18–19 歲借用 20–29 歲範圍對照，僅供參考。":"";
+    var t=band==="20–29"?{m:[22,28],f:[15,20]}:{m:[17,21],f:[13,19]};
+    if(sex==="m"&&variant==="standard")
+      return {lo:t.m[0],hi:t.m[1],text:band+" 歲男性良好 "+t.m[0]+"–"+t.m[1]+" 次",
+        src:"ACSM／CSEP 伏地挺身常模（標準版）",borrow:borrow};
+    if(sex==="f"&&variant==="kneeling")
+      return {lo:t.f[0],hi:t.f[1],text:band+" 歲女性良好 "+t.f[0]+"–"+t.f[1]+" 次（跪姿）",
+        src:"ACSM／CSEP 伏地挺身常模（女性為跪姿條件）",borrow:borrow};
+    if(!sex)
+      return {lo:Math.min(t.m[0],t.f[0]),hi:Math.max(t.m[1],t.f[1]),
+        text:band+" 歲良好：男性標準版 "+t.m[0]+"–"+t.m[1]+" 次、女性跪姿 "+t.f[0]+"–"+t.f[1]+" 次",
+        src:"ACSM／CSEP 伏地挺身常模（女性為跪姿條件）",
+        borrow:borrow+"填性別、選對應做法才精確對照。"};
+    return null; /* variant does not match the norm condition */
+  }
+  /* verdict against a norm range / PR50 point */
+  function normVerdict(num,norm,nearRatio){
+    if(num>=norm.lo) return {verdict:"達到／超過同齡參考",vClass:"high"};
+    if(num>=norm.lo*(nearRatio||0.8)) return {verdict:"接近同齡參考",vClass:"near"};
+    return {verdict:"還在起步階段",vClass:"low"};
+  }
+  function normLayerHtml(ready,p,state,norm,verdict,vClass,advice,extra){
+    if(!ready) return setupPromptLayer("同齡對照");
+    if(state!=="ok")
+      return '<div class="layer"><h3>同齡對照</h3><p>這次未測完整，不做判定'+
+        '<span class="verdict none">不判定</span></p>'+(extra||"")+clampedNote(p)+'</div>';
+    if(!norm)
+      return practiceLayer(ready,p,state,verdict,vClass,advice)+
+        (extra?'<div class="layer"><h3>常模說明</h3><p>'+extra+'</p></div>':"");
+    return '<div class="layer"><h3>同齡對照（'+norm.src+'）</h3><p>'+
+      ageIntro(p)+norm.text+(norm.borrow?"（"+norm.borrow+"）":"")+
+      '<span class="verdict '+vClass+'">'+verdict+'</span></p>'+
+      '<p>'+doseAdjust(advice)+'</p>'+trackDoseNote(p)+(extra||"")+clampedNote(p)+'</div>';
   }
   var ageMode = "birth"; /* birth | range */
   (function fillBirthSelects(){
     var y=$("selBirthYear"), m=$("selBirthMonth"), now=new Date();
-    for(var yr=now.getFullYear()-30; yr>=now.getFullYear()-95; yr--){
+    for(var yr=now.getFullYear()-3; yr>=now.getFullYear()-100; yr--){
       var o=document.createElement("option"); o.value=yr; o.textContent=yr+" 年"; y.appendChild(o);
     }
     for(var mo=1; mo<=12; mo++){
@@ -1341,7 +1534,8 @@
       if(now.getMonth()+1 < +$("selBirthMonth").value) age--;
     }
     var rangeVal=+$("selAgeRange").value;
-    var rangeLabels={"40":"40–49 歲","50":"50–59 歲","60":"60–64 歲",
+    var rangeLabels={"6":"6–12 歲","13":"13–17 歲","18":"18–29 歲",
+      "30":"30–39 歲","40":"40–49 歲","50":"50–59 歲","60":"60–64 歲",
       "65":"65–69 歲","70":"70–74 歲","75":"75–79 歲","80":"80 歲以上"};
     var ageLo, ageLabel;
     if(age!=null){ ageLo=age; ageLabel="今年約 "+age+" 歲"; }
@@ -1352,8 +1546,12 @@
       ageLabel=rangeLabels[rangeVal]||"年齡區間";
     }
     var band, bandLabel, clamped=false, outLabel=null;
-    if(ageLo<40){ band=40; bandLabel="40–49 歲組"; clamped=true;
+    if(ageLo<6){ band=6; bandLabel="6–12 歲組"; clamped=true;
       outLabel=age!=null?ageLabel:"你選的是 "+ageLabel; }
+    else if(ageLo<13){ band=6; bandLabel="6–12 歲組"; }
+    else if(ageLo<18){ band=13; bandLabel="13–17 歲組"; }
+    else if(ageLo<30){ band=18; bandLabel="18–29 歲組"; }
+    else if(ageLo<40){ band=30; bandLabel="30–39 歲組"; }
     else if(ageLo<50){ band=40; bandLabel="40–49 歲組"; }
     else if(ageLo<60){ band=50; bandLabel="50–59 歲組"; }
     else if(ageLo<65){ band=60; bandLabel="60–64 歲組"; }
@@ -1366,7 +1564,9 @@
             bandLabel:bandLabel, clamped:clamped, outLabel:outLabel,
             track:track, trackLabel:TRACKS[track].label,
             trackLine:TRACKS[track].line,
-            isPrevent:track==="prevent", isPlus:track==="plus"};
+            isPrevent:track==="prevent", isPlus:track==="plus",
+            isChild:track==="child", isTeen:track==="teen",
+            isYoung:track==="young"};
   }
   /* 30s chair-stand norms by age group, source named per group:
      40-59 Barros-Poblete 2025 middle-50% range (Chilean sample),
@@ -1374,6 +1574,10 @@
      65-79 CDC STEADI below-average threshold, 80+ borrows 75-79. */
   function chairNorm(p){
     var sex=$("selSex").value;
+    if(p.band<40)
+      return {kind:"range",lo:15,hi:25,text:"練習目標 15–25 次",
+        src:"練習目標（這一軌沒有椅子起身年齡常模，非同齡常模）",
+        groupLabel:p.bandLabel,borrow:""};
     var ranges={
       "40":{f:[15,20],m:[15,24],
         src:"Barros-Poblete 等人 2025 年研究中間 50% 範圍（智利樣本，條件與族群不同，僅供對照）"},
@@ -1414,7 +1618,8 @@
     if(p.ageLo>=70) return {group:"70–79 歲",avg:"21.5"};
     if(p.ageLo>=60) return {group:"60–69 歲",avg:"32.1"};
     if(p.ageLo>=50) return {group:"50–59 歲",avg:"41.2"};
-    return {group:"40–49 歲",avg:"41.9"};
+    if(p.ageLo>=40) return {group:"40–49 歲",avg:"41.9"};
+    return {group:"40–49 歲（借用，僅供參考）",avg:"41.9"};
   }
   /* TUG same-age average for the prevention track (Bohannon 2006 /
      Tromsø); 40-49 has no norm here and borrows 50-59, disclosed */
@@ -1451,12 +1656,12 @@
       '，所以這一層先不顯示，避免拿錯的年齡組跟你比。</p>'+
       '<button type="button" class="btn-go-setup">'+
       (range?"回到上方選擇年齡區間 ↑":"回到上方設定出生年月 ↑")+'</button>'+
-      '<p>設定好之後會自動分軌（40–64 歲中年預防、65 歲以上高齡復健），這次的結果也會自動補上同齡對照，不用重測。</p></div>';
+      '<p>設定好之後會自動分軌（兒童／青少年／年輕成人／中年預防／高齡復健／加強扶持），首頁也會依年齡推薦項目、隱藏不適合的；這次的結果會自動補上同齡對照，不用重測。</p></div>';
   }
   function clampedNote(p){
     /* under the 40-year track floor: name the borrowed group */
     return p.clamped
-      ? "<p>"+p.outLabel+"，低於 40 歲分軌起點。以上借用 "+p.bandLabel+
+      ? "<p>"+p.outLabel+"，低於 6 歲分軌起點。以上借用 "+p.bandLabel+
         " 對照，僅供參考，不是你這個年齡的常模。</p>"
       : "";
   }
@@ -1482,8 +1687,8 @@
     if(!hasAgeProfile()){
       el.className="track-banner unset";
       el.innerHTML='<span class="track-name">尚未分軌</span>'+
-        '<span class="track-line">設定出生年月後自動分軌：40–64 歲「中年預防」、65–79 歲「高齡復健」、80 歲以上「高齡復健（加強扶持）」。</span>'+
-        '<span class="track-sub">未設定前，練習劑量維持扶持保守版，同齡對照不顯示，不用預設年齡猜。</span>';
+        '<span class="track-line">設定出生年月後自動分軌：6–12 歲「兒童」、13–17 歲「青少年」、18–39 歲「年輕成人」、40–64 歲「中年預防」、65–79 歲「高齡復健」、80 歲以上「加強扶持」。</span>'+
+        '<span class="track-sub">未設定前先顯示扶持保守版項目與劑量，同齡對照不顯示，不用預設年齡猜；設定後依年齡推薦、不適合的隱藏。</span>';
       return;
     }
     var p=profile();
@@ -1494,7 +1699,8 @@
       "目前分軌："+p.trackLabel+"（"+p.bandLabel+"）";
     el.querySelector(".track-line").textContent=p.trackLine;
     el.querySelector(".track-sub").textContent=
-      "量測項目與引擎三軌共用；常模、練習目標與劑量依分軌調整。改年齡會自動換軌。";
+      "量測引擎全年齡共用；推薦項目、常模、練習目標與劑量依分軌調整，不適合的項目直接隱藏。改年齡會自動換軌。"+
+      (p.isChild?"兒童項目請家長全程陪同。":"");
   }
   function renderProfile(){
     saveState(); /* birth year/month, age band, sex persist on this phone */
@@ -1505,7 +1711,7 @@
       summary.classList.add("missing");
       summary.innerHTML =
         "<strong>尚未設定"+(ageMode==="range"?"年齡區間":"出生年月")+"</strong>，還沒分軌、同齡對照還不能顯示。"+
-        "填好出生年和月（或選好年齡區間），會自動分到中年預防或高齡復健，測驗結果也會出現同齡對照；"+
+        "填好出生年和月（或選好年齡區間），會自動分軌並依年齡推薦項目，測驗結果也會出現同齡對照；"+
         "在那之前不會用預設年齡猜。";
     }else{
       summary.classList.remove("missing");
@@ -1516,12 +1722,17 @@
       var sexLabel = sex==="f"?"女性":sex==="m"?"男性":"性別未填";
       summary.innerHTML =
         "<strong>"+p.ageLabel+"，"+p.trackLabel+"</strong>，以 "+p.bandLabel+"、"+sexLabel+" 對照。"+
-        "30 秒椅子起身"+(th.kind==="range"?"同齡中間 50% 範圍":"同齡門檻")+
-        "：<strong>"+th.text+"</strong>（"+th.src+"）"+
-        (th.borrow?"（"+th.borrow+"）":"")+
-        (p.clamped?"（"+p.outLabel+"，低於 40 歲分軌起點，借用 "+p.bandLabel+" 對照，僅供參考）":"");
+        (p.band<40
+          ? "首頁已依年齡推薦項目、不適合的隱藏；常模來源："+
+            (p.isYoung?"伏地挺身 ACSM／CSEP，其餘為練習目標。"
+                      :"教育部體適能 PR50（12 歲起），其餘為練習目標。")+
+            (p.isChild?"兒童請家長全程陪同。":"")
+          : "30 秒椅子起身"+(th.kind==="range"?"同齡中間 50% 範圍":"同齡門檻")+
+            "：<strong>"+th.text+"</strong>（"+th.src+"）"+
+            (th.borrow?"（"+th.borrow+"）":""))+
+        (p.clamped?"（"+p.outLabel+"，低於 6 歲分軌起點，借用 "+p.bandLabel+" 對照，僅供參考）":"");
     }
-    if(todayReady) renderToday(); /* doses follow the track */
+    if(todayReady){ renderToday(); renderReady(); renderChips(); renderItems(); }
     /* age just set (or changed) after a test: refill that result's
        same-age layer in place, no retest and no duplicate record */
     if(lastResultKind==="chair" && chair) finishChair(lastResultCompleted, true);
@@ -1550,7 +1761,9 @@
     else if(lastResultKind==="turnreach" && phoneTest) finishTurnReach(true);
     else if(lastResultKind==="stairs" && phoneTest) finishStairs(true);
     else if(lastResultKind==="transfer" && phoneTest) finishTransfer(true);
-    else if((lastResultKind==="band"||lastResultKind==="walkplan") &&
+    else if(lastResultKind==="gen" && gen) finishGen(lastResultCompleted, true);
+    else if(lastResultKind==="shuttle" && phoneTest) finishShuttle(true);
+    else if(["band","walkplan","longjump","sitreach","pullup"].indexOf(lastResultKind)>=0 &&
             lastManualResult) renderManualResult(true);
     updateLatestConclusion();
   }
@@ -2035,7 +2248,7 @@
     var nose=pt(0), la=pt(27), ra=pt(28);
     /* backleg is side-on: the far arm/leg are occluded, so the mean
        visibility is legitimately lower; accept the side pose */
-    var visBar=(mode==="backleg")?0.32:0.5;
+    var visBar=(mode==="backleg"||mode==="situp"||mode==="pushup"||mode==="plank")?0.32:0.5;
     return nose.y>0.01 && nose.y<0.45 && la.y<0.99 && ra.y<0.99 &&
            la.x>0.02 && la.x<0.98 && ra.x>0.02 && ra.x<0.98 && visibility()>visBar;
   }
@@ -2064,10 +2277,13 @@
       return {short:"太近了，退後一點", stat:"太近，全身未入鏡",
         long:"太近了：退後到約 2–3 公尺，讓全身都進到框裡"};
     }
+    if((mode==="situp"||mode==="pushup"||mode==="plank") && nose && nose.y>=0.45)
+      return {short:"先站起來全身入鏡", stat:"全身未入鏡",
+        long:"先站起來讓全身入鏡、保持不動，自動倒數時再到墊子上側身就定位"};
     if(mode==="backleg" && !isSideOn())
       return {short:"側身對鏡頭（轉 90 度）", stat:"還沒側身",
         long:"這一項要側身：身體轉 90 度，讓鏡頭看到你的側面，再扶好椅子保持不動"};
-    if(visibility()<=((mode==="backleg")?0.32:0.5))
+    if(visibility()<=((mode==="backleg"||mode==="situp"||mode==="pushup"||mode==="plank")?0.32:0.5))
       return {short:"光線亮一點，別被擋住", stat:"看不太清楚",
       long:"看不太清楚：到光線亮一點的地方，移開擋住身體的東西"};
     return {short:"退後一點，全身入鏡", stat:"全身未入鏡",
@@ -2079,9 +2295,10 @@
   function readyToBegin(){
     if(!landmarks || performance.now()-lastSeenAt>=1200) return false;
     var nose=pt(0), la=pt(27), ra=pt(28);
-    return nose.y>0.01 && nose.y<0.65 && la.y<0.99 && ra.y<0.99 &&
-           la.x>0.02 && la.x<0.98 && ra.x>0.02 && ra.x<0.98 &&
-           visibility()>((mode==="backleg")?0.32:0.5);
+    var lying=mode==="situp"||mode==="pushup"||mode==="plank";
+    return nose.y>0.01 && nose.y<(lying?0.92:0.65) && la.y<0.995 && ra.y<0.995 &&
+           la.x>0.01 && la.x<0.99 && ra.x>0.01 && ra.x<0.99 &&
+           visibility()>((mode==="backleg"||lying)?0.30:0.5);
   }
 
   /* ---------- skeleton drawing ---------- */
@@ -2348,31 +2565,41 @@
       ankL={x:.47,y:.92}; ankR={x:.53,y:.92};
       elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
       elbowR={x:.665+off,y:.40}; wristR={x:.705+off,y:.53};
-    }else if(mode==="backleg"){
-      backleg=freshBackleg(); backleg.t0=now; backleg.lastRepAt=now;
-      phase="running";
-      setCue("開始！側身扶穩，先測一邊：同一隻腳向後慢慢抬起、放下");
-      speak("開始，先測一邊，腳向後抬");
-    }else if(mode==="stepup"){
-      stepup=freshStepup(); stepup.t0=now; stepup.lastRepAt=now;
-      phase="running";
-      setCue("開始！扶穩，左右腳交替踏上踏階、站直、慢慢退下");
-      speak("開始，慢慢踏階");
-    }else if(mode==="obstacle"){
-      obstacle=freshObstacle(); obstacle.t0=now; obstacle.lastRepAt=now;
-      phase="running";
-      setCue("開始！扶著家具，一腳跨過去、另一腳跟上，再跨回來");
-      speak("開始，慢慢跨過去");
-    }else if(mode==="mobility"){
-      mobility=freshMobility(); mobility.t0=now;
-      phase="running";
-      setCue("開始！聽語音依序活動每個關節，做到不痛的範圍停住");
-      speak("開始，關節活動");
-    }else if(mode==="stretch"){
-      stretchTest=freshStretch(); stretchTest.t0=now;
-      phase="running";
-      setCue("開始！聽語音依序做三個伸展，拉到緊但不痛");
-      speak("開始，伸展");
+    }else if(mode==="hop"||mode==="verticaljump"){
+      var ej=Math.abs(Math.sin(t*Math.PI*1.6));
+      hipY=.47-.07*ej; shoY=.27-.07*ej;
+      kneeL={x:.465,y:.69-.05*ej}; kneeR={x:.535,y:.69-.05*ej};
+      ankL={x:.47,y:.92-.10*ej}; ankR={x:.53,y:.92-.10*ej};
+      elbowL={x:.36,y:.40-.08*ej}; wristL={x:.33,y:.52-.16*ej};
+      elbowR={x:.64,y:.40-.08*ej}; wristR={x:.67,y:.52-.16*ej};
+    }else if(mode==="agility"){
+      var ea=Math.sin(t*Math.PI*1.4);
+      hipX=.5+.09*ea; hipY=.50; shoY=.30; lean=.04*ea;
+      kneeL={x:hipX-.06,y:.71}; kneeR={x:hipX+.06,y:.71};
+      ankL={x:hipX-.09,y:.92}; ankR={x:hipX+.09,y:.92};
+      elbowL={x:hipX-.13,y:.43}; wristL={x:hipX-.16,y:.55};
+      elbowR={x:hipX+.13,y:.43}; wristR={x:hipX+.16,y:.55};
+    }else if(mode==="deepsquat"){
+      var ed=cyc((t%3.0)/3.0,.06,.34,.58,.90);
+      hipY=.47+.15*ed; shoY=.27+.13*ed; lean=.07*ed;
+      kneeL={x:.465-.07*ed,y:.69+.06*ed}; kneeR={x:.535+.07*ed,y:.69+.06*ed};
+      ankL={x:.47,y:.92}; ankR={x:.53,y:.92};
+      elbowL={x:.36,y:.42+.08*ed}; wristL={x:.40,y:.54+.02*ed};
+      elbowR={x:.64,y:.42+.08*ed}; wristR={x:.60,y:.54+.02*ed};
+    }else if(mode==="situp"){
+      var esu=cyc((t%2.8)/2.8,.08,.36,.60,.92);
+      hipY=.78; shoY=.78-.30*esu; hipX=.55; lean=-.34*(1-esu);
+      kneeL={x:.68,y:.66}; kneeR={x:.70,y:.68};
+      ankL={x:.82,y:.84}; ankR={x:.84,y:.86};
+      elbowL={x:hipX-.10+lean,y:shoY+.10}; wristL={x:hipX+.02+lean,y:shoY+.08};
+      elbowR={x:hipX+.02+lean,y:shoY+.12}; wristR={x:hipX-.08+lean,y:shoY+.08};
+    }else if(mode==="pushup"||mode==="plank"){
+      var ep=mode==="plank"?0.25:cyc((t%2.6)/2.6,.08,.36,.60,.92);
+      hipY=.62+.05*ep; shoY=.58+.07*ep; hipX=.52; lean=.30;
+      kneeL={x:.70,y:.70+.03*ep}; kneeR={x:.72,y:.72+.03*ep};
+      ankL={x:.88,y:.82}; ankR={x:.90,y:.84};
+      elbowL={x:.30,y:.72}; wristL={x:.28,y:.86};
+      elbowR={x:.36,y:.74}; wristR={x:.34,y:.86};
     }else if(mode==="fourstage"){
       /* the four stances in order, easing between ankle poses:
          feet together -> semi-tandem -> tandem -> single leg */
@@ -2642,6 +2869,15 @@
   }
   $("btnSyncStart").addEventListener("click",function(){
     unlockVoice();   /* synchronous in the tap, before camera/sensor async */
+    if(activeItem && isLocked(activeItem)){
+      companionUnlocked[activeItem]=true;
+      $("btnSyncStart").textContent=isManualMode()?"儲存這次紀錄"
+        :isPhoneMode()?"開啟手機感測開始":"開啟鏡頭開始";
+      setCue("已確認有人陪，這一項解鎖了。請陪同者在旁邊、全程扶持，再按下方按鈕開始");
+      speak("已確認有人陪，請陪同者在旁邊再開始");
+      renderReady(); renderItems();
+      return;
+    }
     if(isManualMode()) saveManualRecord();
     else if(isPhoneMode()) startPhoneSensor(); else startCamera();
   });
@@ -2703,9 +2939,31 @@
     stretch:{howto:"howtoStretch",title:"做法：聽語音依序三個伸展，各停留 20 秒",unit:"秒",clock:"20.0",clockUnit:"這個伸展剩下秒數",
       mainK:"已完成伸展秒數",midK:"目前伸展",sideK:"姿勢確認"},
     walkplan:{howto:"howtoWalkplan",title:"做法：設定每日目標，填今天走的分鐘數打卡",unit:"分鐘",clock:"–",clockUnit:"手動記錄",
-      mainK:"今天分鐘數",midK:"本週完成天數",sideK:"連續天數"}
+      mainK:"今天分鐘數",midK:"本週完成天數",sideK:"連續天數"},
+    longjump:{howto:"howtoLongjump",title:"做法：立定跳遠，量距離手動填公分",unit:"公分",clock:"–",clockUnit:"手動記錄",
+      mainK:"跳遠距離（公分）",midK:"量測方式",sideK:"起跳確認"},
+    hop:{howto:"howtoHop",title:"做法：左右腳各原地單腳跳 15 秒",unit:"次",clock:"15.0",clockUnit:"這一邊剩下秒數",
+      mainK:"總跳次數",midK:"左／右次數",sideK:"左右差"},
+    agility:{howto:"howtoAgility",title:"做法：30 秒左右側併步移動",unit:"次",clock:"30.0",clockUnit:"剩下秒數",
+      mainK:"移動次數",midK:"左／右次數",sideK:"目前方向"},
+    situp:{howto:"howtoSitup",title:"做法：側身對鏡頭，60 秒仰臥起坐",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
+      mainK:"仰臥起坐次數",midK:"目前姿勢",sideK:"節奏（次／分）"},
+    pushup:{howto:"howtoPushup",title:"做法：側身對鏡頭，60 秒伏地挺身",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
+      mainK:"伏地挺身次數",midK:"做法",sideK:"最深手肘角度"},
+    sitreach:{howto:"howtoSitreach",title:"做法：坐姿體前彎，量公分手動填",unit:"公分",clock:"–",clockUnit:"手動記錄",
+      mainK:"前彎（公分）",midK:"量測方式",sideK:"膝蓋是否伸直"},
+    deepsquat:{howto:"howtoDeepsquat",title:"做法：30 秒深蹲，蹲深再站直",unit:"次",clock:"30.0",clockUnit:"剩下秒數",
+      mainK:"深蹲次數",midK:"平均深度（膝角度）",sideK:"最深膝角度"},
+    plank:{howto:"howtoPlank",title:"做法：側身對鏡頭，棒式撐到姿勢垮掉",unit:"秒",clock:"0.0",clockUnit:"已撐秒數",
+      mainK:"撐住秒數",midK:"姿勢狀態",sideK:"身體直線偏差"},
+    verticaljump:{howto:"howtoVerticaljump",title:"做法：30 秒原地垂直跳多次",unit:"次",clock:"30.0",clockUnit:"剩下秒數",
+      mainK:"跳次數",midK:"最佳上升幅度",sideK:"目前狀態"},
+    pullup:{howto:"howtoPullup",title:"做法：引體向上，做完手動記錄次數",unit:"次",clock:"–",clockUnit:"手動記錄",
+      mainK:"次數",midK:"輔助方式",sideK:"握法"},
+    shuttle:{howto:"howtoShuttle",title:"做法：手機放口袋，10 公尺折返跑 4 趟",unit:"步",clock:"0.0",clockUnit:"已用秒數",
+      mainK:"總秒數",midK:"步數",sideK:"轉身次數"}
   };
-  function isManualMode(){ return mode==="band"||mode==="walkplan"; }
+  function isManualMode(){ return ["band","walkplan","longjump","sitreach","pullup"].indexOf(mode)>=0; }
   function setMode(m){
     mode=m; phase="idle";
     var ui=MODE_UI[m];
@@ -2733,6 +2991,16 @@
     $("demoChairSide").style.display = ui.sitChair ? "none" : "";
     /* phone-sensor items: no camera stage, pocket instructions instead */
     var phone=isPhoneMode(), manual=isManualMode();
+    var variantBox=$("variantSetup");
+    if(mode==="pushup"){
+      variantBox.hidden=false;
+      $("variantText").textContent="標準版：腳尖撐地；跪姿版：膝蓋跪墊子。女性常模是跪姿條件，選對應做法才套用常模對照。";
+      $("variantLabel").textContent="伏地挺身做法";
+      $("selVariant").innerHTML='<option value="standard">標準版（腳尖撐地）</option>'+
+        '<option value="kneeling">跪姿版（膝蓋跪地）</option>';
+      $("selVariant").value=manualDraft.pushupVariant||"standard";
+      $("selVariant").onchange=function(){ manualDraft.pushupVariant=this.value; };
+    }else variantBox.hidden=true;
     confirmState=null; pendingConfirmSave=null;
     stage.classList.toggle("phone-stage",phone);
     $("phoneSetup").hidden=!phone;
@@ -2757,6 +3025,7 @@
         : mode==="turnreach" ? "扶椅站立，身後放好目標。"+phoneCommon+"扶椅站穩面向前方，聽語音先向右轉身伸手、再向左轉。"
         : mode==="stairs" ? "高風險項目：一定要有人陪、全程扶扶手，選熟悉光線亮的樓梯一層。"+phoneCommon+"站在樓梯下扶好扶手，聽語音上樓再下樓回來。"
         : mode==="transfer" ? "請有人在旁邊陪，床邊和椅子就位、椅子固定好。"+phoneCommon+"坐在床邊，聽語音站起、轉身、坐到椅子。"
+        : mode==="shuttle" ? "量好 10 公尺、兩端做記號、直線淨空防滑。"+phoneCommon+"站到起點，聽語音跑 4 趟共 40 公尺。"
         : "先量好距離、起點終點做記號、走道淨空。"+phoneCommon+"站到起點，聽語音出發。";
       $("stageEmptyText").textContent =
         mode==="tug" ? "這一項不用鏡頭：手機放口袋，感測器量起身、走路、轉身、坐下。坐穩不動會自動結束，語音和震動會告訴你完成；沒結束就拿出手機按「停下來」。"
@@ -2768,6 +3037,7 @@
         : mode==="turnreach" ? "這一項不用鏡頭：手機放口袋，陀螺儀量轉身秒數和步數。伸手有沒有碰到目標，測完請手動確認。"
         : mode==="stairs" ? "這一項不用鏡頭：手機放口袋，感測器量上下樓秒數和步數。一定要有人陪、全程扶扶手；扶手使用測完手動確認。"
         : mode==="transfer" ? "這一項不用鏡頭：手機放口袋，感測器量起身、轉身、坐下的總秒數與各段估計。請有人陪，家具距離測完手動確認。"
+        : mode==="shuttle" ? "這一項不用鏡頭：手機放口袋，感測器量 10 公尺折返跑 4 趟的總秒數、步數與轉身次數。轉身放慢踩穩，跑完停下站穩自動結束。"
         : "這一項不用鏡頭：手機放口袋，感測器數步伐和時間，換算步速。走到終點停下站穩會自動結束。";
       $("signalText").textContent="感測器還沒開啟。按下下方按鈕後，晃一下手機，這條 bar 會跟著動，就表示收得到訊號。";
       $("signalBar").style.width="0";
@@ -2779,6 +3049,8 @@
         mode==="backleg" ? "這一項要側身對鏡頭：手機靠牆或放桌上，退到約 2–3 公尺外，身體轉 90 度讓鏡頭看到側面，扶好椅子全身入鏡保持不動，會自動倒數 8 秒開始；示範在角落小窗。"
         : mode==="stepup" ? "低矮穩固踏階（約 10–15 公分）放牆邊，手扶牆或椅背，請有人陪。全身入鏡保持不動，會自動倒數 8 秒開始；示範在角落小窗。"
         : mode==="obstacle" ? "低矮障礙物放地面，旁邊有家具可扶，請有人陪。全身入鏡保持不動，會自動倒數 8 秒開始；示範在角落小窗。"
+        : mode==="situp"||mode==="pushup"||mode==="plank" ? "先站著全身入鏡保持不動，會自動倒數 8 秒；倒數時側身到墊子上就定位（身體側面對鏡頭），示範在角落小窗。"
+        : mode==="hop"||mode==="verticaljump" ? "地面防滑淨空、頭上方不要有吊燈，退到全身入鏡保持不動，會自動倒數 8 秒開始；兒童請家長陪同，示範在角落小窗。"
         : "手機靠牆或放在桌上，退到約 2–3 公尺外。全身入鏡、保持不動 2 秒，會自動倒數 8 秒開始，倒數時再就定位；示範在角落小窗，跟著做就好。";
     }
     /* a previous item's camera/sensor error must not leak into this one */
@@ -2943,6 +3215,44 @@
       phase="waiting";
       setCue("前腳跟貼著後腳尖站穩，計時就會開始");
       speak("前後腳站穩");
+    }else if(mode==="backleg"){
+      backleg=freshBackleg(); backleg.t0=now; backleg.lastRepAt=now;
+      phase="running";
+      setCue("開始！側身扶穩，先測一邊：同一隻腳向後慢慢抬起、放下");
+      speak("開始，先測一邊，腳向後抬");
+    }else if(mode==="stepup"){
+      stepup=freshStepup(); stepup.t0=now; stepup.lastRepAt=now;
+      phase="running";
+      setCue("開始！扶穩，左右腳交替踏上踏階、站直、慢慢退下");
+      speak("開始，慢慢踏階");
+    }else if(mode==="obstacle"){
+      obstacle=freshObstacle(); obstacle.t0=now; obstacle.lastRepAt=now;
+      phase="running";
+      setCue("開始！扶著家具，一腳跨過去、另一腳跟上，再跨回來");
+      speak("開始，慢慢跨過去");
+    }else if(mode==="mobility"){
+      mobility=freshMobility(); mobility.t0=now;
+      phase="running";
+      setCue("開始！聽語音依序活動每個關節，做到不痛的範圍停住");
+      speak("開始，關節活動");
+    }else if(mode==="stretch"){
+      stretchTest=freshStretch(); stretchTest.t0=now;
+      phase="running";
+      setCue("開始！聽語音依序做三個伸展，拉到緊但不痛");
+      speak("開始，伸展");
+    }else if(GEN_MODES.indexOf(mode)>=0){
+      gen=freshGen(mode); gen.t0=now; gen.lastRepAt=now;
+      gen.variant=mode==="pushup"
+        ? ($("selVariant").value||"standard") : null;
+      phase="running";
+      var genCue={hop:"開始！先用左腳原地單腳跳，落地站穩",
+        agility:"開始！快速向左、向右側併步移動",
+        situp:"開始！上半身抬起靠近膝蓋，再躺回",
+        pushup:"開始！手肘彎曲胸口靠近地面，再推直",
+        deepsquat:"開始！慢慢蹲深，再站直",
+        plank:"開始！身體成一直線撐住，呼吸保持順暢",
+        verticaljump:"開始！下蹲擺臂向上跳，落地膝蓋微彎"}[mode];
+      setCue(genCue); speak("開始");
     }else{
       leg=freshLeg(); leg.waitStart=now;
       phase="waiting";
@@ -2983,6 +3293,7 @@
     if(mode==="obstacle" && obstacle) finishObstacle(completed);
     if(mode==="mobility" && mobility) finishMobility(completed);
     if(mode==="stretch" && stretchTest) finishStretch(completed);
+    if(GEN_MODES.indexOf(mode)>=0 && gen) finishGen(completed);
     refreshStatus();
   }
 
@@ -3010,13 +3321,15 @@
     /* countdown is exempt: walking back / sitting down during the 8s
        prep must not void anything; readyToBegin() gates at zero */
     if(phase!=="running"&&phase!=="waiting") return true;
-    var ok = (now-lastSeenAt<1200) && fullBodyInFrame();
+    var lyingMode=mode==="situp"||mode==="pushup"||mode==="plank";
+    var ok = (now-lastSeenAt<1200) &&
+      (lyingMode ? (pt(0)&&pt(0).y<0.95&&visibility()>0.28) : fullBodyInFrame());
     if(ok){
       if(lostSince){
         var shift=now-lostSince; lostSince=0;
         /* pause every test clock by the lost interval, whichever item */
         [chair,leg,heel,side,tandem,knee,toe,squat,shift,march,four,
-         backleg,stepup,obstacle,mobility,stretchTest].forEach(function(t){
+         backleg,stepup,obstacle,mobility,stretchTest,gen].forEach(function(t){
           if(!t) return;
           if(t.t0) t.t0+=shift;
           if(t.lastRepAt) t.lastRepAt+=shift;
@@ -3350,7 +3663,7 @@
     return '<div class="layer"><h3>同齡對照（練習目標・非年齡常模）</h3><p>'+
       ageIntro(p)+
       '這一項目前沒有男女分開的同齡常模，這一層用'+p.trackLabel+
-      '練習目標對照（目標依分軌調整：中年預防較高、80 歲以上較低），不是年齡常模'+
+      '練習目標對照（目標依分軌調整），不是年齡常模'+
       '<span class="verdict '+vClass+'">'+verdict+'</span></p>'+
       '<p>'+doseAdjust(advice)+'</p>'+trackDoseNote(p)+clampedNote(p)+'</div>';
   }
@@ -4520,6 +4833,11 @@
       '<p class="manual-note">量測紀錄已經先保存並標示「手動確認未填」；'+
       '填好按儲存，會補進同一筆紀錄。</p></div>';
   }
+  function confirmNumberField(key,label,placeholder){
+    return '<div class="field"><label>'+label+'</label>'+
+      '<input type="number" inputmode="decimal" data-confirm="'+key+
+      '" placeholder="'+placeholder+'"></div>';
+  }
   function confirmField(key,label,options){
     return '<div class="field"><label>'+label+'</label>'+
       '<select data-confirm="'+key+'">'+options.map(function(o){
@@ -4532,6 +4850,7 @@
       for(var i=0;i<records.length;i++){
         if(records[i].ts===holder._recordTs){
           if(patch.val) records[i].val=patch.val;
+          if(typeof patch.num==="number") records[i].num=patch.num;
           if(patch.what) records[i].what=patch.what;
           if(patch.source) records[i].source=patch.source;
           records[i].conclusion=currentConclusion();
@@ -4571,7 +4890,7 @@
     var html='<p class="headline"><span class="sync-tag">示範＋鏡頭</span>'+
       o.headline+'</p>';
     html+='<div class="layer"><h3>原始量測</h3><p>'+o.raw+'</p></div>';
-    html+=practiceLayer(ready,p,o.state,o.verdict,o.vClass,o.advice,o.durLabel);
+    html+=o.normHtml||practiceLayer(ready,p,o.state,o.verdict,o.vClass,o.advice,o.durLabel);
     html+='<div class="layer"><h3>個人趨勢</h3><p>'+o.trend+'</p></div>';
     if(o.confirm && o.save) html+=o.confirm;
     box.innerHTML=html;
@@ -5037,6 +5356,271 @@
         comparable:completed,source:"camera"}:null},rerender);
   }
 
+
+  /* ---------- all-age camera items (hop/agility/situp/pushup/
+     deepsquat/plank/verticaljump): one generic state machine over
+     landmark signals, same three-layer result as the other items.
+     Thresholds are framing-relative estimates, labelled as such;
+     norms only where a named source exists (教育部 / ACSM-CSEP). */
+  var GEN_MODES=["hop","agility","situp","pushup","deepsquat","plank","verticaljump"];
+  var GEN_DUR={hop:30,agility:30,situp:60,pushup:60,deepsquat:30,plank:180,verticaljump:30};
+  var gen=null;
+  function freshGen(kind){
+    return {kind:kind,reps:0,repsL:0,repsR:0,state:"down",peak:0,
+      minAngle:180,depths:[],t0:0,lastRepAt:0,seg:0,baseHipY:null,
+      baseHipX:null,armed:true,bestRise:0,sagSince:0,holdSecs:0,
+      endReason:null,variant:null,elapsed:0,completedFlag:false};
+  }
+  function analyzeGen(now){
+    var g=gen, kind=g.kind, dur=GEN_DUR[kind];
+    var elapsed=(now-g.t0)/1000;
+    var hip=mid(pt(23),pt(24)), sho=mid(pt(11),pt(12));
+    if(g.baseHipY==null){ g.baseHipY=hip.y; g.baseHipX=hip.x; }
+    if(kind==="hop"){
+      var seg=elapsed<15?0:1;
+      if(seg!==g.seg){ g.seg=seg; g.state="down";
+        speak("換右腳跳"); setCue("換邊！換右腳原地單腳跳，落地站穩"); }
+      hudClock.textContent=Math.max(0,15-(elapsed-seg*15)).toFixed(1);
+      var rise=g.baseHipY-hip.y;
+      if(g.state==="down"){
+        g.baseHipY+=(hip.y-g.baseHipY)*0.04;
+        if(rise>0.028&&now-g.lastRepAt>280){
+          g.state="up"; g.reps++;
+          if(seg===0)g.repsL++; else g.repsR++;
+          g.lastRepAt=now; hudNum.textContent=g.reps;
+          setCue((seg===0?"左腳":"右腳")+"第 "+(seg===0?g.repsL:g.repsR)+" 下，落地膝蓋微彎");
+        }
+      }else if(rise<0.010) g.state="down";
+      $("mMain").textContent=g.reps;
+      $("mMid").textContent=g.repsL+"／"+g.repsR;
+      $("mSide").textContent=Math.abs(g.repsL-g.repsR)+" 下";
+    }else if(kind==="agility"){
+      hudClock.textContent=Math.max(0,dur-elapsed).toFixed(1);
+      var dx=hip.x-g.baseHipX;
+      if(Math.abs(dx)<0.020) g.armed=true;
+      if(g.armed&&Math.abs(dx)>0.055&&now-g.lastRepAt>350){
+        g.armed=false; g.reps++;
+        if(dx>0)g.repsL++; else g.repsR++;
+        g.lastRepAt=now; hudNum.textContent=g.reps;
+        if(g.reps%10===0)speak(g.reps+"次");
+        setCue("移到"+(dx>0?"左":"右")+"邊了，快速換邊，腳不要交叉");
+      }
+      $("mMain").textContent=g.reps;
+      $("mMid").textContent=g.repsL+"／"+g.repsR;
+      $("mSide").textContent=dx>0.02?"左邊":dx<-0.02?"右邊":"中間";
+    }else if(kind==="situp"){
+      hudClock.textContent=Math.max(0,dur-elapsed).toFixed(1);
+      var trunk=Math.atan2(hip.y-sho.y,Math.max(.03,Math.abs(sho.x-hip.x)))*180/Math.PI;
+      if(g.state==="down"&&trunk>42&&now-g.lastRepAt>700){
+        g.state="up"; g.reps++; g.lastRepAt=now;
+        hudNum.textContent=g.reps; speak(String(g.reps));
+        setCue("第 "+g.reps+" 次，慢慢躺回去");
+      }else if(g.state==="up"&&trunk<18){ g.state="down";
+        setCue("躺好了，再抬起來，脖子不要拉"); }
+      $("mMain").textContent=g.reps;
+      $("mMid").textContent=g.state==="up"?"抬起":"躺下";
+      $("mSide").textContent=elapsed>5?Math.round(g.reps/elapsed*60):"–";
+    }else if(kind==="pushup"){
+      hudClock.textContent=Math.max(0,dur-elapsed).toFixed(1);
+      var ea=(angle(pt(11),pt(13),pt(15))+angle(pt(12),pt(14),pt(16)))/2;
+      g.minAngle=Math.min(g.minAngle,ea);
+      if(g.state==="up"&&ea<105) g.state="down";
+      else if(g.state==="down"&&ea>150&&now-g.lastRepAt>600){
+        g.state="up"; g.reps++; g.lastRepAt=now;
+        hudNum.textContent=g.reps; speak(String(g.reps));
+        setCue("第 "+g.reps+" 次，身體保持一直線");
+      }
+      if(g.state==="down") setCue("推直手臂，腰不要塌");
+      $("mMain").textContent=g.reps;
+      $("mMid").textContent=g.variant==="kneeling"?"跪姿版":"標準版";
+      $("mSide").textContent=g.minAngle<180?Math.round(g.minAngle)+"°":"–";
+    }else if(kind==="deepsquat"){
+      hudClock.textContent=Math.max(0,dur-elapsed).toFixed(1);
+      var ka=kneeAngle();
+      if(g.state==="up"&&ka<128&&now-g.lastRepAt>700){
+        g.state="down"; g.peak=ka; g.reps++; g.lastRepAt=now;
+        hudNum.textContent=g.reps; speak(String(g.reps));
+        setCue("第 "+g.reps+" 次，慢慢站直");
+      }else if(g.state==="down"){
+        g.peak=Math.min(g.peak,ka);
+        if(ka>162){ g.state="up"; g.depths.push(g.peak);
+          setCue("站直了，再慢慢蹲深"); }
+      }
+      var ds=g.depths.concat(g.state==="down"?[g.peak]:[]);
+      $("mMain").textContent=g.reps;
+      $("mMid").textContent=ds.length?Math.round(avgOf(ds))+"°":"–";
+      $("mSide").textContent=ds.length?Math.round(Math.min.apply(null,ds))+"°":"–";
+    }else if(kind==="plank"){
+      g.holdSecs=elapsed;
+      hudClock.textContent=elapsed.toFixed(1);
+      hudNum.textContent=Math.floor(elapsed);
+      /* hip deviation from the shoulder-ankle line (side view) */
+      var ank=mid(pt(27),pt(28));
+      var vx=ank.x-sho.x, vy=ank.y-sho.y;
+      var len=Math.hypot(vx,vy)||1;
+      var dev=((hip.x-sho.x)*vy-(hip.y-sho.y)*vx)/len;
+      var sagging=Math.abs(dev)>0.075;
+      if(sagging){
+        if(!g.sagSince)g.sagSince=now;
+        setCue(dev>0?"臀部翹太高了，放低一點成一直線":"腰塌下去了，收緊腹部抬起來",true);
+        if(now-g.sagSince>2500&&elapsed>=5){
+          g.endReason="姿勢垮掉自動結束"; endTest(true); return;
+        }
+      }else{ g.sagSince=0; setCue("撐住，身體成一直線，呼吸保持順暢"); }
+      $("mMain").textContent=elapsed.toFixed(1)+" 秒";
+      $("mMid").textContent=sagging?"姿勢快垮了":"一直線";
+      $("mSide").textContent=Math.round(Math.abs(dev)*100)+"%";
+    }else if(kind==="verticaljump"){
+      hudClock.textContent=Math.max(0,dur-elapsed).toFixed(1);
+      var legLen=Math.max(.15,Math.max(pt(27).y,pt(28).y)-hip.y);
+      var rise2=(g.baseHipY-hip.y)/legLen;
+      if(g.state==="down"){
+        g.baseHipY+=(hip.y-g.baseHipY)*0.03;
+        if(rise2>0.05&&now-g.lastRepAt>600){
+          g.state="up"; g.peak=rise2; g.reps++; g.lastRepAt=now;
+          hudNum.textContent=g.reps;
+          setCue("第 "+g.reps+" 跳，落地膝蓋微彎緩衝");
+        }
+      }else{
+        g.peak=Math.max(g.peak,rise2);
+        if(rise2<0.015){ g.state="down";
+          g.bestRise=Math.max(g.bestRise,g.peak);
+          speak("跳了"+g.reps+"次"); }
+      }
+      $("mMain").textContent=g.reps;
+      $("mMid").textContent=g.bestRise?Math.round(g.bestRise*100)+"% 腿長":"–";
+      $("mSide").textContent=g.state==="up"?"空中":"地面";
+    }
+    if(elapsed>=dur){ endTest(true); return; }
+    var remain=dur-elapsed;
+    if(kind!=="plank"&&remain<5.05&&remain>4.95) speak("剩下五秒");
+  }
+  function finishGen(completed,rerender){
+    var g=gen, kind=g.kind, dur=GEN_DUR[kind];
+    if(!rerender){
+      g.elapsed=Math.min(dur,(performance.now()-g.t0)/1000);
+      /* plank / vertical jump: stopping yourself after a real effort
+         is a complete result, not an unfinished test */
+      if(kind==="plank"&&g.elapsed>=5) completed=true;
+      if(kind==="verticaljump"&&g.reps>=1) completed=true;
+      g.completedFlag=completed;
+    }else completed=g.completedFlag;
+    var elapsed=g.elapsed, incomplete=!completed;
+    var ready=hasAgeProfile(), p=ready?profile():null;
+    var name={hop:"單腳跳",agility:"敏捷側併步",situp:"仰臥起坐",
+      pushup:"伏地挺身",deepsquat:"深蹲",plank:"棒式",
+      verticaljump:"垂直跳"}[kind];
+    var num,unit,headline,raw,verdict,vClass,advice,norm=null,normExtra="";
+    var target,near;
+    if(kind==="hop"){
+      num=g.reps; unit="次"; target=40; near=26;
+      headline=completed?"單腳跳左 "+g.repsL+" 下、右 "+g.repsR+" 下（各 15 秒）"
+        :"未測滿：單腳跳共 "+g.reps+" 下";
+      raw="左腳 "+g.repsL+" 下、右腳 "+g.repsR+" 下，左右差 "+
+        Math.abs(g.repsL-g.repsR)+" 下，鏡頭計次。跳遠距離鏡頭量不準，想記錄請在下方手動填公分。";
+      advice="左右各練 2 組 × 15 秒，落地站穩再跳；弱邊多練一組，腳踝痛就停。";
+    }else if(kind==="agility"){
+      num=g.reps; unit="次"; target=20; near=13;
+      headline=(completed?"30 秒側併步 ":"未測滿：側併步 ")+g.reps+" 次";
+      raw="向左 "+g.repsL+" 次、向右 "+g.repsR+" 次，鏡頭以身體左右到位次數計。";
+      advice="每週 3 次、3 組 × 30 秒，腳不要交叉、重心放低，慢慢加快節奏。";
+    }else if(kind==="situp"){
+      num=g.reps; unit="次"; target=30; near=20;
+      headline=(completed?"60 秒仰臥起坐 ":"未測滿：仰臥起坐 ")+g.reps+" 次";
+      raw="側身對鏡頭計次，上半身抬起靠近膝蓋算一次。";
+      advice="3 組 × 15 次起步，脖子不要拉、動作連續；腰痛就改做棒式或捲腹。";
+      if(p&&(p.isChild||p.isTeen)){
+        norm=eduNorm("situp",p);
+        if(!norm) normExtra="教育部體適能常模從 12 歲起；未滿 12 歲（或只選了年齡區間、無法確認逐歲）不套用常模，以上是練習目標。填出生年月滿 12 歲可對照逐歲 PR50。";
+      }
+    }else if(kind==="pushup"){
+      num=g.reps; unit="次";
+      target=g.variant==="kneeling"?15:20; near=Math.round(target*0.65);
+      headline=(completed?"60 秒伏地挺身 ":"未測滿：伏地挺身 ")+g.reps+
+        " 次（"+(g.variant==="kneeling"?"跪姿版":"標準版")+"）";
+      raw="側身對鏡頭計次，手肘彎曲再推直算一次；最深手肘角度約 "+
+        (g.minAngle<180?Math.round(g.minAngle)+"°":"未量到")+"（估計）。";
+      advice="3 組做到接近力竭，身體成一直線；標準版做不到先跪姿版，慢慢進階。";
+      if(p&&p.isYoung){
+        norm=pushupNorm(p,g.variant);
+        if(!norm) normExtra="ACSM／CSEP 常模條件是男性標準版、女性跪姿版，你這次的做法與常模條件不同，所以不套用常模，以上是練習目標。";
+      }
+    }else if(kind==="deepsquat"){
+      num=g.reps; unit="次"; target=20; near=13;
+      var ds=g.depths.concat(g.state==="down"?[g.peak]:[]);
+      var deepest=ds.length?Math.min.apply(null,ds):0;
+      headline=(completed?"30 秒深蹲 ":"未測滿：深蹲 ")+g.reps+" 次";
+      raw=g.reps+" 次"+(ds.length?"，平均深度膝角度約 "+Math.round(avgOf(ds))+
+        "°、最深約 "+Math.round(deepest)+"°（正面鏡頭投影，作幅度參考）":"")+"。";
+      advice="3 組 × 12 次，蹲深站直、膝蓋朝腳尖；膝蓋痛就縮小幅度。";
+    }else if(kind==="plank"){
+      num=Math.round(elapsed*10)/10; unit="秒";
+      target=(p&&(p.isChild||p.isPrevent))?30:60; near=Math.round(target*0.6);
+      headline="棒式撐住 "+num.toFixed(1)+" 秒";
+      raw="側身對鏡頭計時，"+(g.endReason||"手動停下")+
+        "。姿勢偏差是鏡頭粗略估計，腰塌或臀部翹高持續約 2.5 秒判定垮掉。";
+      advice="3 組 × 目標秒數，腰不要塌；撐不住先縮短每組、增加組數。";
+    }else{ /* verticaljump */
+      if(g.state==="up") g.bestRise=Math.max(g.bestRise,g.peak);
+      num=Math.round(g.bestRise*100); unit="% 腿長";
+      target=18; near=12;
+      headline="垂直跳 "+g.reps+" 次，最佳上升約 "+num+"% 腿長（估計）";
+      raw="鏡頭以身體上升幅度相對腿長估計，不是公分；想記錄公分請在下方手動填摸高／跳高。落地膝蓋微彎緩衝。";
+      advice="3 組 × 5 次，落地站穩再跳；膝蓋或腳踝痛就停，改練深蹲肌力。";
+    }
+    if(norm){
+      var nv=normVerdict(num,norm);
+      verdict=nv.verdict; vClass=nv.vClass;
+    }else if(num>=target){ verdict="達到練習目標"; vClass="high"; }
+    else if(num>=near){ verdict="接近練習目標"; vClass="near"; }
+    else { verdict="還在起步階段"; vClass="low"; }
+    hudNum.textContent=kind==="plank"?Math.floor(elapsed):g.reps;
+    hudClock.textContent=completed?"0.0":Math.max(0,dur-elapsed).toFixed(1);
+    var state=incomplete?"incomplete":num===0?"zero":"ok";
+    var trend=incomplete
+      ? "未測滿的結果會列入紀錄並標示，但不進個人趨勢。"
+      : num===0 ? "這次沒有量到完整動作，不進個人趨勢。"
+      : trendOnce(g,function(){
+          return trendText(kind,num,unit,
+            kind==="pushup"?g.variant:null,true,
+            kind==="plank"?1:null); });
+    var confirmHtml=null,confirmBuild=null;
+    if(kind==="hop"||kind==="verticaljump"){
+      var baseVal=kind==="hop"
+        ? "左 "+g.repsL+" 下・右 "+g.repsR+" 下"
+        : g.reps+" 次・最佳上升約 "+num+"% 腿長（估計）";
+      confirmHtml=confirmBoxHtml("gen",
+        confirmNumberField("cm",kind==="hop"?"單腳跳距離（公分，可不填）":"跳高／摸高（公分，可不填）","例如 120"),
+        "距離／高度鏡頭量不準，由你量好填入，紀錄會標示手動確認；不填也沒關係。");
+      confirmBuild=function(v){
+        var cm=parseFloat(v.cm);
+        if(!(cm>0&&cm<400))
+          return {summary:"未填距離／高度，維持鏡頭量測",
+            val:baseVal,source:"camera"};
+        return {summary:cm+" 公分（手動量測）",source:"camera-manual",
+          val:baseVal+"・"+cm+" 公分（手動量測）"};
+      };
+    }
+    cameraResult({kind:"gen",holder:g,completed:completed,state:state,
+      durLabel:kind==="hop"?"左右各 15 秒":dur+" 秒",
+      headline:headline,raw:raw+(incomplete?"這次提早停止，未測滿。":""),
+      verdict:verdict,vClass:vClass,advice:advice,trend:trend,
+      normHtml:normLayerHtml(ready,p,state,norm,verdict,vClass,advice,normExtra),
+      confirm:confirmHtml,confirmBuild:confirmBuild,
+      speakText:incomplete?"已停止，未測滿，"+name+num+unit
+        :"完成，"+name+num+unit,
+      cueText:incomplete?"未測滿，這次不判定；準備好再測滿"
+        :"完成！看看結果，測完回清單選下一項",
+      save:(completed||num>0)?{what:name+(completed?"":"（未測滿）")+
+          (kind==="pushup"?"（"+(g.variant==="kneeling"?"跪姿版":"標準版")+"）":""),
+        val:kind==="hop"?"左 "+g.repsL+" 下・右 "+g.repsR+" 下"
+          :kind==="plank"?num.toFixed(1)+" 秒"
+          :kind==="verticaljump"?g.reps+" 次・最佳上升約 "+num+"% 腿長（估計）"
+          :num+" 次",
+        itemId:kind,num:num,side:kind==="pushup"?g.variant:null,
+        comparable:completed&&num>0,source:"camera"}:null},rerender);
+  }
+
   /* ---------- manual records: band training & walking plan ----------
      Resistance and all-day walking cannot be sensed; these are honest
      self-reports, labelled 手動記錄 everywhere they appear. */
@@ -5124,6 +5708,52 @@
         err.textContent="已帶入今天平地行走量測的 1 分鐘（"+found.val+"）；"+
           "今天其他散步時間請自己加上去。";
       });
+    }else if(mode==="longjump"||mode==="sitreach"||mode==="pullup"){
+      var d2=manualDraft;
+      if(mode==="longjump"){
+        panel.innerHTML='<h3>立定跳遠（手動記錄）</h3>'+
+        '<p>跳完量起跳線到腳跟落點的距離填入，按下方「儲存這次紀錄」。'+
+        '距離由你量測，紀錄標示「手動記錄」；兒童請家長陪同量測。</p>'+
+        '<div class="manual-form">'+
+        '<div class="field"><label for="jumpCm">跳遠距離（公分）</label>'+
+        '<input id="jumpCm" type="number" inputmode="decimal" min="30" max="350" value="'+
+        (d2.jumpCm||"")+'" placeholder="例如 165"></div>'+
+        '<div class="field"><label for="jumpCheck">起跳確認</label>'+
+        '<select id="jumpCheck">'+
+        ["家人幫忙看起跳線","自己量測"].map(function(x){
+          return '<option'+(d2.jumpCheck===x?" selected":"")+'>'+x+'</option>';
+        }).join("")+'</select></div></div>'+
+        '<p class="manual-note">12–16 歲對照教育部體適能 PR50（男 155–200、女 135–145 公分，逐歲）；成人為練習目標。落地膝蓋微彎緩衝。</p>'+
+        '<p class="manual-note" id="manualError" role="alert"></p>';
+      }else if(mode==="sitreach"){
+        panel.innerHTML='<h3>坐姿體前彎（手動記錄）</h3>'+
+        '<p>雙腳伸直腳掌抵箱，雙手向前伸停 2 秒，量指尖超過腳尖的公分數填入（到不了腳尖填負數）。</p>'+
+        '<div class="manual-form">'+
+        '<div class="field"><label for="reachCm">前彎距離（公分）</label>'+
+        '<input id="reachCm" type="number" inputmode="decimal" min="-30" max="60" step="0.5" value="'+
+        (d2.reachCm||"")+'" placeholder="例如 28"></div>'+
+        '<div class="field"><label for="reachKnee">膝蓋是否伸直</label>'+
+        '<select id="reachKnee">'+
+        ["膝蓋伸直","膝蓋有彎"].map(function(x){
+          return '<option'+(d2.reachKnee===x?" selected":"")+'>'+x+'</option>';
+        }).join("")+'</select></div></div>'+
+        '<p class="manual-note">12–16 歲對照教育部體適能 PR50（男 23–26、女 29–32 公分）；成人為練習目標。不要彈震硬壓。</p>'+
+        '<p class="manual-note" id="manualError" role="alert"></p>';
+      }else{
+        panel.innerHTML='<h3>引體向上（手動記錄）</h3>'+
+        '<p>做完選填輔助方式和次數，按下方「儲存這次紀錄」。次數由你記錄，紀錄標示「手動記錄」。</p>'+
+        '<div class="manual-form">'+
+        '<div class="field"><label for="pullAssist">輔助方式</label>'+
+        '<select id="pullAssist">'+
+        ["無輔助","彈力帶輔助","跳躍輔助"].map(function(x){
+          return '<option'+(d2.pullAssist===x?" selected":"")+'>'+x+'</option>';
+        }).join("")+'</select></div>'+
+        '<div class="field"><label for="pullReps">次數（下巴超過槓）</label>'+
+        '<input id="pullReps" type="number" inputmode="numeric" min="0" max="50" value="'+
+        (d2.pullReps||"")+'" placeholder="例如 6"></div></div>'+
+        '<p class="manual-note">先確認單槓承重、地面淨空；輔助方式不同不直接比次數，趨勢只跟同輔助比。</p>'+
+        '<p class="manual-note" id="manualError" role="alert"></p>';
+      }
     }
     panel.querySelectorAll("select,input").forEach(function(el){
       el.addEventListener("input",function(){ manualDraft[el.id]=el.value; });
@@ -5202,10 +5832,85 @@
         minutes+" 分鐘（目標 "+goal+" 分鐘・本週達標 "+st.weekDays+" 天）",
         "walkplan",minutes,null,true,"manual");
       renderManualPanel();
+    }else if(mode==="longjump"||mode==="sitreach"||mode==="pullup"){
+      var p2=hasAgeProfile()?profile():null;
+      if(mode==="longjump"){
+        var cm=parseFloat($("jumpCm").value), chk=$("jumpCheck").value;
+        if(!(cm>=30&&cm<=350)){
+          manualError("請填跳遠距離（30–350 公分），再按儲存。"); return;
+        }
+        var norm=p2&&(p2.isChild||p2.isTeen)?eduNorm("longjump",p2):null;
+        var target=150, verdict,vClass;
+        if(norm){ var nv=normVerdict(cm,norm); verdict=nv.verdict; vClass=nv.vClass; }
+        else if(cm>=target){ verdict="達到練習目標"; vClass="high"; }
+        else if(cm>=110){ verdict="接近練習目標"; vClass="near"; }
+        else { verdict="還在起步階段"; vClass="low"; }
+        lastManualResult={kind:"longjump",
+          headline:"立定跳遠 "+cm+" 公分",
+          raw:"跳遠距離 "+cm+" 公分由你量測（"+chk+"），紀錄標示手動記錄，不是自動量測。",
+          verdict:verdict,vClass:vClass,
+          advice:"每週 3 次、跳 5 次量最好一次，落地膝蓋微彎；先練深蹲肌力，爆發力會跟著上來。",
+          norm:norm,
+          normExtra:p2&&(p2.isChild||p2.isTeen)&&!norm
+            ?"教育部體適能常模從 12 歲起；未滿 12 歲（或只選了年齡區間）不套用常模，以上是練習目標。填出生年月滿 12 歲可對照 PR50。":"",
+          trend:trendText("longjump",cm,"公分",null,true),
+          metrics:[cm+" 公分","手動量測",chk],
+          speakText:"已儲存，立定跳遠"+cm+"公分"};
+        addHistory("立定跳遠（手動記錄）",cm+" 公分（"+chk+"）",
+          "longjump",cm,null,true,"manual");
+      }else if(mode==="sitreach"){
+        var cm2=parseFloat($("reachCm").value), kneeOk=$("reachKnee").value;
+        if(!(cm2>=-30&&cm2<=60)){
+          manualError("請填前彎距離（-30 到 60 公分），再按儲存。"); return;
+        }
+        var norm2=p2&&(p2.isChild||p2.isTeen)?sitreachNorm(p2):null;
+        var verdict2,vClass2;
+        if(norm2){ var nv2=normVerdict(cm2,norm2,0.75); verdict2=nv2.verdict; vClass2=nv2.vClass; }
+        else if(cm2>=20){ verdict2="達到練習目標"; vClass2="high"; }
+        else if(cm2>=10){ verdict2="接近練習目標"; vClass2="near"; }
+        else { verdict2="還在起步階段"; vClass2="low"; }
+        if(kneeOk!=="膝蓋伸直"){ verdict2="膝蓋有彎，不判定"; vClass2="low"; }
+        lastManualResult={kind:"sitreach",
+          headline:"坐姿體前彎 "+cm2+" 公分",
+          raw:"前彎 "+cm2+" 公分由你量測（"+kneeOk+"），紀錄標示手動記錄。"+
+            (kneeOk!=="膝蓋伸直"?"膝蓋彎曲時數字會變大，這次不判定，下次伸直再量。":""),
+          verdict:verdict2,vClass:vClass2,
+          advice:"每天伸展腿後側停留 20 秒 × 3 次，拉到緊但不痛，不要彈震硬壓。",
+          norm:kneeOk==="膝蓋伸直"?norm2:null,
+          normExtra:p2&&(p2.isChild||p2.isTeen)&&!norm2
+            ?"教育部體適能常模從 12 歲起；未滿 12 歲（或只選了年齡區間）不套用常模，以上是練習目標。填出生年月滿 12 歲可對照 PR50。":"",
+          trend:trendText("sitreach",cm2,"公分",null,true),
+          metrics:[cm2+" 公分","手動量測",kneeOk],
+          speakText:"已儲存，坐姿體前彎"+cm2+"公分"};
+        addHistory("坐姿體前彎（手動記錄）",cm2+" 公分（"+kneeOk+"）",
+          "sitreach",cm2,null,kneeOk==="膝蓋伸直","manual");
+      }else{
+        var assist=$("pullAssist").value;
+        var reps=parseInt($("pullReps").value,10);
+        if(!(reps>=0&&reps<=50)){
+          manualError("請填引體向上次數（0–50 次），再按儲存。"); return;
+        }
+        var tgtPull=assist==="無輔助"?8:12;
+        var verdict3=reps>=tgtPull?"達到練習目標":reps>=Math.ceil(tgtPull/2)
+          ?"接近練習目標":"還在起步階段";
+        var vClass3=reps>=tgtPull?"high":reps>=Math.ceil(tgtPull/2)?"near":"low";
+        lastManualResult={kind:"pullup",
+          headline:"引體向上 "+reps+" 次（"+assist+"）",
+          raw:"次數與輔助方式由你記錄，紀錄標示手動記錄。輔助不同不直接比，趨勢只跟同輔助比。",
+          verdict:verdict3,vClass:vClass3,
+          advice:"3 組做到接近力竭，慢慢放下；無輔助還做不到先用彈力帶，逐週減少輔助。",
+          norm:null,normExtra:"",
+          trend:trendText("pullup",reps,"次",assist,true),
+          metrics:[reps+" 次",assist,"手動記錄"],
+          speakText:"已儲存，引體向上"+reps+"次"};
+        addHistory("引體向上（手動記錄）",reps+" 次（"+assist+"）",
+          "pullup",reps,assist,true,"manual");
+      }
     }else return;
     phase="done";
     lastResultKind=mode; lastResultCompleted=true;
     renderManualResult(false);
+    updateLatestConclusion(); /* record was saved before rendering */
     speak(lastManualResult.speakText);
     renderItemHistory(); renderSession(); renderToday();
     refreshStatus();
@@ -5227,7 +5932,9 @@
     box.innerHTML='<p class="headline"><span class="manual-tag">手動記錄</span>'+
       r.headline+'</p>'+
       '<div class="layer"><h3>原始量測</h3><p>'+r.raw+'</p></div>'+
-      practiceLayer(ready,p,"ok",r.verdict,r.vClass,r.advice)+
+      (r.norm!==undefined
+        ? normLayerHtml(ready,p,"ok",r.norm,r.verdict,r.vClass,r.advice,r.normExtra||"")
+        : practiceLayer(ready,p,"ok",r.verdict,r.vClass,r.advice))+
       '<div class="layer"><h3>個人趨勢</h3><p>'+r.trend+'</p></div>';
   }
 
@@ -5315,7 +6022,7 @@
       reason:null,endMethod:null,lastDyn:0,lastFeedAt:0,stillSince:null,sawGyro:false,
       timeUpAt:0,swaySq:0,swayN:0,turns:[],segStartAt:0,segArmAt:0,
       segYaw:0,segSteps:0,rightDoneAt:0,promptLeftAt:0,wrongDirAt:0,
-      sides:[],segTimeUpAt:0};
+      sides:[],segTimeUpAt:0,shuttleTurns:0,shuttleYaw:0};
     var biasSum=0,biasN=0,prevStepAt=0,lastYawT=0;
     function finish(endAt,completed,reason,method){
       if(st.finished) return;
@@ -5391,6 +6098,17 @@
         }else if(st.startAt && st.steps===0 && stillMs>=5000){
           finish(r.stillSince,false,"no-steps","still-fallback");
         }
+      }else if(kind==="shuttle"){
+        /* 10m x 4 laps: 3 turns detected by yaw, then stop still */
+        if(st.startAt && st.shuttleTurns>=3 && st.steps>=16 && stillMs>=1800){
+          var iv2=[]; for(var i2=1;i2<st.stepTimes.length;i2++)
+            iv2.push(st.stepTimes[i2]-st.stepTimes[i2-1]);
+          var last2=st.stepTimes[st.stepTimes.length-1];
+          finish(last2+Math.min(600,median(iv2)/2),true,null,"auto");
+        }else if(st.startAt && st.steps>0 && stillMs>=4000)
+          finish(r.stillSince,false,"shuttle-not-full","still-fallback");
+        else if(st.startAt && st.steps===0 && stillMs>=5000)
+          finish(r.stillSince,false,"no-steps","still-fallback");
       }else if(kind==="walking"){
         /* time-up is the normal end: stop, stand still, done. Stopping
            early and standing still also ends it (incomplete) instead
@@ -5461,6 +6179,8 @@
         if(kind==="walking" && st.timeUpAt)
           finish(st.timeUpAt,st.steps>=10,
             st.steps>=10?null:"too-few-steps","manual");
+        else if(kind==="shuttle" && st.shuttleTurns>=3 && st.steps>=16)
+          finish(now,true,null,"manual");
         else if(kind==="sidewalk" && st.segTimeUpAt && st.sides.length===1)
           closeSide(st.segTimeUpAt,true);
         else finish(now,false,"manual","manual");
@@ -5511,7 +6231,7 @@
               st.turns.length?"timeout":"no-movement");
         }else{
           if(!st.startAt && now-st.goAt>20000) finish(now,false,"no-movement","no-movement");
-          else if(st.startAt && now-st.startAt>(kind==="stairs"?180000:60000))
+          else if(st.startAt && now-st.startAt>(kind==="stairs"?180000:kind==="shuttle"?90000:60000))
             finish(now,false,"timeout","timeout");
         }
         return st;
@@ -5557,6 +6277,15 @@
           }
           if(st.turnStartAt && Math.abs(st.yaw)>100){
             st.turnEndAt=now; st.turnSource="gyro"; st.phase="return";
+          }
+        }
+        if(kind==="shuttle" && st.startAt && yawRate!=null && lastYawT){
+          var dt3=(now-lastYawT)/1000;
+          if(dt3>0&&dt3<0.5){
+            st.shuttleYaw+=yawRate*dt3;
+            if(Math.abs(st.shuttleYaw)>130){
+              st.shuttleTurns++; st.shuttleYaw=0;
+            }
           }
         }
         lastYawT=now;
@@ -5642,7 +6371,7 @@
     return mode==="tug"||mode==="gait"||mode==="walking"||
            mode==="turning"||mode==="carry"||mode==="sidewalk"||
            mode==="tandemwalk"||mode==="turnreach"||
-           mode==="stairs"||mode==="transfer";
+           mode==="stairs"||mode==="transfer"||mode==="shuttle";
   }
   function vibrate(pattern){
     try{ if(navigator.vibrate) navigator.vibrate(pattern); }catch(e){}
@@ -5687,6 +6416,8 @@
       ? [["walk-wait","準備"],["walk","上下樓中"],["done","完成"]]
       : (mode==="tandemwalk")
       ? [["walk-wait","準備"],["walk","直線走中"],["done","完成"]]
+      : (mode==="shuttle")
+      ? [["walk-wait","準備"],["walk","折返跑中"],["done","完成"]]
       : [["walk-wait","準備"],["walk","走路中"],["done","完成"]];
     var cur=(ph==="stand-wait")?"stand":
             (ph==="turn-right-wait")?"turn-right":
@@ -5773,6 +6504,8 @@
             ? "感測器已連上。確認有人陪、扶手能全程扶，按「開始準備」"
             : mode==="transfer"
             ? "感測器已連上。確認有人陪、床邊和椅子就位，按「開始準備」"
+            : mode==="shuttle"
+            ? "感測器已連上。確認 10 公尺記號就位、直線淨空，按「開始準備」"
             : "感測器已連上。確認距離記號就位，按「開始準備」");
           refreshStatus();
         }else if(waited>=3000){
@@ -5842,6 +6575,8 @@
       ? "倒數 "+n+" 秒：手機放進口袋，站在樓梯下扶好扶手，有人陪，聽到「開始」再上樓"
       : mode==="transfer"
       ? "倒數 "+n+" 秒：手機放進口袋，坐在床邊，聽到「開始」再站起來轉身坐到椅子"
+      : mode==="shuttle"
+      ? "倒數 "+n+" 秒：手機放進口袋，站到起點，聽到「開始跑」跑 4 趟共 40 公尺"
       : "倒數 "+n+" 秒：手機放進口袋，站到起點，聽到「開始走」再出發");
     speak(mode==="tug"
       ? seconds+"秒後開始。請把手機放進褲子口袋，坐好，聽到開始再站起來"
@@ -5859,6 +6594,8 @@
       ? seconds+"秒後開始。請把手機放進褲子口袋，站在樓梯下扶好扶手，一定要有人陪，聽到開始再慢慢上樓"
       : mode==="transfer"
       ? seconds+"秒後開始。請把手機放進褲子口袋，坐在床邊，有人在旁邊陪，聽到開始再站起來"
+      : mode==="shuttle"
+      ? seconds+"秒後開始。請把手機放進褲子口袋，站到起點，聽到開始跑，跑到對面轉身跑回來，共四趟"
       : seconds+"秒後開始。請把手機放進褲子口袋，站到起點，聽到開始走再出發");
     refreshStatus();
     phoneCdIv=setInterval(function(){
@@ -5873,7 +6610,8 @@
         phase="running";
         phoneTest.begin(performance.now());
         vibrate(200);
-        speak(mode==="tug"||mode==="transfer"||mode==="stairs"?"開始"
+        speak(mode==="shuttle"?"開始跑"
+             :mode==="tug"||mode==="transfer"||mode==="stairs"?"開始"
              :mode==="turning"?"向右轉，用小碎步慢慢轉一圈"
              :mode==="turnreach"?"向右轉，扶好椅子，伸手碰身後目標"
              :mode==="sidewalk"?"向右側走，扶好慢慢走":"開始走");
@@ -5886,6 +6624,7 @@
                :mode==="carry"?"開始走！雙手拿好物品，以平常速度走到終點線停下"
                :mode==="sidewalk"?"向右側走！扶著檯面或牆，側走 30 秒"
                :mode==="tandemwalk"?"開始走！腳跟接腳尖沿直線慢慢走，到終點停下站穩"
+               :mode==="shuttle"?"開始跑！跑到對面轉身跑回來，共 4 趟，轉身放慢"
                :"開始走！以平常速度走到終點線停下");
         renderPhonePhases(phoneTest.state().phase);
         phoneTickIv=setInterval(function(){
@@ -5928,7 +6667,7 @@
     if((mode==="tug"||mode==="transfer") && st.goAt)
       elapsed=Math.max(0,(now-st.goAt)/1000);
     if((mode==="gait"||mode==="carry"||mode==="walking"||
-        mode==="tandemwalk"||mode==="stairs") && st.startAt)
+        mode==="tandemwalk"||mode==="stairs"||mode==="shuttle") && st.startAt)
       elapsed=Math.max(0,(now-st.startAt)/1000);
     if((mode==="turning"||mode==="turnreach") && st.goAt)
       elapsed=Math.max(0,(now-st.goAt)/1000);
@@ -5977,6 +6716,10 @@
         $("mMain").textContent=elapsed?elapsed.toFixed(1):"–";
         $("mMid").textContent=st.steps;
         $("mSide").textContent=swayRms(st)?swayRms(st).toFixed(1):"–";
+      }else if(mode==="shuttle"){
+        $("mMain").textContent=elapsed?elapsed.toFixed(1):"–";
+        $("mMid").textContent=st.steps;
+        $("mSide").textContent=st.shuttleTurns+"／3 次";
       }else{
         $("mMain").textContent=(st.startAt&&elapsed>1)
           ? (phoneDist/elapsed).toFixed(2):"–";
@@ -6055,7 +6798,7 @@
         (((mode==="tug"||mode==="transfer") && st.standAt &&
           (st.turnEndAt||st.steps>=7)) ||
          ((mode==="gait"||mode==="carry"||mode==="tandemwalk"||
-           mode==="stairs") && st.startAt && st.steps>=3) ||
+           mode==="stairs"||mode==="shuttle") && st.startAt && st.steps>=3) ||
          (mode==="walking" && st.timeUpAt))){
       phoneSpokeStill=true;
       speak(mode==="tug"||mode==="transfer"
@@ -6082,6 +6825,7 @@
     else if(mode==="turnreach") finishTurnReach(false);
     else if(mode==="stairs") finishStairs(false);
     else if(mode==="transfer") finishTransfer(false);
+    else if(mode==="shuttle") finishShuttle(false);
     else finishGait(false);
     refreshStatus();
   }
@@ -6111,6 +6855,7 @@
       "no-gyro":"這支手機沒有傳回陀螺儀訊號，量不到轉身角度",
       "no-movement":"一直沒偵測到動作",
       "sensor-gap":"感測訊號中斷了（螢幕鎖定或瀏覽器把頁面暫停）",
+      "shuttle-not-full":"還沒跑滿 4 趟（轉身次數不足）就停下來了",
       "timeout":"時間太久，先停在這裡"}[reason]||"這次沒有量完整";
   }
   function finishTug(rerender){
@@ -6808,6 +7553,47 @@
         num:total,side:null,comparable:completed}:null},rerender);
   }
 
+
+  function finishShuttle(rerender){
+    var st=phoneTest.state();
+    var dur=(st.startAt&&st.endAt)?Math.max(0,(st.endAt-st.startAt)/1000):0;
+    var completed=st.completed;
+    hudClock.textContent=dur.toFixed(1); hudNum.textContent=st.steps;
+    $("mMain").textContent=dur?dur.toFixed(1):"–";
+    $("mMid").textContent=st.steps;
+    $("mSide").textContent=st.shuttleTurns+"／3 次";
+    var verdict,vClass,advice;
+    var target=currentTrack()==="teen"||currentTrack()==="young"?16:20;
+    if(dur>0&&dur<=target){ verdict="達到練習目標"; vClass="high";
+      advice="10 公尺折返 4 趟跑得俐落，轉身也穩。維持每週 2–3 次，轉身放慢踩穩不要滑倒。"; }
+    else if(dur>0&&dur<=target*1.4){ verdict="接近練習目標"; vClass="near";
+      advice="已經能跑完 4 趟。先練轉身步伐和起跑加速，慢慢把總秒數壓下來。"; }
+    else { verdict="還在起步階段"; vClass="low";
+      advice="先用快走完成 4 趟、轉身放慢，體能跟上再加速；喘到說不出話就停下休息。"; }
+    var trend=!completed
+      ? "未跑滿 4 趟的結果會列入紀錄並標示，但不進個人趨勢。"
+      : trendOnce(st,function(){ return trendText("shuttle",dur,
+          "秒",null,false); });
+    phoneResult({kind:"shuttle",holder:st,completed:completed,
+      headline:completed?"折返跑 40 公尺用了 "+dur.toFixed(1)+" 秒"
+        :"未跑滿："+st.steps+" 步、轉身 "+st.shuttleTurns+" 次",
+      raw:"10 公尺 × 4 趟、總時間約 "+dur.toFixed(1)+" 秒、"+st.steps+
+        " 步、偵測到轉身 "+st.shuttleTurns+" 次（陀螺儀估計）。結束方式是"+
+        phoneEndMethodText(st)+"。"+
+        (completed?"":"這次"+phoneReasonText(st.reason)+"，所以不做判定。"),
+      verdict:verdict,vClass:vClass,advice:advice,trend:trend,
+      retryText:phoneReasonText(st.reason)+
+        "。確認手機在口袋固定好、跑滿 4 趟（轉身 3 次）再停下站穩，重新測一次。",
+      speakText:completed?"完成，折返跑四十公尺"+dur.toFixed(1)+"秒"
+        :"這次沒有跑滿，請拿出手機看說明",
+      cueText:completed?"完成！看看結果，測完回清單選下一項"
+        :"未跑滿，看下方說明後再測一次",
+      save:(completed||st.steps>0)?{what:completed?"折返跑 10 公尺 × 4 趟":"折返跑（未跑滿）",
+        val:dur.toFixed(1)+" 秒・"+st.steps+" 步・轉身 "+st.shuttleTurns+" 次",
+        itemId:"shuttle",num:Math.round(dur*10)/10,side:null,
+        comparable:completed}:null},rerender);
+  }
+
   /* ---------- history (persisted on this phone) ----------
      records: {itemId, what, val, num, side, ts, comparable, source,
      conclusion} newest first; loaded by the storage layer above */
@@ -6909,7 +7695,7 @@
      dizziness / chest tightness today, or a doctor's no-exercise
      instruction, means rest today and consult; any STEADI yes means
      bring a companion and keep support within reach. */
-  var SCREEN_QS=[
+  var SCREEN_QS_ADULT=[
     {q:"過去一年，你有跌倒過嗎？",src:"CDC STEADI 跌倒風險篩檢三問之一"},
     {q:"站著或走路時，你會覺得不穩嗎？",src:"CDC STEADI 跌倒風險篩檢三問之一"},
     {q:"你會擔心自己跌倒嗎？",src:"CDC STEADI 跌倒風險篩檢三問之一"},
@@ -6932,6 +7718,21 @@
      checked), 80+ emphasises a companion even when cleared */
   function screenText(level,answers){
     var base=SCREEN_LEVELS[level], t=currentTrack();
+    if(t==="child"){
+      if(level==="self") return {label:"家長陪同可以測",title:"家長陪同，可以開始測",
+        body:"今天狀況允許。請家長全程在旁邊陪同，地面淨空防滑，跳躍落地膝蓋微彎；孩子說痛、頭暈或不舒服就立刻停下休息。"};
+      if(level==="companion") return {label:"需要家長陪同再測",title:"請家長在旁邊陪同再測",
+        body:"兒童項目需要家長全程陪同；若孩子常跌倒受傷或站不穩，建議先和醫師討論。測的時候地面淨空防滑，不要離開家長視線硬撐。"};
+      return {label:"今天先不要測",title:"今天先不要測，先休息",
+        body:"孩子今天不舒服，或有心臟病史／醫師交代不能運動時，先不要測量和練習。請休息，症狀持續請就醫諮詢；等醫師說可以運動之後，再回來重填這份篩檢。"};
+    }
+    if(t==="teen"||t==="young"){
+      if(level==="self") return {label:base.label,title:base.title,
+        body:"今天狀況允許自己測。跳躍落地膝蓋微彎緩衝，先暖身；頭暈、胸悶或疼痛就立刻停下。"};
+      if(level==="companion") return {label:"建議有人在旁再測",title:"建議有人在旁、降低強度再測",
+        body:"你的回答顯示運動受傷風險需要多留意。先暖身、降低強度，跳躍和折返跑有人在旁邊看著；若常受傷或頭暈，建議就醫諮詢找原因。這是安全提醒，不是診斷。"};
+      return base;
+    }
     if(t==="prevent"){
       if(level==="self") return {label:base.label,title:base.title,
         body:"今天狀況允許自己測。旁邊仍要有可扶家具；挑戰不扶、單腳版這類進階做法前，先確認站得穩。測的時候頭暈、胸悶或疼痛就立刻停下坐好。"};
@@ -6947,6 +7748,24 @@
     if(t==="plus"&&level==="self") return {label:base.label,title:base.title,
       body:"今天狀況允許測量。80 歲以上加強扶持：請有人在附近、全程站在可扶家具旁，手隨時能扶；頭暈、胸悶或疼痛就立刻停下坐好。"};
     return base;
+  }
+  function screenQuestions(){
+    var t=currentTrack();
+    if(t==="child") return [
+      {q:"孩子過去一年運動時，常常跌倒或受傷嗎？",src:"家長版安全篩檢"},
+      {q:"孩子走路或跑步時，常常絆倒、站不穩嗎？",src:"家長版安全篩檢"},
+      {q:"現在家長不在旁邊陪同嗎？",src:"兒童項目需要家長全程陪同"},
+      {q:"孩子今天有疼痛、頭暈、胸悶或氣喘不舒服嗎？",src:"今天的身體狀況"},
+      {q:"孩子有心臟病史，或醫師交代目前不能運動嗎？",src:"例如先天性心臟病、術後或治療期間的醫囑"}
+    ];
+    if(t==="teen"||t==="young") return [
+      {q:"過去一年，你運動時有跌倒或受傷嗎？",src:"安全篩檢"},
+      {q:"運動時你會頭暈、站不穩，或關節常不舒服嗎？",src:"安全篩檢"},
+      {q:"你擔心跳躍、折返跑這類動作會讓你受傷嗎？",src:"安全篩檢"},
+      {q:"今天有疼痛、頭暈或胸悶嗎？",src:"今天的身體狀況，每天都可能不同"},
+      {q:"醫師有交代你目前不能運動嗎？",src:"例如術後或治療期間的醫囑"}
+    ];
+    return SCREEN_QS_ADULT;
   }
   function screenLevelOf(ans){
     if(ans[3]||ans[4]) return "stop";
@@ -6981,6 +7800,10 @@
       return "安全篩檢建議有人陪、全程扶持：請家人朋友在旁邊，手隨時能扶。"+
         (currentTrack()==="prevent"&&screening.answers&&screening.answers[0]
           ? "過去一年有跌倒過，建議就醫諮詢找原因。":"");
+    if(currentTrack()==="child")
+      return "安全篩檢：可以測；兒童請家長全程在旁邊陪同，地面淨空防滑，孩子不舒服就停。";
+    if(currentTrack()==="teen"||currentTrack()==="young")
+      return "安全篩檢：可以自行測；跳躍落地膝蓋微彎緩衝，疼痛、頭暈或胸悶就停。";
     if(currentTrack()==="prevent")
       return "安全篩檢：可以自行測；挑戰進階做法前先確認站得穩，旁邊仍要有可扶家具。";
     if(currentTrack()==="plus")
@@ -6990,6 +7813,12 @@
   /* per-item track note on the test page safety line */
   function trackSafetyNote(id){
     var t=currentTrack();
+    if(t==="child")
+      return "兒童版：家長全程陪同，遊戲化少量多次，落地膝蓋微彎；不舒服就停。";
+    if(t==="prevent"&&["longjump","hop","verticaljump","shuttle"].indexOf(id)>=0)
+      return "中年預防跳躍提醒：先暖身、地面防滑，落地膝蓋微彎緩衝；膝蓋或腳踝不舒服就改做不跳的版本。";
+    if(t==="teen"||t==="young")
+      return "動作正確優先於次數，跳躍落地膝蓋微彎緩衝；疼痛、頭暈就停。";
     if(t==="prevent"){
       var adv={
         leg:"預防版進階：站穩後可挑戰手離開椅子，椅子仍放旁邊隨時能扶。",
@@ -7010,7 +7839,7 @@
   var screenAnswers=[null,null,null,null,null], screenFirstTime=false;
   function renderScreenQuestions(){
     var box=$("screenQuestions"); box.innerHTML="";
-    SCREEN_QS.forEach(function(item,i){
+    screenQuestions().forEach(function(item,i){
       var div=document.createElement("section");
       div.className="screen-q";
       div.innerHTML='<p></p><p class="q-src"></p>'+
@@ -7035,6 +7864,10 @@
   }
   function openScreening(firstTime){
     screenFirstTime=!!firstTime;
+    var lead=document.querySelector("#screenOverlay .privacy-lead");
+    if(lead) lead.textContent=currentTrack()==="child"
+      ? "請家長回答 5 題，確認孩子今天適不適合測、家長是否在旁邊陪同。這是健康促進的安全提醒，不是醫療診斷；答案只存在這支手機。"
+      : "回答 5 題，我們會建議今天可以自己測、最好有人陪，或先休息不要測。這是健康促進的安全提醒，不是醫療診斷；答案只存在這支手機。";
     screenAnswers=screening?screening.answers.slice()
                            :[null,null,null,null,null];
     $("screenResult").hidden=true;
@@ -7110,7 +7943,18 @@
     transfer:{dose:"有人陪，床邊站起轉身坐椅子慢慢做 3 趟"},
     mobility:{dose:"肩、髖、膝、踝左右各活動到不痛範圍停 5 秒"},
     stretch:{dose:"小腿、大腿後側、胸肩各伸展停留 20 秒"},
-    walkplan:{dose:"分段散步累積到今天的步行目標分鐘數"}
+    walkplan:{dose:"分段散步累積到今天的步行目標分鐘數"},
+    longjump:{dose:"暖身後立定跳遠 5 次，落地膝蓋微彎，量最好一次"},
+    hop:{dose:"單腳跳左右各 2 組 × 15 秒，落地站穩再跳"},
+    agility:{dose:"側併步 3 組 × 30 秒，腳不要交叉"},
+    situp:{dose:"仰臥起坐 3 組 × 15 次，脖子不要拉"},
+    pushup:{dose:"伏地挺身 3 組 × 做到接近力竭，身體成一直線"},
+    sitreach:{dose:"坐姿體前彎停留 20 秒 × 3 次，拉到緊但不痛"},
+    deepsquat:{dose:"深蹲 3 組 × 12 次，蹲深站直、膝蓋朝腳尖"},
+    plank:{dose:"棒式 3 組 × 30–60 秒，腰不要塌"},
+    verticaljump:{dose:"垂直跳 3 組 × 5 次，落地膝蓋微彎緩衝"},
+    pullup:{dose:"引體向上 3 組 × 做到接近力竭，需要時用彈力帶輔助"},
+    shuttle:{dose:"10 公尺折返跑 4 趟 × 2 回合，轉身放慢踩穩"}
   };
   /* prevention doses: more sets, unsupported/single-leg challenges;
      80+ doses: companion + one level lower (others via doseAdjust) */
@@ -7153,6 +7997,7 @@
   };
   function practiceDose(id){
     var t=doseTier();
+    if(t==="child") return "家長陪同，"+PRACTICE[id].dose;
     if(t==="prevent"&&PRACTICE_PREVENT[id]) return PRACTICE_PREVENT[id];
     if(t==="plus"){
       if(PRACTICE_PLUS[id]) return PRACTICE_PLUS[id];
@@ -7195,6 +8040,19 @@
       case "mobility": return num/tgt(70,1.15);
       case "stretch": return num/60;
       case "walkplan": return num/(walkGoal||20);
+      case "longjump": return num/(hasAgeProfile()&&eduNorm("longjump",profile())
+        ? eduNorm("longjump",profile()).lo : 150);
+      case "hop": return num/40;
+      case "agility": return num/20;
+      case "situp": return num/(hasAgeProfile()&&eduNorm("situp",profile())
+        ? eduNorm("situp",profile()).lo : 30);
+      case "pushup": return num/20;
+      case "sitreach": return num/25;
+      case "deepsquat": return num/20;
+      case "plank": return num/(t==="child"||t==="prevent"?30:60);
+      case "verticaljump": return num/18;
+      case "pullup": return num/8;
+      case "shuttle": return num>0?20/num:0;
     }
     return 1;
   }
@@ -7211,6 +8069,7 @@
   function pickPractice(){
     var scored=[];
     Object.keys(PRACTICE).forEach(function(id){
+      if(itemVis(id)==="hidden") return;
       var r=latestComparable(id);
       if(r) scored.push({id:id,ratio:practiceRatio(id,r.num),rec:r});
     });
@@ -7220,7 +8079,10 @@
         (x.ratio<1?"，還沒到這一項的目標，先練這個"
                   :"，維持練習把表現穩住")};
     });
-    ["chair","heelraise","leg"].forEach(function(id){
+    (currentTrack()==="child" ? ["hop","longjump","leg"]
+      : currentTrack()==="teen"||currentTrack()==="young"
+        ? ["pushup","deepsquat","plank"]
+        : ["chair","heelraise","leg"]).forEach(function(id){
       if(picks.length>=3) return;
       if(picks.some(function(p){ return p.id===id; })) return;
       picks.push({id:id,why:records.length
@@ -7256,6 +8118,9 @@
     }else if(currentTrack()==="plus"){
       warn.hidden=false; warn.className="today-warn";
       warn.textContent="80 歲以上加強扶持：練習請有人陪、全程扶穩，劑量已降一級，累了就休息。";
+    }else if(currentTrack()==="child"){
+      warn.hidden=false; warn.className="today-warn";
+      warn.textContent="兒童練習請家長全程陪同，地面淨空防滑；孩子說痛、頭暈或不舒服就停下休息。";
     }else warn.hidden=true;
     var tn=$("todayNote");
     if(tn) tn.textContent="依你最近的量測挑比較弱的項目給一般練習建議，劑量依分軌調整"+
@@ -7294,7 +8159,12 @@
       list.appendChild(li);
     });
     /* 4-week retest reminder for the three sentinel items */
-    var sentinels=["chair","marching","tug"], oldest=null, missing=false;
+    var sentinels=currentTrack()==="child" ? ["longjump","hop","leg"]
+      : currentTrack()==="teen" ? ["longjump","situp","sitreach"]
+      : currentTrack()==="young" ? ["pushup","deepsquat","plank"]
+      : ["chair","marching","tug"], oldest=null, missing=false;
+    var sentinelNames=sentinels.map(function(id){
+      var it=itemById(id); return it?it[1]:""; }).join("、");
     sentinels.forEach(function(id){
       var r=latestComparable(id);
       if(!r) missing=true;
@@ -7303,10 +8173,10 @@
     var line=$("retestLine");
     if(missing){
       line.hidden=false;
-      line.textContent="複測基準：椅子起身、原地踏步、起身行走 TUG 是哨兵三項，還沒測齊；測齊後每 4 週複測一次看趨勢。";
+      line.textContent="複測基準："+sentinelNames+" 是這一軌的哨兵三項，還沒測齊；測齊後每 4 週複測一次看趨勢。";
     }else if(oldest&&Date.now()-oldest>28*86400000){
       line.hidden=false;
-      line.textContent="哨兵三項（椅子起身、原地踏步、起身行走 TUG）距上次複測已超過 4 週，建議這幾天複測一次，跟上次比趨勢。";
+      line.textContent="哨兵三項（"+sentinelNames+"）距上次複測已超過 4 週，建議這幾天複測一次，跟上次比趨勢。";
     }else line.hidden=true;
     renderPwaHint();
   }
@@ -7405,8 +8275,75 @@
     "全身入鏡保持不動，自動倒數時站到椅子旁手輕扶，30 秒內原地交替抬腿踏步，節奏穩定。",
     "抬腿高度量力而為；喘到說不出話就停下休息。","30 秒踏步數、左右腳步數、最高抬腿幅度；對照依分軌練習目標（非年齡常模）。"],
    ["walkplan","步行計畫",["活動度／耐力"],"manual","把每天散步變成可追蹤的耐力目標。",
-    "設定每日步行分鐘目標，手動打卡今天分鐘數（可帶入平地行走紀錄），看本週完成天數與連續天數。","選平坦熟悉路線；天熱或身體不適就改室內，目標逐週慢慢增加。","今日分鐘數、本週達標天數、連續達標天數；全天步行未自動追蹤，為手動記錄。"]
+    "設定每日步行分鐘目標，手動打卡今天分鐘數（可帶入平地行走紀錄），看本週完成天數與連續天數。","選平坦熟悉路線；天熱或身體不適就改室內，目標逐週慢慢增加。","今日分鐘數、本週達標天數、連續達標天數；全天步行未自動追蹤，為手動記錄。"],
+   ["longjump","立定跳遠",["評估","肌力"],"manual","看下肢爆發力：雙腳起跳能跳多遠（教育部體適能項目）。",
+    "地面貼起跳線，雙腳擺臂下蹲向前跳、雙腳落地，量起跳線到腳跟落點的公分數手動填入；可請家人幫忙看起跳線有沒有踩線。",
+    "先暖身，地面防滑淨空、落地膝蓋微彎緩衝；兒童請家長陪同，膝蓋或腳踝痛就停。","跳遠距離（公分，手動量測）；12–16 歲對照教育部體適能 PR50（男 155–200、女 135–145 公分，逐歲），成人為練習目標。"],
+   ["hop","單腳跳",["平衡","肌力"],"ready","看單腳彈跳與落地控制，左右差多少。",
+    "全身入鏡，左右腳各原地單腳跳 15 秒鏡頭計次；想量距離，測完手動填跳遠公分。",
+    "地面防滑淨空、旁邊有可扶物、落地膝蓋微彎；兒童請家長陪同，腳踝痛就停。","左右各 15 秒跳次數與左右差（鏡頭）；距離為手動填寫。對照依分軌練習目標（非年齡常模）。"],
+   ["agility","敏捷側併步",["評估","平衡"],"ready","看側向移動速度與腳步協調。",
+    "全身入鏡，30 秒內快速向左、向右側併步移動，鏡頭數左右到位次數。",
+    "左右留一步空間、地面防滑，膝蓋微彎重心放低；頭暈或腳踝痛就停，兒童請家長陪同。","30 秒左右移動次數；對照依分軌練習目標（非年齡常模）。"],
+   ["situp","仰臥起坐（60 秒）",["評估","肌力"],"ready","看核心與髖屈肌耐力（教育部體適能項目）。",
+    "側身對鏡頭躺在墊子上，膝蓋彎曲腳掌踩地，60 秒內上半身抬起靠近膝蓋再躺回，鏡頭計次。",
+    "雙手抱胸或輕觸耳邊、不要拉脖子；腰痛就停，兒童請家長陪同。","60 秒次數；12–16 歲對照教育部體適能 PR50（男 30–38、女 27–29 次，逐歲），成人為練習目標。"],
+   ["pushup","伏地挺身",["肌力"],"ready","看上肢推的肌力與核心穩定，可選標準版或跪姿版。",
+    "先選標準版／跪姿版，側身對鏡頭在墊子上撐好，60 秒內手肘彎曲胸口靠近地面再推直，鏡頭計次。",
+    "身體成一直線、腰不要塌；肩膀或手腕痛就停。","60 秒次數與做法；18–39 歲對照 ACSM／CSEP 良好範圍（20–29 男標準版 22–28、女跪姿 15–20；30–39 男 17–21、女跪姿 13–19），條件不同不套用。"],
+   ["sitreach","坐姿體前彎",["活動度／耐力"],"manual","看腿後側與下背柔軟度（教育部體適能項目）。",
+    "坐地雙腳伸直腳掌抵箱，雙手交疊向前伸停 2 秒，量指尖超過腳尖的公分數手動填入（到不了填負數）。",
+    "膝蓋不要彎、不要彈震硬壓，拉到緊但不痛；兒童請家長陪同量測。","前彎公分（手動量測）；12–16 歲對照教育部體適能 PR50（男 23–26、女 29–32 公分），成人為練習目標。"],
+   ["deepsquat","深蹲",["肌力"],"ready","看下肢肌力與蹲的深度，比扶牆微蹲更進階。",
+    "全身入鏡，雙腳與肩同寬，30 秒內慢慢蹲深（大腿接近水平）再站直，鏡頭計次並量最深膝角度。",
+    "膝蓋朝腳尖、腳跟盡量貼地，旁邊有可扶物；膝蓋痛就縮小幅度。","30 秒次數、最深膝角度；對照依分軌練習目標（非年齡常模）。"],
+   ["plank","棒式",["肌力"],"ready","看核心耐力：身體成一直線能撐多久。",
+    "側身對鏡頭，前臂與腳尖撐起身體成一直線，鏡頭計時並看姿勢，垮掉自動結束或手動停。",
+    "腰不要塌、臀部不要翹太高；腰痛就停，呼吸保持順暢。","撐住秒數、姿勢垮掉原因（估計）；對照依分軌練習目標（非年齡常模）。"],
+   ["verticaljump","垂直跳",["肌力"],"ready","看下肢爆發力：原地向上能跳多高。",
+    "全身入鏡，30 秒內下蹲擺臂原地向上跳多次，鏡頭估計身體上升幅度；公分數測完手動填。",
+    "頭上方淨空、地面防滑、落地膝蓋微彎；兒童請家長陪同，膝蓋痛就停。","跳次數、最佳上升幅度估計（鏡頭）；跳高公分為手動填寫。對照依分軌練習目標（非年齡常模）。"],
+   ["pullup","引體向上",["肌力"],"manual","看上肢拉的肌力，可用彈力帶輔助。",
+    "穩固單槓雙手握槓，下巴超過槓算一次；做完選填輔助方式與次數手動記錄。",
+    "先確認單槓承重、地面淨空；肩膀痛就停，兒童青少年請家長或教練在旁。","次數與輔助方式（手動記錄）；對照依分軌練習目標（非年齡常模），輔助不同不直接比。"],
+   ["shuttle","折返跑（10 公尺）",["評估","活動度／耐力"],"phone","看加速、轉身與心肺耐力：10 公尺來回跑。",
+    "量好 10 公尺兩端做記號，手機放口袋，跑 4 趟共 40 公尺，感測器量總秒數、步數與轉身次數。",
+    "直線淨空防滑、轉身處留緩衝，轉身放慢踩穩；喘到說不出話、頭暈或腳痛就停。","40 公尺總秒數、步數、轉身次數；對照依分軌練習目標（非年齡常模）。"]
   ];
+  /* ---------- age visibility matrix ----------
+     rec = recommended on the home screen, other = suitable but folded
+     into 「其他項目」, anything else is hidden for that track (never
+     rendered, never counted). Unset age keeps the conservative
+     rehab set until the user sets an age. */
+  var VIS={
+    child:{rec:["longjump","hop","agility","situp","sitreach","leg","marching","tandem","weightshift","mobility","stretch","walkplan"],
+      other:["chair","fourstage","pushup","plank","deepsquat","verticaljump","gaitspeed","walking","turning","heelraise","toeraise","sideleg","backleg","kneeext","wallsquat","sidewalk","tandemwalk"]},
+    teen:{rec:["longjump","situp","sitreach","pushup","deepsquat","plank","shuttle","verticaljump","hop","agility","leg","gaitspeed","marching","mobility","stretch"],
+      other:["chair","fourstage","tug","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","tandemwalk","sidewalk","obstacle","turnreach","walking","turning","carry","stairs","walkplan","pullup"]},
+    young:{rec:["pushup","deepsquat","plank","pullup","verticaljump","longjump","shuttle","situp","sitreach","agility","hop","leg","gaitspeed","walking","mobility","stretch","chair"],
+      other:["fourstage","tug","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","tandemwalk","sidewalk","obstacle","turnreach","turning","carry","stairs","marching","walkplan"]},
+    prevent:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","wallsquat","weightshift","tandem","leg","walking","turning","carry","sidewalk","mobility","stretch","marching","walkplan"],
+      other:["stepup","obstacle","tandemwalk","turnreach","stairs","transfer","band","deepsquat","plank","pushup","situp","sitreach","agility","shuttle","longjump","hop","verticaljump","pullup"]},
+    rehab:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","leg","tandemwalk","sidewalk","obstacle","turnreach","walking","turning","carry","stairs","transfer","mobility","stretch","marching","walkplan"],
+      other:["deepsquat","plank","pushup","situp","sitreach","agility"]},
+    plus:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","wallsquat","band","weightshift","tandem","leg","tandemwalk","sidewalk","turnreach","walking","turning","carry","mobility","stretch","marching","walkplan"],
+      other:["stepup","obstacle","stairs","transfer","sitreach"]},
+    unset:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","leg","tandemwalk","sidewalk","obstacle","turnreach","walking","turning","carry","stairs","transfer","mobility","stretch","marching","walkplan"],
+      other:["deepsquat","plank","pushup","situp","sitreach","agility"]}
+  };
+  var HIGH_RISK=["stepup","obstacle","stairs","transfer"];
+  var companionUnlocked={};
+  function visTrack(){ return currentTrack()||"unset"; }
+  function itemVis(id){
+    var v=VIS[visTrack()];
+    if(v.rec.indexOf(id)>=0) return "rec";
+    if(v.other.indexOf(id)>=0) return "other";
+    return "hidden";
+  }
+  function isLocked(id){
+    return visTrack()==="plus" && HIGH_RISK.indexOf(id)>=0 &&
+      !companionUnlocked[id];
+  }
   /* why each remaining item is not measured yet, in sensor terms:
      camera-only, phone-IMU candidate, or neither can measure it */
   var SENSOR_NOTE={}; /* all 28 items are open; nothing is planned-only */
@@ -7423,25 +8360,27 @@
     obstacle:"鏡頭・30 秒跨越",turnreach:"手機放口袋・左右各一次",
     stairs:"手機放口袋・上下一層樓",transfer:"手機放口袋・床椅轉移",
     mobility:"鏡頭・8 動作各 8 秒",stretch:"鏡頭計時・三伸展各 20 秒",
-    walkplan:"手動打卡・每日分鐘"};
+    walkplan:"手動打卡・每日分鐘",
+    longjump:"手動量測・跳遠公分",hop:"鏡頭・左右各 15 秒",
+    agility:"鏡頭・30 秒側併步",situp:"鏡頭側面・60 秒",
+    pushup:"鏡頭側面・60 秒",sitreach:"手動量測・前彎公分",
+    deepsquat:"鏡頭・30 秒深蹲",plank:"鏡頭計時・撐到垮掉",
+    verticaljump:"鏡頭・30 秒多次跳",pullup:"手動記錄・次數",
+    shuttle:"手機放口袋・10 公尺 × 4 趟"};
   function itemById(id){ for(var i=0;i<ITEMS.length;i++) if(ITEMS[i][0]===id) return ITEMS[i]; return null; }
   function catCount(c){
-    /* all items are open and listed above; the folded section only
-       announces that, so there are no remaining others to count */
-    var others=ITEMS.filter(function(it){
-      return it[3]!=="ready" && it[3]!=="phone" && it[3]!=="manual"; });
+    var others=ITEMS.filter(function(it){ return itemVis(it[0])==="other"; });
     if(c==="全部") return others.length;
     return others.filter(function(it){ return it[2].indexOf(c)>=0; }).length;
   }
   function renderChips(){
     var box=$("catChips"); box.innerHTML="";
-    var noneLeft=catCount("全部")===0;
-    box.hidden=noneLeft; $("itemGrid").hidden=noneLeft;
-    if(noneLeft){
-      $("othersCount").textContent=ITEMS.length+" 項全可測／可記錄";
-      return;
-    }
+    var n=catCount("全部");
+    box.hidden=n===0; $("itemGrid").hidden=n===0;
+    $("othersCount").textContent=n?n+" 項適合但非主推":"沒有其他項目";
+    if(n===0) return;
     ["全部"].concat(CATS).forEach(function(c){
+      if(c!=="全部"&&catCount(c)===0) return;
       var b=document.createElement("button");
       b.type="button"; b.className="chip";
       b.innerHTML='<span class="cname"></span><span class="n">'+catCount(c)+' 項</span>';
@@ -7450,38 +8389,50 @@
       b.addEventListener("click",function(){ activeCat=c; renderChips(); renderItems(); });
       box.appendChild(b);
     });
-    $("othersCount").textContent=catCount("全部")===0
-      ? ITEMS.length+" 項全可測／可記錄" : catCount("全部")+" 項";
   }
   function renderReady(){
-    var ready=ITEMS.filter(function(it){ return it[3]==="ready"; });
-    var phone=ITEMS.filter(function(it){ return it[3]==="phone"; });
-    var manual=ITEMS.filter(function(it){ return it[3]==="manual"; });
-    $("readyLabel").textContent="現在可以測（"+
-      (ready.length+phone.length+manual.length)+" 項）";
+    var trk=currentTrack();
+    var rec=ITEMS.filter(function(it){ return itemVis(it[0])==="rec"; });
+    var ready=rec.filter(function(it){ return it[3]==="ready"; });
+    var phone=rec.filter(function(it){ return it[3]==="phone"; });
+    var manual=rec.filter(function(it){ return it[3]==="manual"; });
+    $("guardianBanner").hidden=trk!=="child";
+    $("readyLabel").textContent=trk
+      ? "為你推薦 "+rec.length+" 項（"+TRACKS[trk].label+"）"
+      : "保守版顯示 "+rec.length+" 項（尚未分軌）";
+    $("readyNote").textContent=trk
+      ? "依你的年齡推薦；適合但非主推的收在下方「其他項目」，不適合這個年齡的不會出現。"
+      : "設定出生年月後，會依年齡推薦適合項目、不適合的隱藏；未設定前先顯示扶持保守版。";
     $("cameraLabel").textContent="鏡頭量測（"+ready.length+" 項）";
     $("phoneLabel").textContent="手機放口袋量測（"+phone.length+" 項）";
     $("manualLabel").textContent="手動記錄（"+manual.length+" 項）";
-    [["readyList",ready],["phoneList",phone],
-     ["manualList",manual]].forEach(function(pair){
+    [["readyList",ready,"cameraLabel"],["phoneList",phone,"phoneLabel"],
+     ["manualList",manual,"manualLabel"]].forEach(function(pair){
       var list=$(pair[0]); list.innerHTML="";
+      var show=pair[1].length>0;
+      list.hidden=!show; $(pair[2]).hidden=!show;
+      if(pair[2]==="cameraLabel")
+        document.querySelectorAll(".sensor-note")[1].hidden=!show;
       pair[1].forEach(function(it){
         var b=document.createElement("button");
         b.type="button"; b.className="item-row";
         b.setAttribute("aria-pressed", it[0]===activeItem);
         b.innerHTML='<span class="row-main"><span class="name"></span>'+
           '<span class="meta"></span></span><span class="arrow" aria-hidden="true">›</span>';
-        b.querySelector(".name").textContent=it[1];
+        b.querySelector(".name").textContent=it[1]+(isLocked(it[0])?"（需有人陪確認）":"");
         b.querySelector(".meta").textContent=(DUR[it[0]]||"")+" · "+it[2].join("／");
         b.addEventListener("click",function(){ openItem(it[0]); });
         list.appendChild(b);
       });
     });
+    /* sensor notes under phone/manual labels follow their lists */
+    var notes=document.querySelectorAll("#viewCatalog .sensor-note");
+    if(notes[2]) notes[2].hidden=phone.length===0;
+    if(notes[3]) notes[3].hidden=manual.length===0;
   }
   function renderItems(){
     var grid=$("itemGrid"); grid.innerHTML="";
-    ITEMS.filter(function(it){ return it[3]!=="ready" && it[3]!=="phone" &&
-      it[3]!=="manual" &&
+    ITEMS.filter(function(it){ return itemVis(it[0])==="other" &&
       (activeCat==="全部" || it[2].indexOf(activeCat)>=0); })
     .forEach(function(it){
       var b=document.createElement("button");
@@ -7490,12 +8441,16 @@
       var st=STATUS[it[3]];
       b.innerHTML='<span class="name"></span><span class="purpose"></span>'+
         '<span class="card-foot"><span class="status '+st.cls+'">'+st.label+'</span>'+
-        '<span class="go">'+(it[3]==="ready"?"點開開始測 →":"點開看做法 →")+'</span></span>';
-      b.querySelector(".name").textContent=it[1];
+        '<span class="go">點開開始測 →</span></span>';
+      b.querySelector(".name").textContent=it[1]+(isLocked(it[0])?"（需有人陪確認）":"");
       b.querySelector(".purpose").textContent=it[4];
       b.addEventListener("click",function(){ openItem(it[0]); });
       grid.appendChild(b);
     });
+    var note=$("othersNote");
+    if(note) note.textContent=visTrack()==="plus"
+      ? "高風險四項（踏階、跨越小障礙、上下樓梯、床椅轉移）要先確認有人陪才能解鎖開始；跳躍、引體向上、折返跑等不適合的項目不會出現。"
+      : "適合但非主推的項目收在這裡，想測還是找得到；不適合這個年齡的項目不會出現。";
   }
 
   /* ---------- item detail view ---------- */
@@ -7521,12 +8476,13 @@
   }
   function openItem(id){
     var it=itemById(id); if(!it) return;
+    if(itemVis(id)==="hidden") return; /* not suitable for this age */
     cancelActiveTest();
     stopSource();
     activeItem=id;
     var st=STATUS[it[3]],
         ready=it[3]==="ready"||it[3]==="phone"||it[3]==="manual";
-    var highRisk=["stepup","obstacle","stairs","transfer"].indexOf(id)>=0;
+    var highRisk=HIGH_RISK.indexOf(id)>=0;
     var badge=$("detailStatus");
     badge.className="status "+st.cls; badge.textContent=st.label;
     badge.hidden=it[3]==="ready"; /* camera items need no pill; phone items say so */
@@ -7559,7 +8515,9 @@
     }
     if(ready){
       $("safetyLineText").textContent=screeningSafetyPrefix()+" "+
-        (highRisk?"高風險項目：一定要有人陪＋全程扶持。":"")+it[6]+
+        (highRisk?"高風險項目：一定要有人陪＋全程扶持。":"")+
+        (isLocked(id)?"80 歲以上加強扶持：這一項要先確認有人陪，按下方按鈕確認後才解鎖開始。":"")+
+        it[6]+
         (trackSafetyNote(id)?" "+trackSafetyNote(id):"");
       document.querySelector(".safety-line").className=
         "safety-line"+(screening&&screening.level==="stop"
@@ -7573,6 +8531,9 @@
         : id==="stairs" ? "高風險項目：一定要有人陪、全程扶扶手，選熟悉光線亮的樓梯一層；喘、胸悶或頭暈就扶著停下坐好。"
         : id==="transfer" ? "高風險項目：請有人在旁邊陪，椅子固定好，站穩再轉身；站不穩請治療師評估家具高度與距離。"
         : id==="backleg" ? "側身對鏡頭、扶好椅子，腰不要過度後仰；髖部或腰痛就縮小幅度或停下。"
+        : id==="longjump"||id==="verticaljump"||id==="hop" ? "先暖身，地面防滑淨空，落地膝蓋微彎緩衝；兒童請家長全程陪同，膝蓋或腳踝痛就停下。"
+        : id==="shuttle" ? "直線淨空防滑、轉身處留緩衝，轉身放慢踩穩；喘到說不出話、頭暈或腳痛就停下，不要邊跑邊看手機。"
+        : id==="pullup" ? "先確認單槓承重、地面淨空；肩膀痛就停，兒童青少年請家長或教練在旁。"
         : id==="band" ? "阻力依治療師指示，不要自己加重到疼痛；帶子老化有裂痕就換掉。"
         : id==="walkplan" ? "選平坦熟悉路線，穿防滑鞋；天熱、胸悶或頭暈就停下休息，改室內走。"
         : (it[3]==="phone")
@@ -7590,7 +8551,13 @@
         tandemwalk:"tandemwalk",obstacle:"obstacle",
         turnreach:"turnreach",stairs:"stairs",transfer:"transfer",
         mobility:"mobility",stretch:"stretch",
-        walkplan:"walkplan"}[id] || "chair");
+        walkplan:"walkplan",longjump:"longjump",hop:"hop",
+        agility:"agility",situp:"situp",pushup:"pushup",
+        sitreach:"sitreach",deepsquat:"deepsquat",plank:"plank",
+        verticaljump:"verticaljump",pullup:"pullup",
+        shuttle:"shuttle"}[id] || "chair");
+      if(isLocked(id))
+        $("btnSyncStart").textContent="確認有人陪，解鎖這一項";
     }
     renderItemHistory();
     $("viewCatalog").hidden=true;
@@ -7677,6 +8644,7 @@
         else if(phase==="running" && mode==="obstacle" && obstacle) analyzeObstacle(now);
         else if(phase==="running" && mode==="mobility" && mobility) analyzeMobility(now);
         else if(phase==="running" && mode==="stretch" && stretchTest) analyzeStretch(now);
+        else if(phase==="running" && GEN_MODES.indexOf(mode)>=0 && gen) analyzeGen(now);
       }
       refreshStatus();
     }
@@ -7738,6 +8706,11 @@
       : r.itemId==="gaitspeed"
         ? (tr==="prevent" ? "同齡平均對照（Bohannon 步速統合分析）"
                           : "一般步速參考")
+      : ["longjump","situp","sitreach"].indexOf(r.itemId)>=0 &&
+        (tr==="child"||tr==="teen")
+        ? "同齡對照（教育部體適能 PR50，12 歲起）"
+      : r.itemId==="pushup"&&tr==="young"
+        ? "同齡對照（ACSM／CSEP，女性跪姿條件）"
       : "練習目標（依分軌，非同齡常模）";
     return kind+"："+c;
   }
@@ -7747,7 +8720,10 @@
       String(now.getHours()).padStart(2,"0")+":"+
       String(now.getMinutes()).padStart(2,"0");
     var trk=currentTrack();
-    var html='<h1>'+(trk==="prevent"?"居家預防量測報告":"居家復健量測報告")+'</h1>'+
+    var html='<h1>'+(trk==="child"?"兒童體適能量測報告（家長陪同）"
+      :trk==="teen"?"青少年體適能量測報告"
+      :trk==="young"?"年輕成人體能量測報告"
+      :trk==="prevent"?"居家預防量測報告":"居家復健量測報告")+'</h1>'+
       '<p class="report-meta">匯出日期：'+stamp+'</p>';
     if(hasAgeProfile()){
       var p=profile(), sex=$("selSex").value;
@@ -7759,10 +8735,14 @@
           ? "年齡層："+escapeHtml(p.ageLabel)
           : "年齡："+escapeHtml(p.ageLabel)+"（"+escapeHtml(p.bandLabel)+"）")+
         sexLabel+
-        (p.clamped?"（低於 40 歲分軌起點，對照借用 "+
+        (p.clamped?"（低於 6 歲分軌起點，對照借用 "+
           escapeHtml(p.bandLabel)+"，僅供參考）":"")+'</p>'+
         '<p class="report-meta">常模來源：'+
-        (p.isPrevent
+        (p.isChild||p.isTeen
+          ? "立定跳遠、仰臥起坐、坐姿體前彎教育部體適能 PR50（12–16 歲逐歲／範圍，12 歲以下無常模用練習目標）；其餘項目為依分軌練習目標，非年齡常模。兒童紀錄只存本機，需家長同意與陪同。"
+          : p.isYoung
+          ? "伏地挺身 ACSM／CSEP 良好範圍（20–29／30–39 歲，女性跪姿條件）；其餘項目為依分軌練習目標，非年齡常模。"
+          : p.isPrevent
           ? "椅子起身 Barros-Poblete 等人 2025（智利樣本）／Rikli &amp; Jones 1999 中間 50% 範圍；單腳站 Springer 2007 睜眼平均（扶椅、單次、上限 30 秒，條件不同）；TUG 同齡平均 Bohannon 2006／Tromsø；步速同齡平均 Bohannon 步速統合分析；其餘項目為依分軌練習目標，非年齡常模。"
           : "椅子起身、TUG、前後腳站 CDC STEADI 參考；單腳站 Springer 2007 睜眼平均（扶椅、單次、上限 30 秒，條件不同）；步速 0.8／1.0 公尺／秒一般參考；其餘項目為依分軌練習目標，非年齡常模。")+
         '</p>';
@@ -7775,11 +8755,15 @@
         escapeHtml(formatRecordWhen(screening))+' 填答：<strong>'+
         escapeHtml(slv.label)+'</strong>。'+escapeHtml(slv.body)+'</p>'+
         '<table><thead><tr><th>題目</th><th>回答</th></tr></thead><tbody>'+
-        SCREEN_QS.map(function(q,i){
+        screenQuestions().map(function(q,i){
           return '<tr><td>'+escapeHtml(q.q)+'</td><td>'+
             (screening.answers[i]?"是":"否")+'</td></tr>';
         }).join("")+'</tbody></table>'+
-        '<p class="report-foot">篩檢題目含 CDC STEADI 跌倒風險篩檢三問，為健康促進安全提醒，不是醫療診斷。</p>';
+        '<p class="report-foot">'+(currentTrack()==="child"
+          ? "篩檢為家長版（疼痛、心臟病史、醫師交代與家長陪同），為健康促進安全提醒，不是醫療診斷。"
+          : currentTrack()==="teen"||currentTrack()==="young"
+          ? "篩檢為青少年／年輕成人版安全提醒，不是醫療診斷。"
+          : "篩檢題目含 CDC STEADI 跌倒風險篩檢三問，為健康促進安全提醒，不是醫療診斷。")+'</p>';
     }
     var checkinDays=Object.keys(checkins).filter(function(k){
       return checkins[k].length; }).sort().reverse();
@@ -7867,6 +8851,7 @@
   });
   $("btnClearYes").addEventListener("click",function(){
     records=[]; lastRecordTs=0; lastResultKind=null; lastTrend=null;
+    companionUnlocked={};
     screening=null; checkins={}; walkGoal=20; walkLog={};
     manualDraft={}; lastManualResult=null;
     $("selBirthYear").value=""; $("selBirthMonth").value="";
@@ -7874,6 +8859,7 @@
     setAgeMode("birth"); /* renderProfile inside saves the cleared state */
     $("clearConfirm").hidden=true;
     renderSession(); renderItemHistory();
+    renderReady(); renderChips(); renderItems();
     renderScreeningHome(); renderToday();
     showExportHint("已清除全部紀錄、年齡設定、篩檢答案、練習打卡和步行目標。");
     $("btnClearRecords").focus();
