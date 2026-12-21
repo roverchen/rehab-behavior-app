@@ -711,7 +711,7 @@
             <ol class="howto" id="howtoTug" hidden>
               <li>穩固椅子靠牆放好，從椅子往前量 3 公尺做記號，走道淨空。</li>
               <li>按「開始準備」後，把手機放進褲子口袋（固定好、不要晃），坐回椅子。</li>
-              <li>聽到「開始」就站起來，走到記號、轉身、走回來坐下。坐穩不動後會自動結束，語音會告訴你完成。</li>
+              <li>聽到「開始」就站起來，走到記號、轉身、走回來坐下。坐穩不動後會自動結束，語音會告訴你完成；若一直沒結束，拿出手機按「停下來」一樣會給結果。</li>
             </ol>
             <ol class="howto" id="howtoGait" hidden>
               <li>量好距離（預設 4 公尺），起點和終點各做一個記號，走道淨空。</li>
@@ -2127,7 +2127,7 @@
         ? "椅子靠牆、往前量 3 公尺做記號、走道淨空。手機音量開大、iPhone 側邊靜音開關關閉、不要鎖螢幕；先按下方「測試聲音」確認聽得到，再按「開始準備」把手機放進褲子口袋固定好，坐回椅子，聽語音開始。"
         : "先量好距離、起點終點做記號、走道淨空。手機音量開大、iPhone 側邊靜音開關關閉、不要鎖螢幕；先按下方「測試聲音」確認聽得到，再按「開始準備」把手機放進褲子口袋固定好，站到起點，聽語音出發。";
       $("stageEmptyText").textContent = mode==="tug"
-        ? "這一項不用鏡頭：手機放口袋，感測器量起身、走路、轉身、坐下。坐穩不動會自動結束，語音和震動會告訴你完成。"
+        ? "這一項不用鏡頭：手機放口袋，感測器量起身、走路、轉身、坐下。坐穩不動會自動結束，語音和震動會告訴你完成；沒結束就拿出手機按「停下來」。"
         : "這一項不用鏡頭：手機放口袋，感測器數步伐和時間，換算步速。走到終點停下站穩會自動結束。";
       $("signalText").textContent="感測器還沒開啟。按下下方按鈕後，晃一下手機，這條 bar 會跟著動，就表示收得到訊號。";
       $("signalBar").style.width="0";
@@ -3428,7 +3428,7 @@
      camera frame, so they are measured here instead of by skeleton. */
   /* PHONE-ANALYZER-START */
   function createMotionAnalyzer(){
-    var g=null, dynS=0, vertS=0, lastT=0, stillSince=null, moveCand=null;
+    var g=null, dynS=0, vertS=0, lastT=0, stillSince=null, stillExcursionSince=null, moveCand=null;
     var stepCand=null, stepArmed=true, lastStepAt=-1e9, onsetArmed=true;
     return {
       feed:function(now,a,rot){
@@ -3445,13 +3445,27 @@
         var vert=lin.x*up.x+lin.y*up.y+lin.z*up.z;
         dynS+=(1-Math.exp(-dt/0.07))*(dyn-dynS);
         vertS+=(1-Math.exp(-dt/0.05))*(vert-vertS);
-        if(dynS<0.35){ if(stillSince==null) stillSince=now; }
-        else stillSince=null;
+        var yawRate=null;
+        if(rot && rot.alpha!=null && rot.beta!=null && rot.gamma!=null)
+          yawRate=rot.beta*up.x+rot.gamma*up.y+rot.alpha*up.z;
+        /* stillness tolerates pocket micro-movement: brief excursions
+           under 1.2 m/s2 for <500ms do not reset the still clock, or
+           the phone shifting in the pocket after sitting down would
+           never accumulate the still time that ends the test (the
+           real-device TUG hang). Real steps spike well past 1.2, so
+           walking still resets it. */
+        if(yawRate!=null && Math.abs(yawRate)>35){ stillSince=null; stillExcursionSince=null; }
+        else if(dynS<0.55){ if(stillSince==null) stillSince=now; stillExcursionSince=null; }
+        else if(stillSince!=null && dynS<1.2){
+          if(stillExcursionSince==null) stillExcursionSince=now;
+          else if(now-stillExcursionSince>500){ stillSince=null; stillExcursionSince=null; }
+        }else{ stillSince=null; stillExcursionSince=null; }
         var onset=null;
         if(dynS>0.5){ if(moveCand==null) moveCand=now; }
         else if(dynS<0.35) moveCand=null;
         if(onsetArmed && dynS>1.1 && moveCand!=null){
           onset=moveCand; onsetArmed=false;
+          stillSince=null; stillExcursionSince=null;
         }
         if(dynS<0.35) onsetArmed=true;
         var stepAt=null;
@@ -3467,9 +3481,11 @@
           }
         }
         if(!stepArmed && vertS<0.1) stepArmed=true;
-        var yawRate=null;
-        if(rot && rot.alpha!=null && rot.beta!=null && rot.gamma!=null)
-          yawRate=rot.beta*up.x+rot.gamma*up.y+rot.alpha*up.z;
+        /* a counted step is movement even if its dyn excursion stayed
+           under the stillness tolerance (soft steps): without this,
+           the still clock could run through a weak-step return leg
+           and end the test mid-walk */
+        if(stepAt){ stillSince=null; stillExcursionSince=null; }
         return {dyn:dynS,vert:vertS,stillSince:stillSince,onset:onset,
                 stepAt:stepAt,yawRate:yawRate,gap:gap};
       }
@@ -3485,11 +3501,12 @@
     var st={kind:kind,phase:"calibrating",steps:0,stepTimes:[],goAt:0,
       startAt:0,endAt:0,standAt:0,firstStepAt:0,turnStartAt:0,turnEndAt:0,
       turnSource:null,yaw:0,returnSteps:0,finished:false,completed:false,
-      reason:null,lastDyn:0,lastFeedAt:0,stillSince:null,sawGyro:false};
+      reason:null,endMethod:null,lastDyn:0,lastFeedAt:0,stillSince:null,sawGyro:false};
     var biasSum=0,biasN=0,prevStepAt=0,lastYawT=0;
-    function finish(endAt,completed,reason){
+    function finish(endAt,completed,reason,method){
       if(st.finished) return;
       st.finished=true; st.completed=completed; st.reason=reason;
+      st.endMethod=method||reason||"auto";
       st.endAt=endAt; st.phase="done";
     }
     function median(xs){
@@ -3501,22 +3518,33 @@
       if(r.stillSince==null) return;
       var stillMs=now-r.stillSince;
       if(kind==="gait"){
-        if(st.startAt && st.steps>=3 && stillMs>=2200){
+        if(st.startAt && st.steps>=3 && stillMs>=1800){
           var iv=[]; for(var i=1;i<st.stepTimes.length;i++)
             iv.push(st.stepTimes[i]-st.stepTimes[i-1]);
           var last=st.stepTimes[st.stepTimes.length-1];
-          finish(last+Math.min(600,median(iv)/2),true,null);
-        }else if(st.startAt && st.steps>0 && stillMs>=4500){
-          finish(r.stillSince,false,"too-few-steps");
+          finish(last+Math.min(600,median(iv)/2),true,null,"auto");
+        }else if(st.startAt && st.steps>0 && stillMs>=3500){
+          finish(r.stillSince,false,"too-few-steps","still-fallback");
+        }else if(st.startAt && st.steps===0 && stillMs>=5000){
+          finish(r.stillSince,false,"no-steps","still-fallback");
         }
       }else{
-        if(st.turnEndAt && st.returnSteps>=2 && stillMs>=2000)
-          finish(r.stillSince,true,null);
-        else if(st.steps>=6 && stillMs>=4000)
+        /* layered finish, strictest first. The old single condition
+           (turn yaw>130 + >=2 return steps + 2s strict stillness)
+           hung on a real device: any one miss left the person
+           sitting and waiting for the 90s timeout. Now sitting still
+           always ends the test within a few seconds; only the
+           completed/incomplete label depends on what was detected. */
+        if(st.turnEndAt && st.returnSteps>=1 && stillMs>=1500)
+          finish(r.stillSince,true,null,"auto");
+        else if(st.standAt && st.steps>=4 && now-st.goAt>=6000 && stillMs>=2500)
+          finish(r.stillSince,!!st.turnEndAt,
+            st.turnEndAt?null:"turn-not-detected","still-fallback");
+        else if(st.standAt && st.steps>=1 && now-st.goAt>=10000 && stillMs>=5000)
           finish(r.stillSince,false,
-            st.turnEndAt?"too-few-return-steps":"turn-not-detected");
+            st.turnEndAt?"too-few-return-steps":"turn-not-detected","still-fallback");
         else if(st.standAt && st.steps===0 && stillMs>=5000)
-          finish(r.stillSince,false,"no-steps");
+          finish(r.stillSince,false,"no-steps","still-fallback");
       }
     }
     return {
@@ -3525,18 +3553,20 @@
         st.goAt=now;
         st.phase=(kind==="tug")?"stand-wait":"walk-wait";
       },
-      manualStop:function(now){ finish(now,false,"manual"); },
+      manualStop:function(now){ finish(now,false,"manual","manual"); },
       tick:function(now){
         if(st.finished || st.phase==="calibrating") return st;
         if(st.lastFeedAt && now-st.lastFeedAt>4000){
-          finish(now,false,"sensor-gap"); return st;
+          finish(now,false,"sensor-gap","sensor-gap"); return st;
         }
         if(kind==="tug"){
-          if(!st.standAt && now-st.goAt>30000) finish(now,false,"no-movement");
-          else if(now-st.goAt>90000) finish(now,false,"timeout");
+          /* absolute cap: never leave the person sitting in silence
+             wondering whether it ended */
+          if(now-st.goAt>45000) finish(now,false,"timeout","timeout");
+          else if(!st.standAt && now-st.goAt>20000) finish(now,false,"no-movement","no-movement");
         }else{
-          if(!st.startAt && now-st.goAt>30000) finish(now,false,"no-movement");
-          else if(st.startAt && now-st.startAt>90000) finish(now,false,"timeout");
+          if(!st.startAt && now-st.goAt>20000) finish(now,false,"no-movement","no-movement");
+          else if(st.startAt && now-st.startAt>60000) finish(now,false,"timeout","timeout");
         }
         return st;
       },
@@ -3545,7 +3575,7 @@
         var r=an.feed(now,a,rot);
         st.lastDyn=r.dyn; st.lastFeedAt=now; st.stillSince=r.stillSince;
         if(r.gap && st.phase!=="calibrating"){
-          finish(now,false,"sensor-gap"); return st;
+          finish(now,false,"sensor-gap","sensor-gap"); return st;
         }
         if(st.phase==="calibrating"){
           if(r.dyn<0.35 && r.yawRate!=null){ biasSum+=r.yawRate; biasN++; }
@@ -3557,10 +3587,10 @@
            yawRate!=null && lastYawT){
           var dt=(now-lastYawT)/1000;
           if(dt>0 && dt<0.5) st.yaw+=yawRate*dt;
-          if(!st.turnStartAt && Math.abs(st.yaw)>55){
+          if(!st.turnStartAt && Math.abs(st.yaw)>40){
             st.turnStartAt=now; st.phase="turn";
           }
-          if(st.turnStartAt && Math.abs(st.yaw)>130){
+          if(st.turnStartAt && Math.abs(st.yaw)>100){
             st.turnEndAt=now; st.turnSource="gyro"; st.phase="return";
           }
         }
@@ -3573,7 +3603,10 @@
           var standBurst=(kind==="tug" && st.standAt &&
                           r.stepAt-st.standAt<900);
           if(!standBurst){
-            if(kind==="tug" && !st.turnEndAt && !st.sawGyro &&
+            /* step-pause turn inference also when a gyro exists but
+               its yaw never accumulated (bias/orientation in pocket) */
+            if(kind==="tug" && !st.turnEndAt &&
+               (!st.sawGyro || Math.abs(st.yaw)<40) &&
                prevStepAt && st.steps>=3 && r.stepAt-prevStepAt>1400){
               st.turnStartAt=prevStepAt; st.turnEndAt=r.stepAt;
               st.turnSource="pause"; st.phase="return";
@@ -3601,12 +3634,17 @@
   /* ---------- phone-sensor test flow (TUG / gait speed) ----------
      Entry is explicit like the camera: tap to allow motion sensing,
      verify real samples arrive, then a voice countdown gives time to
-     pocket the phone and get seated / to the start line. Mid-test there
-     are no voice cues (they would change the performance); completion
-     is announced by voice + vibration because the phone is in a pocket. */
+     pocket the phone and get seated / to the start line. Mid-test voice
+     is limited to the return-leg cue and a stillness reassurance, so
+     the person is never left sitting in silence unsure whether the
+     test ended; completion is announced by voice + vibration because
+     the phone is in a pocket. The manual 停下來 button stays in the
+     bottom bar for the whole run, so taking the phone out and tapping
+     it always ends the test with a result. */
   var phoneTest=null, phoneCdIv=null, phoneTickIv=null, wakeLock=null;
   var motionListening=false, motionValid=false, lastMotionAt=0;
   var lastSignalUi=0, phoneDist=4, phonePhaseShown="";
+  var phoneSpokeReturn=false, phoneSpokeStill=false;
   function isPhoneMode(){ return mode==="tug" || mode==="gait"; }
   function vibrate(pattern){
     try{ if(navigator.vibrate) navigator.vibrate(pattern); }catch(e){}
@@ -3740,6 +3778,7 @@
     lastResultKind=null;
     phoneDist=+$("selGaitDist").value||4;
     phoneTest=createPhoneTest(mode);
+    phoneSpokeReturn=false; phoneSpokeStill=false;
     phase="countdown";
     requestWakeLock();
     var seconds=(mode==="tug")?10:8, n=seconds;
@@ -3805,6 +3844,20 @@
       $("mMid").textContent=cadenceOf(st)||"–";
       $("mSide").textContent=st.steps;
     }
+    /* pocket voice cues: the screen is not visible, so say when the
+       return leg is detected, and reassure while stillness is
+       accumulating toward auto-finish instead of leaving silence */
+    if(mode==="tug" && st.phase==="return" && !phoneSpokeReturn){
+      phoneSpokeReturn=true;
+      speak("走回來坐下，坐穩不動");
+    }
+    if(!st.stillSince) phoneSpokeStill=false;
+    else if(!phoneSpokeStill && now-st.stillSince>=1800 &&
+        ((mode==="tug" && st.standAt && (st.turnEndAt||st.steps>=7)) ||
+         (mode==="gait" && st.startAt && st.steps>=3))){
+      phoneSpokeStill=true;
+      speak(mode==="tug"?"坐穩保持不動，馬上完成":"站穩保持不動，馬上完成");
+    }
   }
   function cadenceOf(st){
     var ts=st.stepTimes;
@@ -3820,6 +3873,16 @@
     if(mode==="tug") finishTug(false);
     else finishGait(false);
     refreshStatus();
+  }
+  function phoneEndMethodText(st){
+    return {"auto":mode==="tug"?"自動偵測坐下結束":"自動偵測停下結束",
+      "still-fallback":mode==="tug"
+        ?"靜止備援結束（坐穩不動滿一段時間自動停）"
+        :"靜止備援結束（站穩不動滿一段時間自動停）",
+      "manual":"手動按「停下來」結束",
+      "timeout":"逾時強制結束",
+      "sensor-gap":"感測訊號中斷結束",
+      "no-movement":"沒偵測到動作，自動結束"}[st.endMethod]||"自動結束";
   }
   function phoneReasonText(reason){
     return {"manual":"這次是手動結束的",
@@ -3862,6 +3925,7 @@
     }
     html+='<div class="layer"><h3>原始量測</h3><p>總時間 '+total.toFixed(1)+
       ' 秒（聽到「開始」到坐穩不動）、共 '+st.steps+' 步。'+seg+
+      '結束方式是'+phoneEndMethodText(st)+'。'+
       (completed?"":"這次"+phoneReasonText(st.reason)+"，所以不做判定。")+
       '手機放口袋量測，不用鏡頭；各段時間是感測推估，總時間和步數是主要數字。</p></div>';
     if(!ready) html+=setupPromptLayer("同齡對照");
@@ -3924,7 +3988,8 @@
       dur.toFixed(1)+' 秒、'+st.steps+' 步'+
       (cad?'、步頻約每分鐘 '+cad+' 步':'')+
       (st.steps?'、平均一步約 '+(phoneDist/st.steps).toFixed(2)+' 公尺':'')+
-      '。'+(completed?"":"這次"+phoneReasonText(st.reason)+"，所以不做判定。")+
+      '。結束方式是'+phoneEndMethodText(st)+'。'+
+      (completed?"":"這次"+phoneReasonText(st.reason)+"，所以不做判定。")+
       '時間從第一步的動作到停下，含起步和停下，會比診間「通過起點線才計時」略慢；同樣距離、同樣做法比趨勢最準。</p></div>';
     if(!ready) html+=setupPromptLayer("同齡對照");
     else if(!completed){
