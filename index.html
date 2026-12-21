@@ -352,9 +352,21 @@
     padding:12px 18px calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   .bottom-bar .btn-sync{width:100%;min-height:66px;font-size:22px}
   .privacy-line{margin:8px 0 0;text-align:center;color:var(--muted);font-size:14.5px}
+  /* voice check before starting: the test button and the iPhone
+     silent-switch hint sit with the start button, while the phone
+     is still in hand and the volume can still be fixed */
+  .voice-test-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}
+  .btn-voice-test{border:2.5px solid var(--teal-2);background:var(--panel);color:var(--teal);
+    border-radius:999px;padding:8px 20px;font-size:17px;font-weight:900;min-height:50px;flex:none}
+  .btn-voice-test:active{background:var(--teal-soft)}
+  .voice-hint{flex:1;min-width:220px;margin:0;color:var(--muted);font-size:15px;line-height:1.5}
+  .voice-test-status{margin:8px 0 0;background:var(--amber-soft);border-radius:12px;
+    padding:10px 14px;font-size:16px;font-weight:700;line-height:1.55}
+  .toggles .voice-test-status,.voice-test-row .voice-test-status{flex-basis:100%}
+  .voice-test-row .voice-test-status{margin-top:0}
   .bottom-row{display:flex;gap:10px}
   .bottom-row .btn{flex:1}
-  body.has-bottom-bar .wrap{padding-bottom:190px}
+  body.has-bottom-bar .wrap{padding-bottom:280px}
   /* 即時數據 spans the full screen width under the stage+panel row,
      breaking out of the 1180px wrap while keeping its 18px side gutter */
   .metrics-card{grid-column:1/-1;width:calc(100vw - 36px);margin-left:calc(50% - 50vw + 18px)}
@@ -709,6 +721,8 @@
             <p class="collapse-p" id="detailMetrics"></p>
             <div class="toggles">
               <label class="toggle"><input type="checkbox" id="chkVoice" checked> 語音提示</label>
+              <button type="button" class="btn-voice-test" data-voice-test>測試聲音</button>
+              <p class="voice-test-status" data-voice-status role="status" hidden></p>
             </div>
           </div>
         </section>
@@ -744,6 +758,11 @@
       <div class="bottom-inner">
         <button class="btn btn-sync" id="btnSyncStart" type="button">開啟鏡頭開始</button>
         <p class="privacy-line" id="privacyLine">影像只在手機上處理，不上傳；按下才開鏡頭。</p>
+        <div class="voice-test-row" id="voiceTestRow">
+          <button type="button" class="btn-voice-test" data-voice-test>測試聲音</button>
+          <p class="voice-hint">測驗全程靠語音提示。聽不到聲音時，iPhone 請確認側邊靜音開關已關閉、音量開大，再按「測試聲音」確認。</p>
+          <p class="voice-test-status" data-voice-status role="status" hidden></p>
+        </div>
         <div class="bottom-row" id="bottomRow" hidden>
           <button class="btn btn-primary" id="btnStart" type="button" disabled hidden>開始測驗</button>
           <button class="btn btn-stop" id="btnStop" type="button" hidden>停下來</button>
@@ -1085,16 +1104,148 @@
   }
   renderProfile();
 
-  /* ---------- voice ---------- */
-  function speak(text){
-    if(!$("chkVoice").checked || !("speechSynthesis" in window)) return;
+  /* ---------- voice ----------
+     iOS Safari rules this code is built around (the "no sound at all"
+     report): speechSynthesis stays locked until speak() is first
+     called synchronously inside a user tap, so every main button
+     unlocks it in its click handler before any async work; cancel()
+     immediately followed by speak() drops the new utterance too, so
+     interrupting waits ~80ms and only the latest text is kept; and
+     an utterance with no surviving reference can be GC'd before it
+     speaks, so the current one is held in a variable until it ends. */
+  var voiceSupported = "speechSynthesis" in window &&
+    typeof SpeechSynthesisUtterance!=="undefined";
+  var voiceUnlocked = false;
+  var currentUtterance = null;   /* GC guard: released on end/error */
+  var unlockUtterance = null;
+  var chosenVoice = null;
+  var pendingSpeakTimer = null, pendingSpeakText = null;
+  function pickVoice(){
+    if(!voiceSupported) return;
+    var voices = [];
+    try{ voices = speechSynthesis.getVoices() || []; }catch(e){}
+    if(!voices.length) return;   /* not loaded yet: voiceschanged retries */
+    function langOf(v){ return (v.lang||"").toLowerCase().replace(/_/g,"-"); }
+    /* Mandarin first: zh-TW, then other Traditional, then zh-CN/plain
+       zh; Cantonese (zh-HK / yue) only if nothing else exists */
+    var prefs = [
+      function(l){ return l==="zh-tw"; },
+      function(l){ return l.indexOf("zh-hant")===0; },
+      function(l){ return l==="zh-cn"||l==="zh"; },
+      function(l){ return l.indexOf("zh")===0 && l!=="zh-hk"; },
+      function(l){ return l.indexOf("zh")===0 || l.indexOf("yue")===0; }
+    ];
+    for(var i=0;i<prefs.length;i++){
+      var hit = voices.filter(function(v){ return prefs[i](langOf(v)); });
+      if(hit.length){
+        chosenVoice = hit.filter(function(v){ return v.default; })[0] || hit[0];
+        return;
+      }
+    }
+    chosenVoice = null;   /* no Chinese voice: lang="zh-TW" fallback */
+  }
+  if(voiceSupported){
+    pickVoice();
+    if(speechSynthesis.addEventListener)
+      speechSynthesis.addEventListener("voiceschanged", pickVoice);
+    else speechSynthesis.onvoiceschanged = pickVoice;
+  }
+  function makeUtterance(text){
+    var u = new SpeechSynthesisUtterance(text);
+    if(!chosenVoice) pickVoice();
+    if(chosenVoice){ u.voice = chosenVoice; u.lang = chosenVoice.lang || "zh-TW"; }
+    else u.lang = "zh-TW";
+    u.rate = 0.95; u.volume = 1;
+    u.onend = u.onerror = function(){
+      if(currentUtterance===u) currentUtterance = null;
+    };
+    return u;
+  }
+  function speakNow(text){
+    try{ speechSynthesis.resume(); }catch(e){}
+    var u = makeUtterance(text);
+    currentUtterance = u;
+    try{ speechSynthesis.speak(u); }catch(e){}
+  }
+  /* latest wins, like the old cancel-then-speak intended — but when
+     something is already speaking, cancel first and give iOS ~80ms
+     before the new utterance, or it cancels the new one as well.
+     Rapid calls (rep counts, countdown numbers) coalesce into the
+     single pending slot, so only the newest text is ever spoken. */
+  function speak(text, force){
+    if(!voiceSupported) return;
+    if(!force && !$("chkVoice").checked) return;
+    if(pendingSpeakTimer){
+      pendingSpeakText = text;
+      return;
+    }
+    var busy = false;
+    try{ busy = speechSynthesis.speaking || speechSynthesis.pending; }catch(e){}
+    if(busy){
+      pendingSpeakText = text;
+      try{ speechSynthesis.cancel(); }catch(e){}
+      pendingSpeakTimer = setTimeout(function(){
+        pendingSpeakTimer = null;
+        var t = pendingSpeakText; pendingSpeakText = null;
+        if(t) speakNow(t);
+      }, 80);
+    }else speakNow(text);
+  }
+  function stopSpeaking(){
+    if(pendingSpeakTimer){ clearTimeout(pendingSpeakTimer); pendingSpeakTimer = null; }
+    pendingSpeakText = null;
+    currentUtterance = null;
+    if(voiceSupported) try{ speechSynthesis.cancel(); }catch(e){}
+  }
+  /* must run synchronously inside a tap handler. The first unlock of
+     the page load speaks a short confirmation (when voice is on) so
+     the person hears that sound works before the phone goes in a
+     pocket or across the room; later taps refresh with a silent
+     utterance. If a real prompt follows in the same tap, speak()
+     interrupts this one through the cancel-and-wait path above. */
+  function unlockVoice(){
+    if(!voiceSupported) return;
+    try{ speechSynthesis.resume(); }catch(e){}
+    if(!voiceUnlocked){
+      voiceUnlocked = true;
+      if($("chkVoice").checked){ speak("語音提示已開啟", true); return; }
+    }
     try{
-      speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(text);
-      u.lang = "zh-TW"; u.rate = 0.95;
+      var u = new SpeechSynthesisUtterance(" ");
+      u.volume = 0; u.lang = "zh-TW";
+      unlockUtterance = u;
+      u.onend = u.onerror = function(){
+        if(unlockUtterance===u) unlockUtterance = null;
+      };
       speechSynthesis.speak(u);
     }catch(e){}
   }
+  function setVoiceStatus(text){
+    document.querySelectorAll("[data-voice-status]").forEach(function(el){
+      el.textContent = text; el.hidden = !text;
+    });
+  }
+  document.querySelectorAll("[data-voice-test]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      if(!voiceSupported){
+        setVoiceStatus("這個瀏覽器不支援語音提示，測驗時不會有聲音。請改用手機的 Safari 或 Chrome 開啟這個頁面。");
+        return;
+      }
+      voiceUnlocked = true;   /* this tap is itself the unlock gesture */
+      speak("語音測試，聽得到嗎", true);
+      setVoiceStatus($("chkVoice").checked
+        ? "已播放測試語音。若沒聽到：iPhone 請確認側邊靜音開關已關閉、音量開大，再按一次「測試聲音」。"
+        : "已播放測試語音，但「語音提示」目前是關閉的，測驗時不會唸。若沒聽到：iPhone 請確認側邊靜音開關已關閉、音量開大。");
+    });
+  });
+  if(!voiceSupported)
+    setVoiceStatus("這個瀏覽器不支援語音提示，測驗時不會有聲音。請改用手機的 Safari 或 Chrome 開啟這個頁面。");
+  $("chkVoice").addEventListener("change",function(){
+    if(this.checked){
+      voiceUnlocked = true;
+      speak("語音提示已開啟", true);
+    }else stopSpeaking();
+  });
   function setCue(text, warn){
     if(cue.textContent!==text) cue.textContent = text;
     cue.classList.toggle("warn", !!warn);
@@ -1266,6 +1417,10 @@
     if(isPhoneMode()){
       $("btnSyncStart").hidden = source!=="none";
       $("privacyLine").hidden = source!=="none";
+      /* phone stays in hand until the countdown, so the sound check
+         stays reachable right up to 開始準備; camera hides it once
+         the person walks away from the phone */
+      $("voiceTestRow").hidden = phase==="countdown"||phase==="running";
       $("bottomRow").hidden = source==="none";
       $("btnBackBar").hidden = phase!=="done";
       $("metricsCard").hidden = !(phase==="running"||phase==="done"||
@@ -1288,6 +1443,7 @@
        on, 再測一次／回清單 after a result, metrics while measuring */
     $("btnSyncStart").hidden = source!=="none";
     $("privacyLine").hidden = source!=="none";
+    $("voiceTestRow").hidden = source!=="none";
     $("bottomRow").hidden = source==="none";
     $("btnBackBar").hidden = phase!=="done";
     $("metricsCard").hidden = !(phase==="running"||phase==="waiting"||
@@ -1616,9 +1772,10 @@
     $("btnStart").hidden=false; $("btnStop").hidden=true;
     $("btnStop").textContent="停下來";
     phase="idle"; lostSince=0; stableMs=0; showAutoProgress(null);
-    if("speechSynthesis" in window) try{ speechSynthesis.cancel(); }catch(e){}
+    stopSpeaking();
   }
   $("btnSyncStart").addEventListener("click",function(){
+    unlockVoice();   /* synchronous in the tap, before camera/sensor async */
     if(isPhoneMode()) startPhoneSensor(); else startCamera();
   });
 
@@ -1681,8 +1838,8 @@
     $("gaitDistField").hidden=mode!=="gait";
     if(phone){
       $("phoneSetupText").textContent = mode==="tug"
-        ? "椅子靠牆、往前量 3 公尺做記號、走道淨空。手機音量開大、不要鎖螢幕；按「開始準備」後把手機放進褲子口袋固定好，坐回椅子，聽語音開始。"
-        : "先量好距離、起點終點做記號、走道淨空。手機音量開大、不要鎖螢幕；按「開始準備」後把手機放進褲子口袋固定好，站到起點，聽語音出發。";
+        ? "椅子靠牆、往前量 3 公尺做記號、走道淨空。手機音量開大、iPhone 側邊靜音開關關閉、不要鎖螢幕；先按下方「測試聲音」確認聽得到，再按「開始準備」把手機放進褲子口袋固定好，坐回椅子，聽語音開始。"
+        : "先量好距離、起點終點做記號、走道淨空。手機音量開大、iPhone 側邊靜音開關關閉、不要鎖螢幕；先按下方「測試聲音」確認聽得到，再按「開始準備」把手機放進褲子口袋固定好，站到起點，聽語音出發。";
       $("stageEmptyText").textContent = mode==="tug"
         ? "這一項不用鏡頭：手機放口袋，感測器量起身、走路、轉身、坐下。坐穩不動會自動結束，語音和震動會告訴你完成。"
         : "這一項不用鏡頭：手機放口袋，感測器數步伐和時間，換算步速。走到終點停下站穩會自動結束。";
@@ -1755,6 +1912,7 @@
     refreshStatus();
   }
   $("btnStart").addEventListener("click",function(){
+    unlockVoice();   /* 開始準備／開始測驗 tap: last gesture before pocket/room */
     if(isPhoneMode()){ startPhoneCountdown(); return; }
     if(source==="none") return;
     if(!fullBodyInFrame()){
@@ -1768,6 +1926,7 @@
     startCountdown(3, false);
   });
   $("btnStop").addEventListener("click",function(){
+    unlockVoice();
     if(isPhoneMode()){
       if(phase==="countdown") cancelPhoneCountdown();
       else if(phase==="running" && phoneTest){
@@ -3954,7 +4113,10 @@
     if(privacyReopened){ privacyReopened=false; $("btnPrivacy").focus(); }
   }
   $("btnPrivacy").addEventListener("click",function(){ openPrivacy(false); });
-  $("btnPrivacyOk").addEventListener("click",closePrivacy);
+  $("btnPrivacyOk").addEventListener("click",function(){
+    unlockVoice();   /* first tap of the session: unlock + confirm aloud */
+    closePrivacy();
+  });
   if(!privacySeen) openPrivacy(true);
   else $("privacyOverlay").hidden=true;
 
