@@ -895,7 +895,8 @@
             </ol>
             <ol class="howto" id="howtoBackleg" hidden>
               <li>扶著椅子或桌子，<strong>側身對鏡頭</strong>（身體轉 90 度，讓鏡頭看到你的側面），全身入鏡保持不動。</li>
-              <li>聽到「開始」後，先測一邊：扶穩，同一隻腳慢慢向後抬、膝蓋打直、停一下、慢慢放下，30 秒。</li>
+              <li>倒數時雙腳踩地站穩，鏡頭會先記住你站立的位置，幅度小也會計到。</li>
+              <li>聽到「開始」後，先測一邊：扶穩，同一隻腳慢慢向後抬、膝蓋打直、停一下、慢慢放下（放下才計一次），30 秒。</li>
               <li>語音叫換邊後，換另一隻腳同樣做 30 秒。腰不要過度後仰，幅度小而穩比抬高重要。</li>
             </ol>
             <ol class="howto" id="howtoStepup" hidden>
@@ -955,8 +956,8 @@
               <li>量起跳線到腳跟落點的距離（公分），填在下方儲存。距離是手動量測，紀錄會標示「手動記錄」。</li>
             </ol>
             <ol class="howto" id="howtoHop" hidden>
-              <li>全身入鏡保持不動；地面淨空防滑，旁邊有可扶物，兒童請家長陪同。</li>
-              <li>聽語音先用左腳原地單腳跳 15 秒（另一腳抬起），再換右腳 15 秒。</li>
+              <li>全身入鏡保持不動；地面淨空防滑，旁邊有可扶物，兒童請家長陪同。倒數時雙腳踩地站穩，鏡頭會先記住地面位置。</li>
+              <li>聽語音先用左腳原地單腳跳 15 秒（另一腳抬起），再換右腳 15 秒。腳要真的離地才計次，蹲下站起不算。</li>
               <li>落地膝蓋微彎緩衝，跳不穩就扶著停下。想量跳遠距離，測完在結果頁手動填。</li>
             </ol>
             <ol class="howto" id="howtoAgility" hidden>
@@ -986,12 +987,12 @@
             </ol>
             <ol class="howto" id="howtoPlank" hidden>
               <li>側身對鏡頭，在墊子上用前臂和腳尖撐起身體，頭、背、臀、腿成一直線。</li>
-              <li>先站著全身入鏡保持不動，自動倒數時到墊子上撐好。</li>
+              <li>先站著全身入鏡保持不動，自動倒數時到墊子上撐好；倒數最後幾秒保持一直線不動，鏡頭會記住你的姿勢基準。</li>
               <li>撐到姿勢垮掉（腰塌下或臀部翹高）會自動結束，也可以按「停下來」；腰痛就停。</li>
             </ol>
             <ol class="howto" id="howtoVerticaljump" hidden>
-              <li>全身入鏡保持不動，頭上方淨空，地面防滑，兒童請家長陪同。</li>
-              <li>30 秒內下蹲擺臂、原地向上跳、雙腳落地膝蓋微彎緩衝，可以跳多次。</li>
+              <li>全身入鏡保持不動，頭上方淨空，地面防滑，兒童請家長陪同。倒數時雙腳踩地站穩，鏡頭會先記住地面位置。</li>
+              <li>30 秒內下蹲擺臂、原地向上跳、雙腳落地膝蓋微彎緩衝，可以跳多次。雙腳要真的離地才計次，蹲下站起不算。</li>
               <li>鏡頭估計身體上升幅度；想記錄公分，測完在結果頁手動填摸高或跳高。</li>
             </ol>
             <ol class="howto" id="howtoPullup" hidden>
@@ -1269,9 +1270,14 @@
     upFrames:0, downFrames:0, upSince:0, armed:true, disarmSince:0,
     maxSig:0, hintAt:0, smallSince:0,
     repTimes:[], lastRepAt:0, t0:0 }; }
-  /* flat-foot calibration samples gathered in the last seconds of the
-     countdown (heel/toe), consumed by beginTest */
-  var calib={ samples:[], heelL:[], heelR:[], endsAt:0 };
+  /* personal-baseline calibration samples gathered in the last
+     seconds of the countdown, consumed by beginTest: heel/toe flat
+     foot, hop/vertical-jump standing hip + toe ground line, plank
+     straight-body deviation, backleg standing leg angle/lift */
+  function freshCalib(){ return { samples:[], heelL:[], heelR:[],
+    hipY:[], groundY:[], legLen:[], plankDev:[],
+    backL:[], backR:[], liftL:[], liftR:[], endsAt:0 }; }
+  var calib=freshCalib();
   function freshSide(){ return { reps:0, state:"down", side:null, peak:0,
     angles:[], maxAngle:0, repTimes:[], lastRepAt:0, t0:0 }; }
   function freshTandem(){ return { front:null, t0:0, seconds:0, hipXs:[],
@@ -1304,7 +1310,11 @@
      joint movements; stretch: 3 guided holds with pose-seen ratio */
   var backleg=null, stepup=null, obstacle=null, mobility=null, stretchTest=null;
   function freshBackleg(){ return { seg:0, sides:{}, firstSide:null,
-    state:"down", peak:0, lastRepAt:0, t0:0, segAnnounced:0 }; }
+    state:"down", peak:0, lastRepAt:0, t0:0, segAnnounced:0,
+    baseAngL:null, baseAngR:null, baseLiftL:null, baseLiftR:null,
+    baseSamplesL:[], baseSamplesR:[], liftSamplesL:[], liftSamplesR:[],
+    upFrames:0, downFrames:0, upSince:0, armed:true, disarmSince:0,
+    activeLabel:null }; }
   function freshStepup(){ return { reps:0, repsL:0, repsR:0,
     stateL:"down", stateR:"down", maxLift:0, lastRepAt:0, t0:0 }; }
   function freshObstacle(){ return { reps:0, repsL:0, repsR:0,
@@ -1325,7 +1335,7 @@
     if(mode==="toe") return "請站到椅子旁、手輕扶、腳掌先貼地";
     if(mode==="squat") return "請站到牆邊或椅子旁、手輕扶、雙腳與肩同寬";
     if(mode==="fourstage") return "請站到椅子旁、手輕扶，先雙腳併攏站好";
-    if(mode==="backleg") return "請側身對鏡頭（身體轉 90 度）、扶好椅子";
+    if(mode==="backleg") return "請側身對鏡頭（身體轉 90 度）、扶好椅子、雙腳踩地站穩";
     if(mode==="stepup") return "請站到踏階旁、手扶牆或椅背，有人陪";
     if(mode==="obstacle") return "請站到障礙物旁、手扶家具，有人陪";
     if(mode==="mobility") return "請站到椅子旁、手輕扶";
@@ -1335,7 +1345,7 @@
     if(mode==="situp") return "請側身躺到墊子上、膝蓋彎曲腳掌踩地";
     if(mode==="pushup") return "請側身到墊子上撐好、身體成一直線";
     if(mode==="deepsquat") return "請站好、雙腳與肩同寬、旁邊有可扶物";
-    if(mode==="plank") return "請側身到墊子上用前臂撐好、身體成一直線";
+    if(mode==="plank") return "請側身到墊子上用前臂撐好、身體成一直線保持不動";
     if(mode==="verticaljump") return "請站穩、頭上方淨空、地面防滑";
     return "請站到椅子旁、手輕扶";
   }
@@ -2237,6 +2247,32 @@
     var l=angle(pt(23),pt(25),pt(27)), r=angle(pt(24),pt(26),pt(28));
     return (l+r)/2;
   }
+  /* toe ground line: the lower (larger-y) toe; while at least one
+     foot is planted this is the floor, and a jump is the toe leaving
+     it — a crouch or tiptoe keeps the toes planted, so neither can
+     fake a jump the way a rising hip alone could */
+  function groundToeY(){ return Math.max(pt(31).y,pt(32).y); }
+  /* plank: signed hip deviation from the shoulder-ankle line */
+  function plankDev(){
+    var sho=mid(pt(11),pt(12)), hip=mid(pt(23),pt(24)),
+        ank=mid(pt(27),pt(28));
+    var vx=ank.x-sho.x, vy=ank.y-sho.y;
+    var len=Math.hypot(vx,vy)||1;
+    return ((hip.x-sho.x)*vy-(hip.y-sho.y)*vx)/len;
+  }
+  /* back leg raise, side-on: signed backward leg angle (forward
+     swing is negative and never counts) + ankle lift vs the other
+     foot. Facing comes from toe-vs-ankle, nose as fallback. */
+  function backLegSignal(isLeft){
+    var hip=pt(isLeft?23:24), ank=pt(isLeft?27:28),
+        other=pt(isLeft?28:27);
+    var face=((pt(31).x-pt(27).x)+(pt(32).x-pt(28).x))/2;
+    if(Math.abs(face)<0.01) face=pt(0).x-mid(pt(11),pt(12)).x;
+    var back=-(ank.x-hip.x)*(face<0?-1:1);
+    return {label:isLeft?"左腳":"右腳",
+      ang:Math.atan2(back,Math.max(.05,ank.y-hip.y))*180/Math.PI,
+      lift:other.y-ank.y};
+  }
   function visibility(){
     if(!landmarks) return 0;
     var idx=[0,11,12,23,24,25,26,27,28], s=0;
@@ -3077,8 +3113,8 @@
     $("result").className="result"; $("result").innerHTML="";
     lastResultKind=null;
     phase="countdown"; lostSince=0; stableMs=0; showAutoProgress(null);
-    calib={ samples:[], heelL:[], heelR:[],
-      endsAt:performance.now()+seconds*1000 };
+    calib=freshCalib();
+    calib.endsAt=performance.now()+seconds*1000;
     $("btnStart").hidden=true;
     var stop=$("btnStop"); stop.hidden=false; stop.textContent="取消倒數";
     var prep = prepText();
@@ -3217,8 +3253,14 @@
       speak("前後腳站穩");
     }else if(mode==="backleg"){
       backleg=freshBackleg(); backleg.t0=now; backleg.lastRepAt=now;
+      backleg.baseAngL=medianOf(calib.backL);
+      backleg.baseAngR=medianOf(calib.backR);
+      backleg.baseLiftL=medianOf(calib.liftL);
+      backleg.baseLiftR=medianOf(calib.liftR);
       phase="running";
-      setCue("開始！側身扶穩，先測一邊：同一隻腳向後慢慢抬起、放下");
+      setCue(backleg.baseAngL!=null
+        ? "開始！側身扶穩，先測一邊：同一隻腳向後慢慢抬起、放下"
+        : "開始！雙腳先踩地站穩一下，再向後抬腿");
       speak("開始，先測一邊，腳向後抬");
     }else if(mode==="stepup"){
       stepup=freshStepup(); stepup.t0=now; stepup.lastRepAt=now;
@@ -3241,9 +3283,18 @@
       setCue("開始！聽語音依序做三個伸展，拉到緊但不痛");
       speak("開始，伸展");
     }else if(GEN_MODES.indexOf(mode)>=0){
-      gen=freshGen(mode); gen.t0=now; gen.lastRepAt=now;
+      gen=freshGen(mode); gen.t0=now; gen.lastRepAt=now-1000;
       gen.variant=mode==="pushup"
         ? ($("selVariant").value||"standard") : null;
+      /* countdown personal baselines (standing hip/ground for jumps,
+         straight-body deviation for plank); null = calibrate live */
+      gen.baseHipY=medianOf(calib.hipY);
+      gen.baseHipX=gen.baseHipY!=null && landmarks
+        ? mid(pt(23),pt(24)).x : null;
+      gen.baseGroundY=medianOf(calib.groundY);
+      gen.baseLegLen=medianOf(calib.legLen);
+      var pd=medianOf(calib.plankDev);
+      if(pd!=null) gen.baseDev=Math.max(-0.12,Math.min(0.12,pd));
       phase="running";
       var genCue={hop:"開始！先用左腳原地單腳跳，落地站穩",
         agility:"開始！快速向左、向右側併步移動",
@@ -4907,61 +4958,138 @@
     if(o.confirmBuild && o.save) setupConfirm(o.kind,holder,o.confirmBuild);
   }
 
-  /* ---------- back leg raise (side-on, 30s per side) ---------- */
+  /* ---------- back leg raise (side-on, 30s per side) ----------
+     Same repair class as heel raise: personal standing baseline per
+     leg from the countdown, relative raise/lower thresholds (a small
+     lift counts, standing sway does not), signed backward angle so a
+     forward swing never counts, a rep only counts once the leg is
+     raised AND lowered again, and a stuck-up escape with re-baseline
+     so one bad baseline cannot swallow the rest of the test. */
+  var BACK_CFG={ up:8, down:4, liftUp:0.016, liftDown:0.007,
+    refractory:500, confirmUp:3, confirmDown:2, stuckMs:3500 };
   function analyzeBackleg(now){
-    var elapsed=(now-backleg.t0)/1000;
+    var b=backleg, elapsed=(now-b.t0)/1000;
     if(elapsed>=60){ endTest(true); return; }
     var seg=elapsed<30?0:1;
-    if(seg!==backleg.seg){
-      backleg.seg=seg; backleg.state="down"; backleg.peak=0;
+    if(seg!==b.seg){
+      /* full reset at the side switch: no stale up-state, peak,
+         active leg or refractory may leak into the other side */
+      b.seg=seg; b.state="down"; b.peak=0; b.activeLabel=null;
+      b.upFrames=0; b.downFrames=0; b.armed=true; b.disarmSince=0;
+      b.lastRepAt=now-BACK_CFG.refractory;
       speak("換邊，換另一隻腳向後抬");
       setCue("換邊！換另一隻腳向後慢慢抬起、放下");
     }
     hudClock.textContent=(30-(elapsed-seg*30)).toFixed(1);
-    function legInfo(isLeft){
-      var hip=pt(isLeft?23:24), ank=pt(isLeft?27:28), other=pt(isLeft?28:27);
-      var ang=Math.atan2(Math.abs(ank.x-hip.x),
-        Math.max(.05,ank.y-hip.y))*180/Math.PI;
-      return {label:isLeft?"左腳":"右腳",ang:ang,
-        raised:other.y-ank.y>0.025};
+    var li=backLegSignal(true), ri=backLegSignal(false);
+    if(b.baseAngL==null || b.baseAngR==null){
+      /* no countdown calibration: sample the first second standing
+         with both feet down, like heel raise */
+      b.baseSamplesL.push(li.ang); b.baseSamplesR.push(ri.ang);
+      b.liftSamplesL.push(li.lift); b.liftSamplesR.push(ri.lift);
+      if(now-b.t0>=900){
+        b.baseAngL=medianOf(b.baseSamplesL); if(b.baseAngL==null)b.baseAngL=li.ang;
+        b.baseAngR=medianOf(b.baseSamplesR); if(b.baseAngR==null)b.baseAngR=ri.ang;
+        b.baseLiftL=medianOf(b.liftSamplesL); if(b.baseLiftL==null)b.baseLiftL=li.lift;
+        b.baseLiftR=medianOf(b.liftSamplesR); if(b.baseLiftR==null)b.baseLiftR=ri.lift;
+        setCue("好，現在同一隻腳向後慢慢抬起、放下");
+        speak("向後抬腿");
+      }
+      $("mMain").textContent=0; $("mMid").textContent="0／0";
+      $("mSide").textContent="–";
+      return;
     }
-    var li=legInfo(true), ri=legInfo(false);
-    var cand=li.ang>=ri.ang?li:ri;
+    li.rel=li.ang-b.baseAngL; li.relLift=li.lift-b.baseLiftL;
+    ri.rel=ri.ang-b.baseAngR; ri.relLift=ri.lift-b.baseLiftR;
+    /* gentle re-baseline while both feet are grounded and near the
+       baseline: settles a countdown sample taken mid-sway, and
+       recovers after a stuck-up re-baseline once the feet are down */
+    if(b.state==="down" && b.armed &&
+       li.rel<5 && ri.rel<5 &&
+       Math.abs(li.lift)<0.03 && Math.abs(ri.lift)<0.03){
+      /* grounded = ankles level in absolute terms; a relative-lift
+         gate would let a held leg poison the other leg's baseline */
+      /* rel far below zero means the baseline sits above the true
+         standing angle (after a stuck-up re-baseline): settle back
+         faster, both feet are grounded so this cannot chase a raise */
+      var rate=(li.rel<-8||ri.rel<-8)?0.10:0.03;
+      b.baseAngL+=(li.ang-b.baseAngL)*rate;
+      b.baseAngR+=(ri.ang-b.baseAngR)*rate;
+      b.baseLiftL+=(li.lift-b.baseLiftL)*rate;
+      b.baseLiftR+=(ri.lift-b.baseLiftR)*rate;
+      li.rel=li.ang-b.baseAngL; li.relLift=li.lift-b.baseLiftL;
+      ri.rel=ri.ang-b.baseAngR; ri.relLift=ri.lift-b.baseLiftR;
+    }
+    var cand=li.rel>=ri.rel?li:ri;
     var allowed=seg===0
-      ? (!backleg.firstSide || cand.label===backleg.firstSide)
-      : (backleg.firstSide ? cand.label!==backleg.firstSide : true);
-    if(backleg.state==="down"){
-      if(cand.ang>14 && cand.raised && now-backleg.lastRepAt>800){
-        if(!allowed){
-          setCue(seg===0?"這一邊先測"+backleg.firstSide+"，換邊等語音提示"
-                         :"換邊了，請換另一隻腳", true);
-        }else{
-          if(seg===0 && !backleg.firstSide) backleg.firstSide=cand.label;
-          if(!backleg.sides[cand.label])
-            backleg.sides[cand.label]={reps:0,max:0};
-          backleg.state="up"; backleg.peak=cand.ang;
-          backleg.activeLabel=cand.label;
-          backleg.sides[cand.label].reps++;
-          backleg.lastRepAt=now;
-          var total=(backleg.sides["左腳"]?backleg.sides["左腳"].reps:0)+
-                    (backleg.sides["右腳"]?backleg.sides["右腳"].reps:0);
-          hudNum.textContent=total;
-          speak(String(backleg.sides[cand.label].reps));
-          setCue(cand.label+"第 "+backleg.sides[cand.label].reps+
-            " 次，腰不要後仰，慢慢放下");
+      ? (!b.firstSide || cand.label===b.firstSide)
+      : (b.firstSide ? cand.label!==b.firstSide : true);
+    function countRep(label){
+      if(!b.sides[label]) b.sides[label]={reps:0,max:0};
+      b.sides[label].reps++;
+      b.sides[label].max=Math.max(b.sides[label].max,b.peak);
+      b.lastRepAt=now;
+      speak(String(b.sides[label].reps));
+      setCue(label+"第 "+b.sides[label].reps+" 次，放好了，再向後抬起來");
+    }
+    if(b.state==="down"){
+      if(b.armed===false){
+        /* a stuck raise was already counted: the same held leg must
+           come back below the raise threshold before it can count
+           again; if it never does, the baseline was wrong */
+        if(cand.rel<BACK_CFG.up){ b.armed=true; b.disarmSince=0; }
+        else if(now-b.disarmSince>3000){
+          if(b.activeLabel==="左腳"){
+            b.baseAngL=li.ang-2; b.baseLiftL=li.lift-0.005;
+          }else if(b.activeLabel==="右腳"){
+            b.baseAngR=ri.ang-2; b.baseLiftR=ri.lift-0.005;
+          }
+          b.armed=true; b.disarmSince=0; b.activeLabel=null;
+          setCue("放好了，再向後抬起來");
         }
-      }
+      }else if(cand.rel>BACK_CFG.up && cand.relLift>BACK_CFG.liftUp){
+        if(!allowed){
+          b.upFrames=0;
+          setCue(seg===0?"這一邊先測"+b.firstSide+"，換邊等語音提示"
+                         :"換邊了，請換另一隻腳", true);
+        }else if(now-b.lastRepAt>BACK_CFG.refractory){
+          b.upFrames++;
+          if(b.upFrames>=BACK_CFG.confirmUp){
+            if(seg===0 && !b.firstSide) b.firstSide=cand.label;
+            if(!b.sides[cand.label]) b.sides[cand.label]={reps:0,max:0};
+            b.state="up"; b.peak=cand.rel; b.activeLabel=cand.label;
+            b.upSince=now; b.upFrames=0; b.downFrames=0;
+            setCue(cand.label+"抬起來了，腰不要後仰，慢慢放下");
+          }
+        }
+      }else b.upFrames=0;
     }else{
-      var cur=backleg.activeLabel==="左腳"?li:ri;
-      backleg.peak=Math.max(backleg.peak,cur.ang);
-      var rec=backleg.sides[backleg.activeLabel];
-      if(rec) rec.max=Math.max(rec.max,backleg.peak);
-      if(cur.ang<7 || !cur.raised){
-        backleg.state="down"; backleg.peak=0;
-        setCue("放好了，再向後抬起來");
+      var cur=b.activeLabel==="左腳"?li:ri;
+      b.peak=Math.max(b.peak,cur.rel);
+      var rec=b.sides[b.activeLabel];
+      if(rec) rec.max=Math.max(rec.max,b.peak);
+      /* lowered = back near the personal baseline, below half the
+         peak, or foot back on the ground: returning must be easy */
+      if(cur.rel<BACK_CFG.down || cur.rel<b.peak*0.45 ||
+         cur.relLift<BACK_CFG.liftDown){
+        b.downFrames++;
+        if(b.downFrames>=BACK_CFG.confirmDown){
+          var label=b.activeLabel;
+          b.state="down"; b.downFrames=0; b.upFrames=0;
+          countRep(label);
+          b.peak=0; b.activeLabel=null;
+        }
+      }else b.downFrames=0;
+      if(b.state==="up" && now-b.upSince>BACK_CFG.stuckMs){
+        /* held too long or baseline drift: count the real raise
+           once, then disarm until the leg comes back down */
+        var label2=b.activeLabel;
+        b.state="down"; b.downFrames=0; b.upFrames=0;
+        countRep(label2);
+        b.peak=0; b.armed=false; b.disarmSince=now;
       }
     }
-    var L=backleg.sides["左腳"], R=backleg.sides["右腳"];
+    var L=b.sides["左腳"], R=b.sides["右腳"];
     var tot=(L?L.reps:0)+(R?R.reps:0);
     hudNum.textContent=tot;
     $("mMain").textContent=tot;
@@ -5002,7 +5130,8 @@
         ? "後抬腿左 "+L.reps+" 次、右 "+R.reps+" 次（各 30 秒）"
         : "未測滿："+elapsed.toFixed(1)+" 秒後抬腿共 "+total+" 次",
       raw:"左腳 "+L.reps+" 次（最大約 "+Math.round(L.max)+"°）、右腳 "+
-        R.reps+" 次（最大約 "+Math.round(R.max)+"°），側身對鏡頭量測。"+
+        R.reps+" 次（最大約 "+Math.round(R.max)+"°），側身對鏡頭量測，"+
+        "角度是相對你站立基準的抬起幅度，抬起再放下才計一次。"+
         (incomplete?"這次提早停止，未測滿左右各 30 秒。":"")+
         "手扶椅子是這一項的標準做法，列為正式紀錄。",
       verdict:verdict,vClass:vClass,advice:advice,trend:trend,
@@ -5366,9 +5495,16 @@
   var GEN_DUR={hop:30,agility:30,situp:60,pushup:60,deepsquat:30,plank:180,verticaljump:30};
   var gen=null;
   function freshGen(kind){
-    return {kind:kind,reps:0,repsL:0,repsR:0,state:"down",peak:0,
+    /* pushup starts arms-straight, NOT bent: starting "down" counted
+       the first straight-arm frame as a finished rep (+1 every test,
+       kneeling variant included). A rep must bend first, then push
+       straight. Other kinds start grounded/lying, i.e. "down". */
+    return {kind:kind,reps:0,repsL:0,repsR:0,
+      state:kind==="pushup"?"up":"down",peak:0,
       minAngle:180,depths:[],t0:0,lastRepAt:0,seg:0,baseHipY:null,
-      baseHipX:null,armed:true,bestRise:0,sagSince:0,holdSecs:0,
+      baseHipX:null,baseGroundY:null,baseLegLen:null,baseDev:null,
+      devSamples:[],upFrames:0,downFrames:0,prevHipY:null,prevAt:0,
+      airSince:0,armed:true,bestRise:0,sagSince:0,holdSecs:0,
       endReason:null,variant:null,elapsed:0,completedFlag:false};
   }
   function analyzeGen(now){
@@ -5376,21 +5512,62 @@
     var elapsed=(now-g.t0)/1000;
     var hip=mid(pt(23),pt(24)), sho=mid(pt(11),pt(12));
     if(g.baseHipY==null){ g.baseHipY=hip.y; g.baseHipX=hip.x; }
+    /* jumps: personal standing baseline (hip height + toe ground
+       line) from the countdown. It only updates while standing
+       still and grounded, and freezes through the crouch and the
+       movement — the old always-on average followed the crouch
+       down, so standing back up read as a jump with feet planted. */
+    var hipVel=g.prevAt&&now>g.prevAt
+      ? Math.abs(hip.y-g.prevHipY)/((now-g.prevAt)/1000) : 0;
+    g.prevHipY=hip.y; g.prevAt=now;
+    if(kind==="hop"||kind==="verticaljump"){
+      if(g.baseGroundY==null) g.baseGroundY=groundToeY();
+      if(g.baseLegLen==null)
+        g.baseLegLen=Math.max(.15,Math.min(.7,
+          Math.max(pt(27).y,pt(28).y)-hip.y));
+      var stillStanding=hipVel<0.06 &&
+        Math.abs(hip.y-g.baseHipY)<0.020 &&
+        Math.abs(groundToeY()-g.baseGroundY)<0.015;
+      if(stillStanding && g.state==="down"){
+        g.baseHipY+=(hip.y-g.baseHipY)*0.03;
+        g.baseGroundY+=(groundToeY()-g.baseGroundY)*0.03;
+        var ll=Math.max(.15,Math.min(.7,
+          Math.max(pt(27).y,pt(28).y)-hip.y));
+        g.baseLegLen+=(ll-g.baseLegLen)*0.03;
+      }
+    }
     if(kind==="hop"){
       var seg=elapsed<15?0:1;
-      if(seg!==g.seg){ g.seg=seg; g.state="down";
+      if(seg!==g.seg){ g.seg=seg; g.state="down"; g.peak=0;
+        g.upFrames=0; g.downFrames=0; g.airSince=0;
+        g.lastRepAt=now-280;
         speak("換右腳跳"); setCue("換邊！換右腳原地單腳跳，落地站穩"); }
       hudClock.textContent=Math.max(0,15-(elapsed-seg*15)).toFixed(1);
-      var rise=g.baseHipY-hip.y;
+      /* a hop counts only when the jumping foot's toe clearly leaves
+         the calibrated ground line; crouching and standing back up
+         keeps the toe planted and counts nothing */
+      var toeY=seg===0?pt(31).y:pt(32).y;
+      var clear=g.baseGroundY-toeY, rise=g.baseHipY-hip.y;
       if(g.state==="down"){
-        g.baseHipY+=(hip.y-g.baseHipY)*0.04;
-        if(rise>0.028&&now-g.lastRepAt>280){
-          g.state="up"; g.reps++;
-          if(seg===0)g.repsL++; else g.repsR++;
-          g.lastRepAt=now; hudNum.textContent=g.reps;
-          setCue((seg===0?"左腳":"右腳")+"第 "+(seg===0?g.repsL:g.repsR)+" 下，落地膝蓋微彎");
+        if(clear>0.022 && rise>0.012 && now-g.lastRepAt>280){
+          g.upFrames++;
+          if(g.upFrames>=2){
+            g.state="up"; g.airSince=now; g.upFrames=0; g.downFrames=0;
+            g.reps++; if(seg===0)g.repsL++; else g.repsR++;
+            g.lastRepAt=now; hudNum.textContent=g.reps;
+            setCue((seg===0?"左腳":"右腳")+"第 "+
+              (seg===0?g.repsL:g.repsR)+" 下，落地膝蓋微彎");
+          }
+        }else g.upFrames=0;
+      }else{
+        if(clear<0.010){
+          g.downFrames++;
+          if(g.downFrames>=2){ g.state="down"; g.downFrames=0; }
+        }else g.downFrames=0;
+        if(g.state==="up" && now-g.airSince>2500){
+          g.state="down"; g.downFrames=0; /* stuck-air escape */
         }
-      }else if(rise<0.010) g.state="down";
+      }
       $("mMain").textContent=g.reps;
       $("mMid").textContent=g.repsL+"／"+g.repsR;
       $("mSide").textContent=Math.abs(g.repsL-g.repsR)+" 下";
@@ -5424,12 +5601,23 @@
       hudClock.textContent=Math.max(0,dur-elapsed).toFixed(1);
       var ea=(angle(pt(11),pt(13),pt(15))+angle(pt(12),pt(14),pt(16)))/2;
       g.minAngle=Math.min(g.minAngle,ea);
-      if(g.state==="up"&&ea<105) g.state="down";
-      else if(g.state==="down"&&ea>150&&now-g.lastRepAt>600){
-        g.state="up"; g.reps++; g.lastRepAt=now;
-        hudNum.textContent=g.reps; speak(String(g.reps));
-        setCue("第 "+g.reps+" 次，身體保持一直線");
-      }
+      /* bend first (confirmed frames), then push straight = 1 rep;
+         the starting straight-arm pose alone never counts */
+      if(g.state==="up"){
+        if(ea<105){
+          g.downFrames++;
+          if(g.downFrames>=2){ g.state="down"; g.downFrames=0;
+            g.upFrames=0; }
+        }else g.downFrames=0;
+      }else if(ea>150 && now-g.lastRepAt>600){
+        g.upFrames++;
+        if(g.upFrames>=2){
+          g.state="up"; g.upFrames=0; g.downFrames=0;
+          g.reps++; g.lastRepAt=now;
+          hudNum.textContent=g.reps; speak(String(g.reps));
+          setCue("第 "+g.reps+" 次，身體保持一直線");
+        }
+      }else if(ea<=150) g.upFrames=0;
       if(g.state==="down") setCue("推直手臂，腰不要塌");
       $("mMain").textContent=g.reps;
       $("mMid").textContent=g.variant==="kneeling"?"跪姿版":"標準版";
@@ -5454,38 +5642,68 @@
       g.holdSecs=elapsed;
       hudClock.textContent=elapsed.toFixed(1);
       hudNum.textContent=Math.floor(elapsed);
-      /* hip deviation from the shoulder-ankle line (side view) */
-      var ank=mid(pt(27),pt(28));
-      var vx=ank.x-sho.x, vy=ank.y-sho.y;
-      var len=Math.hypot(vx,vy)||1;
-      var dev=((hip.x-sho.x)*vy-(hip.y-sho.y)*vx)/len;
-      var sagging=Math.abs(dev)>0.075;
+      /* personal straight-body baseline: deviation sampled while
+         holding the line in the countdown (or the first ~1.2s here
+         if the countdown gave too few samples). Collapse is judged
+         on the change from that baseline, so a camera angle that
+         offsets every reading no longer ends a straight hold. */
+      var dev=plankDev(), calibrating=false;
+      if(g.baseDev==null){
+        calibrating=true;
+        g.devSamples.push(dev);
+        if(elapsed>=1.2){
+          var md=medianOf(g.devSamples);
+          g.baseDev=Math.max(-0.12,Math.min(0.12,md!=null?md:dev));
+          calibrating=false;
+        }
+      }
+      var rel=g.baseDev==null?0:dev-g.baseDev;
+      var sagging=!calibrating && Math.abs(rel)>0.075;
       if(sagging){
         if(!g.sagSince)g.sagSince=now;
-        setCue(dev>0?"臀部翹太高了，放低一點成一直線":"腰塌下去了，收緊腹部抬起來",true);
+        setCue(rel>0?"臀部翹太高了，放低一點成一直線":"腰塌下去了，收緊腹部抬起來",true);
         if(now-g.sagSince>2500&&elapsed>=5){
           g.endReason="姿勢垮掉自動結束"; endTest(true); return;
         }
-      }else{ g.sagSince=0; setCue("撐住，身體成一直線，呼吸保持順暢"); }
+      }else{ g.sagSince=0;
+        setCue(calibrating?"保持一直線，正在記住你的姿勢基準"
+          :"撐住，身體成一直線，呼吸保持順暢"); }
       $("mMain").textContent=elapsed.toFixed(1)+" 秒";
-      $("mMid").textContent=sagging?"姿勢快垮了":"一直線";
-      $("mSide").textContent=Math.round(Math.abs(dev)*100)+"%";
+      $("mMid").textContent=calibrating?"校準中":sagging?"姿勢快垮了":"一直線";
+      $("mSide").textContent=calibrating?"–"
+        :Math.round(Math.abs(rel)*100)+"%";
     }else if(kind==="verticaljump"){
       hudClock.textContent=Math.max(0,dur-elapsed).toFixed(1);
-      var legLen=Math.max(.15,Math.max(pt(27).y,pt(28).y)-hip.y);
-      var rise2=(g.baseHipY-hip.y)/legLen;
+      /* rise vs the frozen standing baseline over calibrated leg
+         length; a jump additionally requires both toes to clearly
+         leave the ground line, so crouch-and-stand counts nothing */
+      var rise2=(g.baseHipY-hip.y)/g.baseLegLen;
+      var clear2=g.baseGroundY-groundToeY();
       if(g.state==="down"){
-        g.baseHipY+=(hip.y-g.baseHipY)*0.03;
-        if(rise2>0.05&&now-g.lastRepAt>600){
-          g.state="up"; g.peak=rise2; g.reps++; g.lastRepAt=now;
-          hudNum.textContent=g.reps;
-          setCue("第 "+g.reps+" 跳，落地膝蓋微彎緩衝");
-        }
+        if(clear2>0.022 && rise2>0.03 && now-g.lastRepAt>600){
+          g.upFrames++;
+          if(g.upFrames>=2){
+            g.state="up"; g.peak=rise2; g.airSince=now;
+            g.upFrames=0; g.downFrames=0;
+            g.reps++; g.lastRepAt=now;
+            hudNum.textContent=g.reps;
+            setCue("第 "+g.reps+" 跳，落地膝蓋微彎緩衝");
+          }
+        }else g.upFrames=0;
       }else{
         g.peak=Math.max(g.peak,rise2);
-        if(rise2<0.015){ g.state="down";
+        if(clear2<0.010){
+          g.downFrames++;
+          if(g.downFrames>=2){
+            g.state="down"; g.downFrames=0;
+            g.bestRise=Math.max(g.bestRise,g.peak);
+            speak("跳了"+g.reps+"次");
+          }
+        }else g.downFrames=0;
+        if(g.state==="up" && now-g.airSince>2500){
+          g.state="down"; g.downFrames=0; /* stuck-air escape */
           g.bestRise=Math.max(g.bestRise,g.peak);
-          speak("跳了"+g.reps+"次"); }
+        }
       }
       $("mMain").textContent=g.reps;
       $("mMid").textContent=g.bestRise?Math.round(g.bestRise*100)+"% 腿長":"–";
@@ -5517,7 +5735,7 @@
       headline=completed?"單腳跳左 "+g.repsL+" 下、右 "+g.repsR+" 下（各 15 秒）"
         :"未測滿：單腳跳共 "+g.reps+" 下";
       raw="左腳 "+g.repsL+" 下、右腳 "+g.repsR+" 下，左右差 "+
-        Math.abs(g.repsL-g.repsR)+" 下，鏡頭計次。跳遠距離鏡頭量不準，想記錄請在下方手動填公分。";
+        Math.abs(g.repsL-g.repsR)+" 下，鏡頭以腳尖離地判定跳起計次，蹲下站起不算。跳遠距離鏡頭量不準，想記錄請在下方手動填公分。";
       advice="左右各練 2 組 × 15 秒，落地站穩再跳；弱邊多練一組，腳踝痛就停。";
     }else if(kind==="agility"){
       num=g.reps; unit="次"; target=20; near=13;
@@ -5558,14 +5776,14 @@
       target=(p&&(p.isChild||p.isPrevent))?30:60; near=Math.round(target*0.6);
       headline="棒式撐住 "+num.toFixed(1)+" 秒";
       raw="側身對鏡頭計時，"+(g.endReason||"手動停下")+
-        "。姿勢偏差是鏡頭粗略估計，腰塌或臀部翹高持續約 2.5 秒判定垮掉。";
+        "。姿勢偏差是相對倒數校準的個人一直線基準，腰塌或臀部翹高偏離基準持續約 2.5 秒判定垮掉。";
       advice="3 組 × 目標秒數，腰不要塌；撐不住先縮短每組、增加組數。";
     }else{ /* verticaljump */
       if(g.state==="up") g.bestRise=Math.max(g.bestRise,g.peak);
       num=Math.round(g.bestRise*100); unit="% 腿長";
       target=18; near=12;
       headline="垂直跳 "+g.reps+" 次，最佳上升約 "+num+"% 腿長（估計）";
-      raw="鏡頭以身體上升幅度相對腿長估計，不是公分；想記錄公分請在下方手動填摸高／跳高。落地膝蓋微彎緩衝。";
+      raw="鏡頭以雙腳離地判定跳起、身體上升幅度相對腿長估計，不是公分；蹲下站起、腳沒離地不計。想記錄公分請在下方手動填摸高／跳高。落地膝蓋微彎緩衝。";
       advice="3 組 × 5 次，落地站穩再跳；膝蓋或腳踝痛就停，改練深蹲肌力。";
     }
     if(norm){
@@ -8615,16 +8833,35 @@
     }
     if(!$("viewDetail").hidden){
       drawSkeleton();
-      /* flat-foot calibration for heel/toe: sample only the last
-         seconds of the countdown, when the person is standing ready
-         in place (earlier frames may still be walking into position) */
-      if(phase==="countdown" && (mode==="heel"||mode==="toe") &&
-         landmarks && performance.now()-lastSeenAt<1200 &&
+      /* personal-baseline calibration: sample only the last seconds
+         of the countdown, when the person is in place and holding
+         the start pose (earlier frames may still be walking in) */
+      if(phase==="countdown" && landmarks &&
+         performance.now()-lastSeenAt<1200 &&
          calib.endsAt-now<=2600){
         if(mode==="heel"){
           calib.samples.push(heelRatio());
           calib.heelL.push(pt(29).y); calib.heelR.push(pt(30).y);
-        }else calib.samples.push(toeGap());
+        }else if(mode==="toe"){
+          calib.samples.push(toeGap());
+        }else if(mode==="hop"||mode==="verticaljump"){
+          /* standing hip height, toe ground line, leg length */
+          var ch=mid(pt(23),pt(24));
+          calib.hipY.push(ch.y);
+          calib.groundY.push(groundToeY());
+          calib.legLen.push(Math.max(.15,Math.min(.7,
+            Math.max(pt(27).y,pt(28).y)-ch.y)));
+        }else if(mode==="plank"){
+          /* only once down on the mat (head low), holding the line */
+          if(pt(0).y>0.40) calib.plankDev.push(plankDev());
+        }else if(mode==="backleg"){
+          /* both feet planted side-on: standing angle/lift per leg */
+          var bl=backLegSignal(true), br=backLegSignal(false);
+          if(Math.abs(bl.lift)<0.05 && Math.abs(br.lift)<0.05){
+            calib.backL.push(bl.ang); calib.backR.push(br.ang);
+            calib.liftL.push(bl.lift); calib.liftR.push(br.lift);
+          }
+        }
       }
       var visOk=checkTestVisibility(now);
       if(visOk && landmarks && performance.now()-lastSeenAt<1200){
