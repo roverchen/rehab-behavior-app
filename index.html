@@ -352,17 +352,16 @@
     padding:12px 18px calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   .bottom-bar .btn-sync{width:100%;min-height:66px;font-size:22px}
   .privacy-line{margin:8px 0 0;text-align:center;color:var(--muted);font-size:14.5px}
-  /* voice check before starting: one compact row only — a small test
-     button plus the one-line iPhone silent-mode reminder. The four-step
-     diagnostic explanation and result stay hidden until the button is
-     tapped, then live in a collapsible details box (auto-collapsed to
-     its summary line when the diagnostic finishes) so they never take
-     over the screen by default. */
-  .voice-test-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+  /* voice check lives only inside 「做法與安全提醒」 (test button +
+     iPhone silent-mode reminder + diagnostic details), not under the
+     bottom start button. The four-step diagnostic explanation and
+     result stay hidden until the button is tapped, then live in a
+     collapsible details box (auto-collapsed to its summary line when
+     the diagnostic finishes) so they never take over the screen. */
   .btn-voice-test{border:2.5px solid var(--teal-2);background:var(--panel);color:var(--teal);
     border-radius:999px;padding:6px 16px;font-size:16px;font-weight:900;min-height:44px;flex:none}
   .btn-voice-test:active{background:var(--teal-soft)}
-  .voice-hint{flex:1;min-width:0;margin:0;color:var(--muted);font-size:14.5px;line-height:1.45}
+  .voice-hint{flex-basis:100%;margin:0;color:var(--muted);font-size:14.5px;line-height:1.45}
   .voice-test-status{flex-basis:100%;margin:0;background:var(--amber-soft);border-radius:12px;
     padding:8px 14px;font-size:15px;font-weight:700;line-height:1.6}
   .voice-test-status summary{cursor:pointer}
@@ -370,7 +369,7 @@
   .btn-voice-test[disabled]{opacity:.5;cursor:wait}
   .bottom-row{display:flex;gap:10px}
   .bottom-row .btn{flex:1}
-  body.has-bottom-bar .wrap{padding-bottom:260px}
+  body.has-bottom-bar .wrap{padding-bottom:180px}
   /* 即時數據 spans the full screen width under the stage+panel row,
      breaking out of the 1180px wrap while keeping its 18px side gutter */
   .metrics-card{grid-column:1/-1;width:calc(100vw - 36px);margin-left:calc(50% - 50vw + 18px)}
@@ -741,6 +740,7 @@
             <div class="toggles">
               <label class="toggle"><input type="checkbox" id="chkVoice" checked> 語音提示</label>
               <button type="button" class="btn-voice-test" data-voice-test>測試聲音 ›</button>
+              <p class="voice-hint">沒聲音？iPhone 請關閉靜音模式、音量開大。</p>
               <details class="voice-test-status" data-voice-status hidden>
                 <summary data-voice-summary>聲音診斷結果</summary>
                 <div class="voice-status-body" data-voice-body role="status"></div>
@@ -780,14 +780,6 @@
       <div class="bottom-inner">
         <button class="btn btn-sync" id="btnSyncStart" type="button">開啟鏡頭開始</button>
         <p class="privacy-line" id="privacyLine">影像只在手機上處理，不上傳；按下才開鏡頭。</p>
-        <div class="voice-test-row" id="voiceTestRow">
-          <button type="button" class="btn-voice-test" data-voice-test>測試聲音 ›</button>
-          <p class="voice-hint">沒聲音？iPhone 請關閉靜音模式、音量開大。</p>
-          <details class="voice-test-status" data-voice-status hidden>
-            <summary data-voice-summary>聲音診斷結果</summary>
-            <div class="voice-status-body" data-voice-body role="status"></div>
-          </details>
-        </div>
         <div class="bottom-row" id="bottomRow" hidden>
           <button class="btn btn-primary" id="btnStart" type="button" disabled hidden>開始測驗</button>
           <button class="btn btn-stop" id="btnStop" type="button" hidden>停下來</button>
@@ -1721,10 +1713,6 @@
     if(isPhoneMode()){
       $("btnSyncStart").hidden = source!=="none";
       $("privacyLine").hidden = source!=="none";
-      /* phone stays in hand until the countdown, so the sound check
-         stays reachable right up to 開始準備; camera hides it once
-         the person walks away from the phone */
-      $("voiceTestRow").hidden = phase==="countdown"||phase==="running";
       $("bottomRow").hidden = source==="none";
       $("btnBackBar").hidden = phase!=="done";
       $("metricsCard").hidden = !(phase==="running"||phase==="done"||
@@ -1747,7 +1735,6 @@
        on, 再測一次／回清單 after a result, metrics while measuring */
     $("btnSyncStart").hidden = source!=="none";
     $("privacyLine").hidden = source!=="none";
-    $("voiceTestRow").hidden = source!=="none";
     $("bottomRow").hidden = source==="none";
     $("btnBackBar").hidden = phase!=="done";
     $("metricsCard").hidden = !(phase==="running"||phase==="waiting"||
@@ -2147,7 +2134,7 @@
     $("phoneSetup").hidden=!phone;
     $("gaitDistField").hidden=!(mode==="gait"||mode==="carry");
     if(phone){
-      var phoneCommon="手機音量開大、iPhone 側邊靜音開關關閉、不要鎖螢幕；先按下方「測試聲音」確認聽得到，再按「開始準備」把手機放進褲子口袋固定好，";
+      var phoneCommon="手機音量開大、iPhone 側邊靜音開關關閉、不要鎖螢幕；先展開「做法與安全提醒」按「測試聲音」確認聽得到，再按「開始準備」把手機放進褲子口袋固定好，";
       $("phoneSetupText").textContent =
         mode==="tug" ? "椅子靠牆、往前量 3 公尺做記號、走道淨空。"+phoneCommon+"坐回椅子，聽語音開始。"
         : mode==="walking" ? "找一段淨空平路，可以來回走。"+phoneCommon+"站到起點，聽語音出發走 1 分鐘。"
