@@ -351,10 +351,11 @@
   .bottom-inner{max-width:1180px;margin:0 auto;
     padding:12px 18px calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   .bottom-bar .btn-sync{width:100%;min-height:66px;font-size:22px}
-  .privacy-line{margin:8px 0 0;text-align:center;color:var(--muted);font-size:14.5px}
-  /* voice check lives only inside 「做法與安全提醒」 (test button +
-     iPhone silent-mode reminder + diagnostic details), not under the
-     bottom start button. The four-step diagnostic explanation and
+  /* the privacy line and voice check live only inside
+     「做法與安全提醒」, not under the bottom start button: the bottom
+     bar carries the action alone. First-open privacy page and the home
+     「隱私說明」 entry still carry the full explanation. The four-step
+     diagnostic explanation and
      result stay hidden until the button is tapped, then live in a
      collapsible details box (auto-collapsed to its summary line when
      the diagnostic finishes) so they never take over the screen. */
@@ -362,6 +363,9 @@
     border-radius:999px;padding:6px 16px;font-size:16px;font-weight:900;min-height:44px;flex:none}
   .btn-voice-test:active{background:var(--teal-soft)}
   .voice-hint{flex-basis:100%;margin:0;color:var(--muted);font-size:14.5px;line-height:1.45}
+  .privacy-line{flex-basis:100%;margin:0;background:var(--teal-soft);border-radius:12px;
+    padding:8px 14px;font-size:15.5px;line-height:1.55}
+  .privacy-line strong{color:var(--teal)}
   .voice-test-status{flex-basis:100%;margin:0;background:var(--amber-soft);border-radius:12px;
     padding:8px 14px;font-size:15px;font-weight:700;line-height:1.6}
   .voice-test-status summary{cursor:pointer}
@@ -369,7 +373,7 @@
   .btn-voice-test[disabled]{opacity:.5;cursor:wait}
   .bottom-row{display:flex;gap:10px}
   .bottom-row .btn{flex:1}
-  body.has-bottom-bar .wrap{padding-bottom:180px}
+  body.has-bottom-bar .wrap{padding-bottom:124px}
   /* 即時數據 spans the full screen width under the stage+panel row,
      breaking out of the 1180px wrap while keeping its 18px side gutter */
   .metrics-card{grid-column:1/-1;width:calc(100vw - 36px);margin-left:calc(50% - 50vw + 18px)}
@@ -741,6 +745,7 @@
               <label class="toggle"><input type="checkbox" id="chkVoice" checked> 語音提示</label>
               <button type="button" class="btn-voice-test" data-voice-test>測試聲音 ›</button>
               <p class="voice-hint">沒聲音？iPhone 請關閉靜音模式、音量開大。</p>
+              <p class="privacy-line"><strong>隱私：</strong><span id="privacyLine">影像只在手機上處理，不錄製、不上傳</span>。</p>
               <details class="voice-test-status" data-voice-status hidden>
                 <summary data-voice-summary>聲音診斷結果</summary>
                 <div class="voice-status-body" data-voice-body role="status"></div>
@@ -779,7 +784,6 @@
     <div class="bottom-bar" id="bottomBar" hidden>
       <div class="bottom-inner">
         <button class="btn btn-sync" id="btnSyncStart" type="button">開啟鏡頭開始</button>
-        <p class="privacy-line" id="privacyLine">影像只在手機上處理，不上傳；按下才開鏡頭。</p>
         <div class="bottom-row" id="bottomRow" hidden>
           <button class="btn btn-primary" id="btnStart" type="button" disabled hidden>開始測驗</button>
           <button class="btn btn-stop" id="btnStop" type="button" hidden>停下來</button>
@@ -1712,7 +1716,6 @@
   function refreshStatus(){
     if(isPhoneMode()){
       $("btnSyncStart").hidden = source!=="none";
-      $("privacyLine").hidden = source!=="none";
       $("bottomRow").hidden = source==="none";
       $("btnBackBar").hidden = phase!=="done";
       $("metricsCard").hidden = !(phase==="running"||phase==="done"||
@@ -1734,7 +1737,6 @@
        content: 開啟鏡頭開始 before the camera, start/stop once it is
        on, 再測一次／回清單 after a result, metrics while measuring */
     $("btnSyncStart").hidden = source!=="none";
-    $("privacyLine").hidden = source!=="none";
     $("bottomRow").hidden = source==="none";
     $("btnBackBar").hidden = phase!=="done";
     $("metricsCard").hidden = !(phase==="running"||phase==="waiting"||
@@ -2159,8 +2161,8 @@
     if(stageIcon) stageIcon.style.display="";
     $("btnSyncStart").textContent=phone?"開啟手機感測開始":"開啟鏡頭開始";
     $("privacyLine").textContent=phone
-      ? "感測資料只在手機上處理，不上傳；不用開鏡頭，按下才讀感測器。"
-      : "影像只在手機上處理，不上傳；按下才開鏡頭。";
+      ? "感測資料只在手機上處理，不上傳"
+      : "影像只在手機上處理，不錄製、不上傳";
     refreshStatus();
   }
 
