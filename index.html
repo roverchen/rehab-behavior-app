@@ -527,11 +527,11 @@
   <!-- ===== view 1: catalog, pick this session's item ===== -->
   <main id="viewCatalog">
     <section class="catalog" aria-label="復健行為逐項分析">
-      <h2 class="section-label" id="readyLabel">現在可以測（12 項）</h2>
+      <h2 class="section-label" id="readyLabel">現在可以測（15 項）</h2>
       <h3 class="sensor-label">鏡頭量測（10 項）</h3>
       <p class="sensor-note">原地做的動作，手機放桌上拍全身。</p>
       <div class="ready-list" id="readyList"></div>
-      <h3 class="sensor-label">手機放口袋量測（2 項）</h3>
+      <h3 class="sensor-label">手機放口袋量測（5 項）</h3>
       <p class="sensor-note">起身、走路、轉身這類會走出鏡頭畫面的項目，改用手機內建的加速度與陀螺儀感測器，不用開鏡頭、不用另外買穿戴裝置。</p>
       <div class="ready-list" id="phoneList"></div>
       <section class="card session-card" id="sessionCard" aria-label="我的紀錄">
@@ -560,7 +560,7 @@
       </button>
       <button type="button" class="others-toggle" id="othersToggle" aria-expanded="false" aria-controls="othersBody">
         <span>其他復健項目（規劃中）</span>
-        <span class="others-count" id="othersCount">16 項</span>
+        <span class="others-count" id="othersCount">13 項</span>
         <span class="chev" aria-hidden="true">›</span>
       </button>
       <div class="others-body" id="othersBody" hidden>
@@ -716,6 +716,21 @@
             <ol class="howto" id="howtoGait" hidden>
               <li>量好距離（預設 4 公尺），起點和終點各做一個記號，走道淨空。</li>
               <li>按「開始準備」後，把手機放進褲子口袋，站到起點線後。</li>
+              <li>聽到「開始走」就以平常速度走到終點線停下站穩，會自動結束；不要邊走邊看手機。</li>
+            </ol>
+            <ol class="howto" id="howtoWalking" hidden>
+              <li>找一段淨空的平路，可以來回走；穿防滑鞋。</li>
+              <li>按「開始準備」後，把手機放進褲子口袋（固定好、不要晃），站到起點。</li>
+              <li>聽到「開始走」就以平常速度走 1 分鐘，可以來回走；聽到「時間到」就停下站穩，會自動結束。不要邊走邊看手機。</li>
+            </ol>
+            <ol class="howto" id="howtoTurning" hidden>
+              <li>站在椅子或桌子旁邊，手隨時能扶，腳邊淨空。</li>
+              <li>按「開始準備」後，把手機放進褲子口袋，站穩面向前方。</li>
+              <li>聽到「向右轉」就用小碎步原地向右轉一圈，回到面向前方；站穩休息後，聽到提示再向左轉一圈。不要扭腰硬轉，頭暈就扶著停下。</li>
+            </ol>
+            <ol class="howto" id="howtoCarry" hidden>
+              <li>量好距離（預設 4 公尺），起點和終點各做一個記號，走道淨空；準備一樣輕、掉下去不會碎的物品（例如水杯或購物袋）。</li>
+              <li>按「開始準備」後，把手機放進褲子口袋，雙手拿好物品，站到起點線後。</li>
               <li>聽到「開始走」就以平常速度走到終點線停下站穩，會自動結束；不要邊走邊看手機。</li>
             </ol>
             <div class="safety" id="safetyBox">
@@ -1080,6 +1095,9 @@
     else if(lastResultKind==="march" && march) finishMarch(lastResultCompleted, true);
     else if(lastResultKind==="tug" && phoneTest) finishTug(true);
     else if(lastResultKind==="gait" && phoneTest) finishGait(true);
+    else if(lastResultKind==="walking" && phoneTest) finishWalking(true);
+    else if(lastResultKind==="turning" && phoneTest) finishTurning(true);
+    else if(lastResultKind==="carry" && phoneTest) finishCarry(true);
     updateLatestConclusion();
   }
   function setAgeMode(m){
@@ -2090,7 +2108,13 @@
     tug:{howto:"howtoTug",title:"做法：手機放口袋，起身走 3 公尺轉身回來坐下",unit:"步",clock:"0.0",clockUnit:"已用秒數",
       mainK:"總秒數",midK:"步數",sideK:"轉身秒數（估計）"},
     gait:{howto:"howtoGait",title:"做法：手機放口袋，走完量好的距離",unit:"步",clock:"0.0",clockUnit:"已用秒數",
-      mainK:"步速（公尺／秒）",midK:"步頻（步／分）",sideK:"步數"}
+      mainK:"步速（公尺／秒）",midK:"步頻（步／分）",sideK:"步數"},
+    walking:{howto:"howtoWalking",title:"做法：手機放口袋，平常速度走 1 分鐘",unit:"步",clock:"60.0",clockUnit:"剩下秒數",
+      mainK:"總步數",midK:"步頻（步／分）",sideK:"步伐變異（估計）"},
+    turning:{howto:"howtoTurning",title:"做法：手機放口袋，左右各原地轉一圈",unit:"度",clock:"0.0",clockUnit:"已用秒數",
+      mainK:"右轉秒數",midK:"左轉秒數",sideK:"轉身步數"},
+    carry:{howto:"howtoCarry",title:"做法：手機放口袋，雙手拿物走完量好的距離",unit:"步",clock:"0.0",clockUnit:"已用秒數",
+      mainK:"步速（公尺／秒）",midK:"步頻（步／分）",sideK:"晃動程度（估計）"}
   };
   function setMode(m){
     mode=m; phase="idle";
@@ -2121,13 +2145,20 @@
     var phone=isPhoneMode();
     stage.classList.toggle("phone-stage",phone);
     $("phoneSetup").hidden=!phone;
-    $("gaitDistField").hidden=mode!=="gait";
+    $("gaitDistField").hidden=!(mode==="gait"||mode==="carry");
     if(phone){
-      $("phoneSetupText").textContent = mode==="tug"
-        ? "椅子靠牆、往前量 3 公尺做記號、走道淨空。手機音量開大、iPhone 側邊靜音開關關閉、不要鎖螢幕；先按下方「測試聲音」確認聽得到，再按「開始準備」把手機放進褲子口袋固定好，坐回椅子，聽語音開始。"
-        : "先量好距離、起點終點做記號、走道淨空。手機音量開大、iPhone 側邊靜音開關關閉、不要鎖螢幕；先按下方「測試聲音」確認聽得到，再按「開始準備」把手機放進褲子口袋固定好，站到起點，聽語音出發。";
-      $("stageEmptyText").textContent = mode==="tug"
-        ? "這一項不用鏡頭：手機放口袋，感測器量起身、走路、轉身、坐下。坐穩不動會自動結束，語音和震動會告訴你完成；沒結束就拿出手機按「停下來」。"
+      var phoneCommon="手機音量開大、iPhone 側邊靜音開關關閉、不要鎖螢幕；先按下方「測試聲音」確認聽得到，再按「開始準備」把手機放進褲子口袋固定好，";
+      $("phoneSetupText").textContent =
+        mode==="tug" ? "椅子靠牆、往前量 3 公尺做記號、走道淨空。"+phoneCommon+"坐回椅子，聽語音開始。"
+        : mode==="walking" ? "找一段淨空平路，可以來回走。"+phoneCommon+"站到起點，聽語音出發走 1 分鐘。"
+        : mode==="turning" ? "站在椅子或桌子旁邊，手隨時能扶。"+phoneCommon+"站穩面向前方，聽語音先向右轉一圈、再向左轉一圈。"
+        : mode==="carry" ? "先量好距離、起點終點做記號、走道淨空，準備一樣輕且不會碎的物品。"+phoneCommon+"雙手拿好物品站到起點，聽語音出發。"
+        : "先量好距離、起點終點做記號、走道淨空。"+phoneCommon+"站到起點，聽語音出發。";
+      $("stageEmptyText").textContent =
+        mode==="tug" ? "這一項不用鏡頭：手機放口袋，感測器量起身、走路、轉身、坐下。坐穩不動會自動結束，語音和震動會告訴你完成；沒結束就拿出手機按「停下來」。"
+        : mode==="walking" ? "這一項不用鏡頭：手機放口袋，感測器數 1 分鐘的步數和步頻。時間到語音會叫你停下，站穩後自動結束。"
+        : mode==="turning" ? "這一項不用鏡頭：手機放口袋，陀螺儀累積轉身角度。先向右轉一圈、再向左轉一圈，語音會一步步引導。"
+        : mode==="carry" ? "這一項不用鏡頭：手機放口袋，感測器數步伐、時間和晃動。雙手拿物走到終點停下站穩會自動結束。"
         : "這一項不用鏡頭：手機放口袋，感測器數步伐和時間，換算步速。走到終點停下站穩會自動結束。";
       $("signalText").textContent="感測器還沒開啟。按下下方按鈕後，晃一下手機，這條 bar 會跟著動，就表示收得到訊號。";
       $("signalBar").style.width="0";
@@ -3491,8 +3522,8 @@
       }
     };
   }
-  /* one phone test: tug (stand-walk-turn-walk-sit) or gait (walk a set
-     distance). Feed motion samples from the countdown on (still samples
+  /* one phone test: tug (stand-walk-turn-walk-sit), gait/carry (walk a
+     set distance), walking (1 minute), turning (360 each way). Feed motion samples from the countdown on (still samples
      calibrate gyro bias), call begin() at the voice "go", tick() for
      timeouts. Phase times are estimates from steps/yaw; total time and
      step count are the primary measures. */
@@ -3501,7 +3532,9 @@
     var st={kind:kind,phase:"calibrating",steps:0,stepTimes:[],goAt:0,
       startAt:0,endAt:0,standAt:0,firstStepAt:0,turnStartAt:0,turnEndAt:0,
       turnSource:null,yaw:0,returnSteps:0,finished:false,completed:false,
-      reason:null,endMethod:null,lastDyn:0,lastFeedAt:0,stillSince:null,sawGyro:false};
+      reason:null,endMethod:null,lastDyn:0,lastFeedAt:0,stillSince:null,sawGyro:false,
+      timeUpAt:0,swaySq:0,swayN:0,turns:[],segStartAt:0,segArmAt:0,
+      segYaw:0,segSteps:0,rightDoneAt:0,promptLeftAt:0,wrongDirAt:0};
     var biasSum=0,biasN=0,prevStepAt=0,lastYawT=0;
     function finish(endAt,completed,reason,method){
       if(st.finished) return;
@@ -3514,10 +3547,33 @@
       var s=xs.slice().sort(function(a,b){return a-b;});
       return s[Math.floor(s.length/2)];
     }
+    /* turning: right first, then left. Yaw projected onto up is
+       negative turning right (clockwise from above), positive left,
+       whichever way the phone faces in the pocket. */
+    function turnDir(){ return st.turns.length===0?"right":"left"; }
+    function turnSign(){ return turnDir()==="right"?-1:1; }
+    function turnProgress(){ return st.segYaw*turnSign(); }
+    function closeTurn(now,full){
+      st.turns.push({dir:turnDir(),
+        secs:st.segStartAt?Math.max(0,(now-st.segStartAt)/1000):0,
+        steps:st.segSteps,yaw:Math.round(turnProgress()),full:!!full});
+      st.segStartAt=0; st.segYaw=0; st.segSteps=0;
+      if(st.turns.length===1){
+        st.rightDoneAt=now; st.phase="turn-rest";
+      }else{
+        var both=st.turns[0].full&&st.turns[1].full;
+        finish(now,both,both?null:"turn-not-full",
+          full?"auto":"still-fallback");
+      }
+    }
+    function armLeft(now){
+      st.phase="turn-left-wait"; st.segArmAt=now;
+      st.segStartAt=0; st.segYaw=0; st.segSteps=0; st.promptLeftAt=now;
+    }
     function checkFinish(now,r){
       if(r.stillSince==null) return;
       var stillMs=now-r.stillSince;
-      if(kind==="gait"){
+      if(kind==="gait"||kind==="carry"){
         if(st.startAt && st.steps>=3 && stillMs>=1800){
           var iv=[]; for(var i=1;i<st.stepTimes.length;i++)
             iv.push(st.stepTimes[i]-st.stepTimes[i-1]);
@@ -3527,6 +3583,24 @@
           finish(r.stillSince,false,"too-few-steps","still-fallback");
         }else if(st.startAt && st.steps===0 && stillMs>=5000){
           finish(r.stillSince,false,"no-steps","still-fallback");
+        }
+      }else if(kind==="walking"){
+        /* time-up is the normal end: stop, stand still, done. Stopping
+           early and standing still also ends it (incomplete) instead
+           of hanging; brief pauses to turn around stay under 5s. */
+        if(st.timeUpAt && stillMs>=1500)
+          finish(st.timeUpAt,st.steps>=10,
+            st.steps>=10?null:"too-few-steps","time-up");
+        else if(st.startAt && !st.timeUpAt && st.steps>0 &&
+                now-st.startAt>=10000 && stillMs>=5000)
+          finish(r.stillSince,false,"stopped-early","still-fallback");
+        else if(st.startAt && st.steps===0 && stillMs>=5000)
+          finish(r.stillSince,false,"no-steps","still-fallback");
+      }else if(kind==="turning"){
+        if(st.phase==="turn-rest" && stillMs>=1500) armLeft(now);
+        else if(st.segStartAt && stillMs>=5000){
+          if(!st.sawGyro) finish(now,false,"no-gyro","still-fallback");
+          else closeTurn(r.stillSince,false);
         }
       }else{
         /* layered finish, strictest first. The old single condition
@@ -3551,9 +3625,19 @@
       state:function(){ return st; },
       begin:function(now){
         st.goAt=now;
-        st.phase=(kind==="tug")?"stand-wait":"walk-wait";
+        if(kind==="tug") st.phase="stand-wait";
+        else if(kind==="turning"){
+          st.phase="turn-right-wait"; st.segArmAt=now;
+        }else st.phase="walk-wait";
       },
-      manualStop:function(now){ finish(now,false,"manual","manual"); },
+      manualStop:function(now){
+        /* walking past the minute already measured the full minute,
+           so a manual stop while waiting to stand still still counts */
+        if(kind==="walking" && st.timeUpAt)
+          finish(st.timeUpAt,st.steps>=10,
+            st.steps>=10?null:"too-few-steps","manual");
+        else finish(now,false,"manual","manual");
+      },
       tick:function(now){
         if(st.finished || st.phase==="calibrating") return st;
         if(st.lastFeedAt && now-st.lastFeedAt>4000){
@@ -3564,6 +3648,23 @@
              wondering whether it ended */
           if(now-st.goAt>45000) finish(now,false,"timeout","timeout");
           else if(!st.standAt && now-st.goAt>20000) finish(now,false,"no-movement","no-movement");
+        }else if(kind==="walking"){
+          if(!st.startAt && now-st.goAt>20000) finish(now,false,"no-movement","no-movement");
+          else if(st.startAt && !st.timeUpAt && now-st.startAt>=60000){
+            st.timeUpAt=st.startAt+60000; st.phase="stop-wait";
+          }
+          else if(st.timeUpAt && now-st.timeUpAt>15000)
+            finish(st.timeUpAt,st.steps>=10,
+              st.steps>=10?null:"too-few-steps","time-up");
+        }else if(kind==="turning"){
+          if(now-st.goAt>90000) finish(now,false,"timeout","timeout");
+          else if(st.phase==="turn-rest" && now-st.rightDoneAt>8000)
+            armLeft(now);
+          else if(st.segStartAt && now-st.segStartAt>30000)
+            closeTurn(now,false);
+          else if(!st.segStartAt && st.segArmAt && now-st.segArmAt>25000)
+            finish(now,false,st.turns.length?"turn-not-full":"no-movement",
+              st.turns.length?"timeout":"no-movement");
         }else{
           if(!st.startAt && now-st.goAt>20000) finish(now,false,"no-movement","no-movement");
           else if(st.startAt && now-st.startAt>60000) finish(now,false,"timeout","timeout");
@@ -3583,6 +3684,22 @@
         }
         var yawRate=(r.yawRate==null)?null:r.yawRate-(biasN?biasSum/biasN:0);
         if(yawRate!=null) st.sawGyro=true;
+        if(kind==="turning"){
+          var inSeg=st.phase==="turn-right-wait"||st.phase==="turn-left-wait"||
+                    st.phase==="turn-right"||st.phase==="turn-left";
+          if(inSeg && !st.segStartAt &&
+             (r.onset || (yawRate!=null && Math.abs(yawRate)>30))){
+            st.segStartAt=r.onset||now;
+            st.phase=turnDir()==="right"?"turn-right":"turn-left";
+          }
+          if(inSeg && st.segStartAt && yawRate!=null && lastYawT){
+            var dt2=(now-lastYawT)/1000;
+            if(dt2>0 && dt2<0.5) st.segYaw+=yawRate*dt2;
+            if(turnProgress()<-90 && st.wrongDirAt<st.segStartAt)
+              st.wrongDirAt=now;
+            if(turnProgress()>=330) closeTurn(now,true);
+          }
+        }
         if(kind==="tug" && st.firstStepAt && !st.turnEndAt &&
            yawRate!=null && lastYawT){
           var dt=(now-lastYawT)/1000;
@@ -3597,9 +3714,19 @@
         lastYawT=now;
         if(r.onset){
           if(kind==="tug" && !st.standAt){ st.standAt=r.onset; st.phase="stand"; }
-          if(kind==="gait" && !st.startAt){ st.startAt=r.onset; st.phase="walk"; }
+          if(kind!=="tug" && kind!=="turning" && !st.startAt){
+            st.startAt=r.onset; st.phase="walk";
+          }
         }
-        if(r.stepAt){
+        if(kind==="carry" && st.startAt){
+          st.swaySq+=r.dyn*r.dyn; st.swayN++;
+        }
+        if(kind==="walking" && st.startAt && !st.timeUpAt &&
+           now-st.startAt>=60000){
+          st.timeUpAt=st.startAt+60000; st.phase="stop-wait";
+        }
+        if(r.stepAt && !(kind==="walking" && st.timeUpAt &&
+                         r.stepAt>st.timeUpAt)){
           var standBurst=(kind==="tug" && st.standAt &&
                           r.stepAt-st.standAt<900);
           if(!standBurst){
@@ -3612,6 +3739,7 @@
               st.turnSource="pause"; st.phase="return";
             }
             st.steps++; st.stepTimes.push(r.stepAt); prevStepAt=r.stepAt;
+            if(kind==="turning" && st.segStartAt) st.segSteps++;
             if(kind==="tug"){
               if(!st.firstStepAt){
                 st.firstStepAt=r.stepAt;
@@ -3624,7 +3752,7 @@
             }
           }
         }
-        checkFinish(now,r);
+        if(!st.finished) checkFinish(now,r);
         return st;
       }
     };
@@ -3645,7 +3773,12 @@
   var motionListening=false, motionValid=false, lastMotionAt=0;
   var lastSignalUi=0, phoneDist=4, phonePhaseShown="";
   var phoneSpokeReturn=false, phoneSpokeStill=false;
-  function isPhoneMode(){ return mode==="tug" || mode==="gait"; }
+  var phoneSpokeHalf=false, phoneSpokeTimeUp=false;
+  var phoneSpokeRightDone=0, phoneSpokeLeft=0, phoneSpokeWrong=0;
+  function isPhoneMode(){
+    return mode==="tug"||mode==="gait"||mode==="walking"||
+           mode==="turning"||mode==="carry";
+  }
   function vibrate(pattern){
     try{ if(navigator.vibrate) navigator.vibrate(pattern); }catch(e){}
   }
@@ -3663,14 +3796,23 @@
   function phonePhaseLabel(ph){
     return {"stand-wait":"準備起身","stand":"起身中","out":"走出去",
       "turn":"轉身中","return":"走回來","walk-wait":"準備走","walk":"走路中",
+      "stop-wait":"時間到，停下站穩","turn-right-wait":"準備向右轉",
+      "turn-right":"向右轉中","turn-rest":"右轉完成，休息一下",
+      "turn-left-wait":"準備向左轉","turn-left":"向左轉中",
       "calibrating":"準備中","done":"完成"}[ph]||"量測中";
   }
   function renderPhonePhases(ph){
     var box=$("phonePhases");
     var steps=(mode==="tug")
       ? [["stand","起身"],["out","走出去"],["turn","轉身"],["return","走回來"],["done","坐下完成"]]
+      : (mode==="walking")
+      ? [["walk-wait","準備"],["walk","走路中"],["stop-wait","停下站穩"],["done","完成"]]
+      : (mode==="turning")
+      ? [["turn-right","向右轉一圈"],["turn-rest","休息"],["turn-left","向左轉一圈"],["done","完成"]]
       : [["walk-wait","準備"],["walk","走路中"],["done","完成"]];
-    var cur=(ph==="stand-wait")?"stand":ph;
+    var cur=(ph==="stand-wait")?"stand":
+            (ph==="turn-right-wait")?"turn-right":
+            (ph==="turn-left-wait")?"turn-left":ph;
     var idx=-1;
     steps.forEach(function(s,i){ if(s[0]===cur) idx=i; });
     if(ph==="calibrating") idx=-1;
@@ -3735,6 +3877,12 @@
           $("signalText").textContent="感測器已連上，晃一下手機，上面的 bar 會跟著動。準備好就按下方「開始準備」，再把手機放進口袋。";
           setCue(mode==="tug"
             ? "感測器已連上。確認 3 公尺記號和椅子都就位，按「開始準備」"
+            : mode==="walking"
+            ? "感測器已連上。確認走道淨空，按「開始準備」"
+            : mode==="turning"
+            ? "感測器已連上。確認旁邊有可扶物，按「開始準備」"
+            : mode==="carry"
+            ? "感測器已連上。確認距離記號和要拿的物品就位，按「開始準備」"
             : "感測器已連上。確認距離記號就位，按「開始準備」");
           refreshStatus();
         }else if(waited>=3000){
@@ -3779,6 +3927,8 @@
     phoneDist=+$("selGaitDist").value||4;
     phoneTest=createPhoneTest(mode);
     phoneSpokeReturn=false; phoneSpokeStill=false;
+    phoneSpokeHalf=false; phoneSpokeTimeUp=false;
+    phoneSpokeRightDone=0; phoneSpokeLeft=0; phoneSpokeWrong=0;
     phase="countdown";
     requestWakeLock();
     var seconds=(mode==="tug")?10:8, n=seconds;
@@ -3788,9 +3938,17 @@
     renderPhonePhases("calibrating");
     setCue(mode==="tug"
       ? "倒數 "+n+" 秒：手機放進口袋，坐回椅子，聽到「開始」再站起來"
-      : "倒數 "+n+" 秒：手機放進口袋，站到起點線後，聽到「開始走」再出發");
+      : mode==="turning"
+      ? "倒數 "+n+" 秒：手機放進口袋，站穩面向前方，聽到「向右轉」再開始轉"
+      : mode==="carry"
+      ? "倒數 "+n+" 秒：手機放進口袋，雙手拿好物品站到起點，聽到「開始走」再出發"
+      : "倒數 "+n+" 秒：手機放進口袋，站到起點，聽到「開始走」再出發");
     speak(mode==="tug"
       ? seconds+"秒後開始。請把手機放進褲子口袋，坐好，聽到開始再站起來"
+      : mode==="turning"
+      ? seconds+"秒後開始。請把手機放進褲子口袋，站穩面向前方，旁邊要有可以扶的東西，聽到向右轉再開始"
+      : mode==="carry"
+      ? seconds+"秒後開始。請把手機放進褲子口袋，雙手拿好物品，站到起點，聽到開始走再出發"
       : seconds+"秒後開始。請把手機放進褲子口袋，站到起點，聽到開始走再出發");
     refreshStatus();
     phoneCdIv=setInterval(function(){
@@ -3805,9 +3963,12 @@
         phase="running";
         phoneTest.begin(performance.now());
         vibrate(200);
-        speak(mode==="tug"?"開始":"開始走");
+        speak(mode==="tug"?"開始":mode==="turning"?"向右轉，用小碎步慢慢轉一圈":"開始走");
         setCue(mode==="tug"?"開始！站起來，走到記號、轉身、走回來坐下"
-                          :"開始走！以平常速度走到終點線停下");
+               :mode==="turning"?"向右轉！用小碎步原地轉一圈，回到面向前方"
+               :mode==="walking"?"開始走！平常速度走 1 分鐘，可以來回走"
+               :mode==="carry"?"開始走！雙手拿好物品，以平常速度走到終點線停下"
+               :"開始走！以平常速度走到終點線停下");
         renderPhonePhases(phoneTest.state().phase);
         phoneTickIv=setInterval(function(){
           if(!phoneTest) return;
@@ -3827,22 +3988,64 @@
     speak("已取消");
     refreshStatus();
   }
+  function stepIntervalCv(st){
+    /* step-time variability (estimate): CV of intervals, pauses for
+       turning around excluded so they do not inflate it */
+    var iv=[];
+    for(var i=1;i<st.stepTimes.length;i++){
+      var d=st.stepTimes[i]-st.stepTimes[i-1];
+      if(d>=300 && d<=2000) iv.push(d);
+    }
+    if(iv.length<10) return null;
+    var mean=iv.reduce(function(a,b){return a+b;},0)/iv.length;
+    var sd=Math.sqrt(iv.reduce(function(a,b){
+      return a+(b-mean)*(b-mean);},0)/iv.length);
+    return mean?sd/mean*100:null;
+  }
+  function swayRms(st){
+    return st.swayN?Math.sqrt(st.swaySq/st.swayN):0;
+  }
   function updatePhoneLive(st,now){
-    hudNum.textContent=st.steps;
     var elapsed=0;
     if(mode==="tug" && st.goAt) elapsed=Math.max(0,(now-st.goAt)/1000);
-    if(mode==="gait" && st.startAt) elapsed=Math.max(0,(now-st.startAt)/1000);
-    hudClock.textContent=elapsed.toFixed(1);
+    if((mode==="gait"||mode==="carry"||mode==="walking") && st.startAt)
+      elapsed=Math.max(0,(now-st.startAt)/1000);
+    if(mode==="turning" && st.goAt) elapsed=Math.max(0,(now-st.goAt)/1000);
     if(st.phase!==phonePhaseShown) renderPhonePhases(st.phase);
-    if(mode==="tug"){
-      $("mMain").textContent=elapsed?elapsed.toFixed(1):"–";
-      $("mMid").textContent=st.steps;
-      $("mSide").textContent=phonePhaseLabel(st.phase);
-    }else{
-      $("mMain").textContent=(st.startAt&&elapsed>1)
-        ? (phoneDist/elapsed).toFixed(2):"–";
-      $("mMid").textContent=cadenceOf(st)||"–";
+    if(mode==="turning"){
+      var prog=st.turns.length>=2?360:
+        Math.max(0,Math.min(360,Math.round(
+          st.segYaw*(st.turns.length===0?-1:1))));
+      hudNum.textContent=prog;
+      hudClock.textContent=elapsed.toFixed(1);
+      var rt=st.turns[0], lt=st.turns[1];
+      $("mMain").textContent=rt?rt.secs.toFixed(1):
+        (st.segStartAt?((now-st.segStartAt)/1000).toFixed(1):"–");
+      $("mMid").textContent=lt?lt.secs.toFixed(1):
+        (rt&&st.segStartAt?((now-st.segStartAt)/1000).toFixed(1):"–");
       $("mSide").textContent=st.steps;
+    }else if(mode==="walking"){
+      hudNum.textContent=st.steps;
+      hudClock.textContent=Math.max(0,60-elapsed).toFixed(1);
+      $("mMain").textContent=st.steps;
+      $("mMid").textContent=elapsed>5
+        ? Math.round(st.steps/Math.min(elapsed,60)*60):"–";
+      var cv=stepIntervalCv(st);
+      $("mSide").textContent=cv==null?"–":cv.toFixed(1)+"%";
+    }else{
+      hudNum.textContent=st.steps;
+      hudClock.textContent=elapsed.toFixed(1);
+      if(mode==="tug"){
+        $("mMain").textContent=elapsed?elapsed.toFixed(1):"–";
+        $("mMid").textContent=st.steps;
+        $("mSide").textContent=phonePhaseLabel(st.phase);
+      }else{
+        $("mMain").textContent=(st.startAt&&elapsed>1)
+          ? (phoneDist/elapsed).toFixed(2):"–";
+        $("mMid").textContent=cadenceOf(st)||"–";
+        $("mSide").textContent=mode==="carry"
+          ? (swayRms(st)?swayRms(st).toFixed(1):"–") : st.steps;
+      }
     }
     /* pocket voice cues: the screen is not visible, so say when the
        return leg is detected, and reassure while stillness is
@@ -3851,10 +4054,39 @@
       phoneSpokeReturn=true;
       speak("走回來坐下，坐穩不動");
     }
+    if(mode==="walking" && st.startAt && !phoneSpokeHalf &&
+       elapsed>=30 && !st.timeUpAt){
+      phoneSpokeHalf=true;
+      speak("還剩三十秒，繼續走");
+    }
+    if(mode==="walking" && st.timeUpAt && !phoneSpokeTimeUp){
+      phoneSpokeTimeUp=true;
+      speak("時間到，請停下站穩");
+      setCue("時間到！停下站穩，馬上完成");
+    }
+    if(mode==="turning"){
+      if(st.rightDoneAt && phoneSpokeRightDone!==st.rightDoneAt){
+        phoneSpokeRightDone=st.rightDoneAt;
+        speak(st.turns[0]&&st.turns[0].full
+          ? "右轉完成，站穩休息一下" : "先停下站穩休息一下");
+        setCue("右轉這一邊結束，站穩休息，聽提示再向左轉");
+      }
+      if(st.promptLeftAt && phoneSpokeLeft!==st.promptLeftAt){
+        phoneSpokeLeft=st.promptLeftAt;
+        speak("現在向左轉，用小碎步慢慢轉一圈");
+        setCue("向左轉！用小碎步原地轉一圈，回到面向前方");
+      }
+      if(st.wrongDirAt && phoneSpokeWrong!==st.wrongDirAt){
+        phoneSpokeWrong=st.wrongDirAt;
+        speak(st.turns.length===0
+          ? "方向反了，請向右轉" : "方向反了，請向左轉");
+      }
+    }
     if(!st.stillSince) phoneSpokeStill=false;
     else if(!phoneSpokeStill && now-st.stillSince>=1800 &&
         ((mode==="tug" && st.standAt && (st.turnEndAt||st.steps>=7)) ||
-         (mode==="gait" && st.startAt && st.steps>=3))){
+         ((mode==="gait"||mode==="carry") && st.startAt && st.steps>=3) ||
+         (mode==="walking" && st.timeUpAt))){
       phoneSpokeStill=true;
       speak(mode==="tug"?"坐穩保持不動，馬上完成":"站穩保持不動，馬上完成");
     }
@@ -3871,11 +4103,16 @@
     phase="done"; releaseWakeLock();
     vibrate([200,100,200]);
     if(mode==="tug") finishTug(false);
+    else if(mode==="walking") finishWalking(false);
+    else if(mode==="turning") finishTurning(false);
+    else if(mode==="carry") finishCarry(false);
     else finishGait(false);
     refreshStatus();
   }
   function phoneEndMethodText(st){
-    return {"auto":mode==="tug"?"自動偵測坐下結束":"自動偵測停下結束",
+    return {"auto":mode==="tug"?"自動偵測坐下結束"
+        :mode==="turning"?"自動偵測轉滿一圈結束":"自動偵測停下結束",
+      "time-up":"時間到、停下站穩後自動結束",
       "still-fallback":mode==="tug"
         ?"靜止備援結束（坐穩不動滿一段時間自動停）"
         :"靜止備援結束（站穩不動滿一段時間自動停）",
@@ -3889,8 +4126,11 @@
       "turn-not-detected":"沒偵測到轉身（手機可能在口袋裡晃動，或沒有走到記號就回頭）",
       "too-few-return-steps":"回程步數太少，沒確認走回椅子坐下",
       "too-few-steps":"數到的步數太少",
-      "no-steps":"有起身但沒數到步伐",
-      "no-movement":"一直沒偵測到起身或走路的動作",
+      "no-steps":"有動作但沒數到步伐",
+      "stopped-early":"還沒走滿 1 分鐘就停下來了",
+      "turn-not-full":"有一邊沒有轉滿一圈（或轉到一半停下）",
+      "no-gyro":"這支手機沒有傳回陀螺儀訊號，量不到轉身角度",
+      "no-movement":"一直沒偵測到動作",
       "sensor-gap":"感測訊號中斷了（螢幕鎖定或瀏覽器把頁面暫停）",
       "timeout":"時間太久，先停在這裡"}[reason]||"這次沒有量完整";
   }
@@ -4024,6 +4264,211 @@
     if(completed||st.steps>0)
       addHistory(completed?"步行速度 "+phoneDist+" 公尺":"步行速度（未量完整）",
         speed.toFixed(2)+" 公尺／秒・"+st.steps+" 步","gaitspeed",speed,
+        phoneDist+" 公尺",completed,"phone");
+    renderItemHistory(); renderSession();
+  }
+
+  /* shared second layer for phone items without age norms: a general
+     practice target, labelled as such, never an age norm */
+  function phoneTargetLayer(ready,p,completed,verdict,vClass,advice,retryText){
+    if(!ready) return setupPromptLayer("同齡對照");
+    if(!completed)
+      return '<div class="layer"><h3>同齡對照（一般練習目標）</h3>'+
+        '<p>未量完整，不做判定<span class="verdict none">不判定</span></p><p>'+
+        retryText+'</p>'+clampedNote(p)+'</div>';
+    return '<div class="layer"><h3>同齡對照（一般練習目標）</h3><p>'+
+      (p.clamped?p.outLabel+"，超出 65–79 歲常模範圍，借用 "+p.bandLabel+" 說明。"
+                :"你是 "+p.bandLabel+"。")+
+      '這一項目前沒有男女分開的同齡常模，這一層用一般練習目標對照，不是年齡常模'+
+      '<span class="verdict '+vClass+'">'+verdict+'</span></p><p>'+advice+'</p></div>';
+  }
+  function finishWalking(rerender){
+    var st=phoneTest.state(), ready=hasAgeProfile();
+    var dur=st.startAt?Math.min(60,Math.max(0,
+      ((st.timeUpAt||st.endAt)-st.startAt)/1000)):0;
+    var cad=dur>5?Math.round(st.steps/dur*60):0;
+    var cv=stepIntervalCv(st);
+    var completed=st.completed;
+    hudClock.textContent=Math.max(0,60-dur).toFixed(1);
+    hudNum.textContent=st.steps;
+    $("mMain").textContent=st.steps;
+    $("mMid").textContent=cad||"–";
+    $("mSide").textContent=cv==null?"–":cv.toFixed(1)+"%";
+    var p=ready?profile():null, verdict, vClass, advice;
+    if(cad>=100){ verdict="達到練習目標"; vClass="high";
+      advice="走滿 1 分鐘、步頻每分鐘 100 步以上，是一般練習目標。維持散步習慣，之後可以慢慢拉長到連續走 10 分鐘再測。"; }
+    else if(cad>=80){ verdict="接近練習目標"; vClass="near";
+      advice="已經能持續走滿 1 分鐘。練習時把步子稍微加快一點點、或把散步時間拉長，幾週後再測步頻。"; }
+    else { verdict="還在起步階段"; vClass="low";
+      advice="先求走得穩、走得久：每天分段散步，每段幾分鐘，速度以能說話但微喘為準；若走路明顯不穩或容易喘，建議和醫師或物理治療師討論。"; }
+    var box=$("result");
+    box.className="result show "+(!ready?"neutral":
+      !completed||vClass==="low"?"watch":"good");
+    var html='<p class="headline"><span class="phone-tag">手機感測</span>'+
+      (completed?"1 分鐘走了 "+st.steps+" 步，步頻約每分鐘 "+cad+" 步"
+                :"未量完整：走了 "+dur.toFixed(0)+" 秒、"+st.steps+" 步")+'</p>';
+    html+='<div class="layer"><h3>原始量測</h3><p>走路時間約 '+dur.toFixed(0)+
+      ' 秒、共 '+st.steps+' 步'+(cad?'、步頻約每分鐘 '+cad+' 步':'')+
+      (cv==null?'':'、步伐間隔變異約 '+cv.toFixed(1)+'%（估計，數字越小步伐越規律；來回轉身的停頓已排除）')+
+      '。結束方式是'+phoneEndMethodText(st)+'。'+
+      (completed?"":"這次"+phoneReasonText(st.reason)+"，所以不做判定。")+
+      '手機放口袋數步，步數和步頻是主要數字，變異是感測推估。</p></div>';
+    html+=phoneTargetLayer(ready,p,completed,verdict,vClass,advice,
+      phoneReasonText(st.reason)+'。確認手機在口袋固定好、螢幕不要鎖、走滿 1 分鐘聽到「時間到」再停，重新測一次。');
+    var trend;
+    if(!completed)
+      trend="未量完整的結果會列入紀錄並標示，但不進個人趨勢；走滿 1 分鐘才跟自己比。";
+    else{
+      if(!rerender) lastTrend=trendText("walking",st.steps,"步",null,true);
+      trend=lastTrend;
+    }
+    html+='<div class="layer"><h3>個人趨勢</h3><p>'+trend+'</p></div>';
+    box.innerHTML=html;
+    if(rerender) return;
+    lastResultKind="walking"; lastResultCompleted=completed;
+    speak(completed?"完成，一分鐘走了"+st.steps+"步，請拿出手機看結果"
+                   :"這次沒有量完整，請拿出手機看說明");
+    setCue(completed?"完成！拿出手機看結果，測完回清單選下一項"
+                     :"未量完整，看下方說明後再測一次",!completed);
+    if(completed||st.steps>0)
+      addHistory(completed?"平地行走 1 分鐘":"平地行走（未量完整）",
+        st.steps+" 步・步頻 "+cad+" 步／分","walking",st.steps,null,
+        completed,"phone");
+    renderItemHistory(); renderSession();
+  }
+  function finishTurning(rerender){
+    var st=phoneTest.state(), ready=hasAgeProfile();
+    var rt=st.turns[0]||null, lt=st.turns[1]||null;
+    var completed=st.completed;
+    var total=(rt?rt.secs:0)+(lt?lt.secs:0);
+    hudClock.textContent=total.toFixed(1);
+    hudNum.textContent=completed?360:
+      Math.max(rt?rt.yaw:0,lt?lt.yaw:0);
+    $("mMain").textContent=rt?rt.secs.toFixed(1):"–";
+    $("mMid").textContent=lt?lt.secs.toFixed(1):"–";
+    $("mSide").textContent=st.steps;
+    function sideText(t,label){
+      if(!t) return label+"還沒量到";
+      return label+"轉 "+t.secs.toFixed(1)+" 秒、"+t.steps+" 步、約 "+
+        Math.max(0,t.yaw)+" 度"+(t.full?"（轉滿）":"（未轉滿）");
+    }
+    var diffText="";
+    if(rt&&lt&&rt.full&&lt.full){
+      var d=Math.abs(rt.secs-lt.secs);
+      diffText=d<0.5?"左右轉身時間差不多。"
+        :"左右差 "+d.toFixed(1)+" 秒，"+(rt.secs>lt.secs?"向右轉比較慢。":"向左轉比較慢。");
+    }
+    var p=ready?profile():null, verdict, vClass, advice;
+    if(completed&&Math.max(rt.secs,lt.secs)<=10){
+      verdict="達到練習目標"; vClass="high";
+      advice="左右都能在 10 秒內用小碎步轉滿一圈，是一般練習目標。維持練習，轉身時繼續放慢、用小步，不要扭腰。"; }
+    else if(completed){ verdict="接近練習目標"; vClass="near";
+      advice="左右都轉得滿，但有一邊比較慢。練習時扶著家具、慢慢轉，特別多練比較慢的那一邊；頭暈就停。"; }
+    else { verdict="還在起步階段"; vClass="low";
+      advice="先扶著家具慢慢練小碎步轉身，不求快；若轉身常頭暈或站不穩，建議和醫師或物理治療師討論。"; }
+    var box=$("result");
+    box.className="result show "+(!ready?"neutral":
+      !completed||vClass==="low"?"watch":"good");
+    var html='<p class="headline"><span class="phone-tag">手機感測</span>'+
+      (completed?"右轉 "+rt.secs.toFixed(1)+" 秒、左轉 "+lt.secs.toFixed(1)+" 秒"
+                :"未量完整："+sideText(rt,"右邊")+"；"+sideText(lt,"左邊"))+'</p>';
+    html+='<div class="layer"><h3>原始量測</h3><p>'+sideText(rt,"向右")+'；'+
+      sideText(lt,"向左")+'。'+diffText+
+      '結束方式是'+phoneEndMethodText(st)+'。'+
+      (completed?"":"這次"+phoneReasonText(st.reason)+"，所以不做判定。")+
+      '角度是手機陀螺儀累積的估計，轉滿以約 330 度以上認定；秒數和步數是主要數字。</p></div>';
+    html+=phoneTargetLayer(ready,p,completed,verdict,vClass,advice,
+      phoneReasonText(st.reason)+'。確認手機在口袋固定好、螢幕不要鎖、旁邊有可扶物，用小碎步慢慢轉滿一圈，重新測一次。');
+    var trend;
+    if(!completed)
+      trend="未量完整的結果會列入紀錄並標示，但不進個人趨勢；左右都轉滿才跟自己比。";
+    else{
+      if(!rerender) lastTrend=trendText("turning",total,"秒",null,false);
+      trend=lastTrend+"（趨勢比左右兩邊秒數合計）";
+    }
+    html+='<div class="layer"><h3>個人趨勢</h3><p>'+trend+'</p></div>';
+    box.innerHTML=html;
+    if(rerender) return;
+    lastResultKind="turning"; lastResultCompleted=completed;
+    speak(completed?"完成，右轉"+rt.secs.toFixed(1)+"秒，左轉"+
+                     lt.secs.toFixed(1)+"秒，請拿出手機看結果"
+                   :"這次沒有量完整，請拿出手機看說明");
+    setCue(completed?"完成！拿出手機看結果，測完回清單選下一項"
+                     :"未量完整，看下方說明後再測一次",!completed);
+    if(completed||rt)
+      addHistory(completed?"原地轉身 左右各一圈":"原地轉身（未量完整）",
+        (rt?"右 "+rt.secs.toFixed(1)+" 秒":"右未量")+"・"+
+        (lt?"左 "+lt.secs.toFixed(1)+" 秒":"左未量"),
+        "turning",total,null,completed,"phone");
+    renderItemHistory(); renderSession();
+  }
+  function finishCarry(rerender){
+    var st=phoneTest.state(), ready=hasAgeProfile();
+    var dur=(st.startAt&&st.endAt)?Math.max(0,(st.endAt-st.startAt)/1000):0;
+    var speed=dur>0?phoneDist/dur:0;
+    var cad=cadenceOf(st), sway=swayRms(st);
+    var completed=st.completed;
+    hudClock.textContent=dur.toFixed(1);
+    hudNum.textContent=st.steps;
+    $("mMain").textContent=speed?speed.toFixed(2):"–";
+    $("mMid").textContent=cad||"–";
+    $("mSide").textContent=sway?sway.toFixed(1):"–";
+    var p=ready?profile():null, verdict, vClass, advice;
+    if(speed>=1.0){ verdict="拿物也維持步速"; vClass="high";
+      advice="雙手拿物還能維持每秒 1.0 公尺以上的一般步速參考。維持練習，物品慢慢加重前先確認走得穩。"; }
+    else if(speed>=0.8){ verdict="接近一般步速參考"; vClass="near";
+      advice="拿物步速在 0.8–1.0 公尺／秒之間。先用輕物品練穩，再慢慢增加距離或重量。"; }
+    else { verdict="低於一般步速參考"; vClass="low";
+      advice="拿物步速低於每秒 0.8 公尺的一般參考。這不是診斷：先確認距離量對、物品不重；若平常拿東西走路也明顯不穩，建議和醫師或物理治療師討論。"; }
+    /* compare with the person's own empty-handed gait speed over the
+       same distance, descriptively only — no diagnostic conclusion */
+    var gaitPrev=prevRecord("gaitspeed",phoneDist+" 公尺");
+    var compareText;
+    if(gaitPrev&&gaitPrev.num>0&&speed>0){
+      var pct=Math.round((gaitPrev.num-speed)/gaitPrev.num*100);
+      compareText="你上次空手走同樣 "+phoneDist+" 公尺的步速是 "+
+        gaitPrev.num.toFixed(2)+" 公尺／秒，這次拿物 "+
+        (pct>0?"慢了約 "+pct+"%":pct<0?"快了約 "+(-pct)+"%":"差不多")+
+        "。拿物本來就會慢一點，看這個差距隨練習的變化就好。";
+    }else{
+      compareText="想知道拿物讓你慢多少，可以先測一次同樣距離的「步行速度」（空手），之後這裡會自動跟那筆紀錄比。";
+    }
+    var box=$("result");
+    box.className="result show "+(!ready?"neutral":
+      !completed||vClass==="low"?"watch":"good");
+    var html='<p class="headline"><span class="phone-tag">手機感測</span>'+
+      (completed?"拿物走 "+phoneDist+" 公尺用了 "+dur.toFixed(1)+
+                 " 秒，步速 "+speed.toFixed(2)+" 公尺／秒"
+                :"未量完整："+st.steps+" 步")+'</p>';
+    html+='<div class="layer"><h3>原始量測</h3><p>'+phoneDist+' 公尺、'+
+      dur.toFixed(1)+' 秒、'+st.steps+' 步'+
+      (cad?'、步頻約每分鐘 '+cad+' 步':'')+
+      (sway?'、晃動程度約 '+sway.toFixed(1)+'（感測估計，數字越大晃得越多）':'')+
+      '。結束方式是'+phoneEndMethodText(st)+'。'+
+      (completed?"":"這次"+phoneReasonText(st.reason)+"，所以不做判定。")+
+      compareText+'</p></div>';
+    html+=phoneTargetLayer(ready,p,completed,verdict,vClass,advice,
+      phoneReasonText(st.reason)+'。確認手機在口袋固定好、螢幕不要鎖、用輕且不會碎的物品一口氣走到終點再停，重新測一次。');
+    var trend;
+    if(!completed)
+      trend="未量完整的結果會列入紀錄並標示，但不進個人趨勢；完整測完一次才跟自己比。";
+    else{
+      if(!rerender) lastTrend=trendText("carry",speed,"公尺／秒",
+        phoneDist+" 公尺",true,2);
+      trend=lastTrend;
+    }
+    html+='<div class="layer"><h3>個人趨勢</h3><p>'+trend+
+      '趨勢只跟同樣距離的紀錄比。</p></div>';
+    box.innerHTML=html;
+    if(rerender) return;
+    lastResultKind="carry"; lastResultCompleted=completed;
+    speak(completed?"完成，拿物步速"+speed.toFixed(2)+"公尺每秒，請拿出手機看結果"
+                   :"這次沒有量完整，請拿出手機看說明");
+    setCue(completed?"完成！拿出手機看結果，測完回清單選下一項"
+                     :"未量完整，看下方說明後再測一次",!completed);
+    if(completed||st.steps>0)
+      addHistory(completed?"拿物行走 "+phoneDist+" 公尺":"拿物行走（未量完整）",
+        speed.toFixed(2)+" 公尺／秒・"+st.steps+" 步","carry",speed,
         phoneDist+" 公尺",completed,"phone");
     renderItemHistory(); renderSession();
   }
@@ -4187,15 +4632,15 @@
    ["turnreach","轉身伸手",["平衡"],"planned","轉身拿東西是日常最容易失衡的動作之一。",
     "扶椅站立，慢慢轉身伸手碰身後目標，再轉回來。",
     "轉身用小碎步，不要扭腰硬轉；頭暈就停。","伸手距離、轉身步數、晃動程度。"],
-   ["walking","平地行走",["步態功能"],"assisted","觀察日常走路的步伐、對稱與穩定。",
-    "在淨空走道以平常速度來回走，鏡頭從側面或正面看。",
-    "穿防滑鞋，走道不要有雜物與電線。","步速、步幅對稱、是否拖腳或偏斜。"],
-   ["turning","轉彎",["步態功能"],"assisted","轉彎不穩是跌倒常見情境，值得單獨練習。",
-    "走一小段後慢慢轉身走回，練習用小步完成轉向。",
-    "轉彎放慢，旁邊有可扶物；頭暈就坐下休息。","轉身步數、時間、是否需要扶。"],
-   ["carry","拿物行走",["步態功能"],"assisted","邊拿東西邊走，模擬買菜、端水等日常任務。",
-    "雙手拿輕物品（例如水杯）慢慢走一小段再放下。",
-    "先用輕且不會碎的物品；走道淨空。","步速變化、是否灑出、身體晃動。"],
+   ["walking","平地行走",["步態功能"],"phone","看日常走路能不能持續、步伐規不規律。會走出鏡頭畫面，改用手機放口袋量。",
+    "按「開始準備」後手機放進褲子口袋、站到起點；聽到「開始走」以平常速度走 1 分鐘（可來回走），聽到「時間到」停下站穩。",
+    "穿防滑鞋，走道不要有雜物與電線；喘到說不出話就停下休息。","1 分鐘總步數、步頻（步／分）、步伐間隔變異（估計）；對照一般練習目標，非年齡常模。"],
+   ["turning","轉身",["步態功能"],"phone","轉身不穩是跌倒常見情境，值得單獨量、單獨練。手機放口袋用陀螺儀量轉身角度。",
+    "按「開始準備」後手機放進褲子口袋、站穩面向前方；聽語音先用小碎步向右轉一圈，休息後再向左轉一圈。",
+    "旁邊要有可扶物；用小碎步不要扭腰，頭暈就扶著停下坐好。","左右各轉一圈的秒數、步數、是否轉滿、左右差異；對照一般練習目標，非年齡常模。"],
+   ["carry","拿物行走",["步態功能"],"phone","邊拿東西邊走，模擬買菜、端水等日常任務。會走出鏡頭畫面，改用手機放口袋量。",
+    "先量好距離（預設 4 公尺）；按「開始準備」後手機放進褲子口袋、雙手拿輕物品站到起點，聽到「開始走」以平常速度走到終點停下站穩。",
+    "先用輕且不會碎的物品；走道淨空，穿防滑鞋，不要邊走邊看手機。","秒數、步速、步數、晃動程度（估計）；可跟自己的步行速度紀錄比拿物慢多少。"],
    ["stairs","上下樓梯",["步態功能"],"assisted","樓梯是家中高風險場景，需要肌力與平衡一起配合。",
     "扶扶手，一階一階慢慢上下，先練上、再練下。",
     "一定要扶扶手並有人陪同；鏡頭角度與安全需輔助判斷。","每階時間、是否兩腳同階、扶手使用程度。"],
@@ -4226,9 +4671,6 @@
     sidewalk:"需要橫向空間；手機放口袋可數步數，是手機感測下一批候選。",
     obstacle:"有沒有碰到障礙、抬腳多高，需要鏡頭和空間；手機感測器看不到障礙物。",
     turnreach:"轉身角度手機陀螺儀量得到，但伸手距離需要鏡頭，兩者要合併才完整。",
-    walking:"手機放口袋量得到步數和步頻，和步行速度用同一套感測，是下一批候選。",
-    turning:"手機陀螺儀量得到轉身時間和步數，是手機感測下一批候選。",
-    carry:"手機放口袋量得到拿物前後的步速變化，是手機感測下一批候選。",
     stairs:"手機數得到階數，但樓梯風險高，需要扶手和陪同，不先開放自動量測。",
     transfer:"手機量得到移動時間，但床椅高度因人而異，需要家人或治療師在場評估。",
     mobility:"關節角度需要鏡頭，或戴在關節上的感測器；手機放口袋單一點量不到。",
@@ -4239,7 +4681,9 @@
   var DUR={chair:"30 秒",heelraise:"30 秒",sideleg:"30 秒 × 左右",
     kneeext:"30 秒",tandem:"計時（左右各一次）",leg:"計時（左右各一次）",
     toeraise:"30 秒",wallsquat:"30 秒",weightshift:"30 秒",marching:"30 秒",
-    tug:"手機放口袋・約 1 分鐘",gaitspeed:"手機放口袋・4 公尺"};
+    tug:"手機放口袋・約 1 分鐘",gaitspeed:"手機放口袋・4 公尺",
+    walking:"手機放口袋・走 1 分鐘",turning:"手機放口袋・左右各一圈",
+    carry:"手機放口袋・拿物走 4 公尺"};
   function itemById(id){ for(var i=0;i<ITEMS.length;i++) if(ITEMS[i][0]===id) return ITEMS[i]; return null; }
   function catCount(c){
     /* chips filter the folded-away others; the six ready items are
@@ -4358,13 +4802,17 @@
     }
     if(ready){
       $("safetyLineText").textContent=it[6];
-      $("safetyText").textContent=(it[3]==="phone")
+      $("safetyText").textContent=
+        id==="turning" ? "旁邊要有可扶物，用小碎步慢慢轉、不要扭腰硬轉；頭暈就扶著停下坐好。第一次做，最好有人在旁邊。"
+        : id==="carry" ? "先用輕且不會碎的物品，走道先淨空；頭暈、胸悶或走不穩就停下放好物品、扶牆坐好，不要邊走邊看手機。"
+        : (it[3]==="phone")
         ? "走道先淨空，第一次最好有人陪；頭暈、胸悶或走不穩就扶牆停下坐好，不要邊走邊看手機。"
         : "旁邊要有可以扶的家具；頭暈、胸悶或關節痛就立刻停下坐好。第一次做，最好有人在旁邊。";
       $("detailMetrics").textContent=it[7];
       setMode({chair:"chair",leg:"leg",heelraise:"heel",sideleg:"side",
         tandem:"tandem",kneeext:"knee",toeraise:"toe",wallsquat:"squat",
-        weightshift:"shift",marching:"march",tug:"tug",gaitspeed:"gait"}[id] || "chair");
+        weightshift:"shift",marching:"march",tug:"tug",gaitspeed:"gait",
+        walking:"walking",turning:"turning",carry:"carry"}[id] || "chair");
     }
     renderItemHistory();
     $("viewCatalog").hidden=true;
