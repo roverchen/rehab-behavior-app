@@ -361,12 +361,13 @@
   .btn-voice-test:active{background:var(--teal-soft)}
   .voice-hint{flex:1;min-width:220px;margin:0;color:var(--muted);font-size:15px;line-height:1.5}
   .voice-test-status{margin:8px 0 0;background:var(--amber-soft);border-radius:12px;
-    padding:10px 14px;font-size:16px;font-weight:700;line-height:1.55}
+    padding:10px 14px;font-size:15px;font-weight:700;line-height:1.6;white-space:pre-line}
+  .btn-voice-test[disabled]{opacity:.5;cursor:wait}
   .toggles .voice-test-status,.voice-test-row .voice-test-status{flex-basis:100%}
   .voice-test-row .voice-test-status{margin-top:0}
   .bottom-row{display:flex;gap:10px}
   .bottom-row .btn{flex:1}
-  body.has-bottom-bar .wrap{padding-bottom:280px}
+  body.has-bottom-bar .wrap{padding-bottom:420px}
   /* 即時數據 spans the full screen width under the stage+panel row,
      breaking out of the 1180px wrap while keeping its 18px side gutter */
   .metrics-card{grid-column:1/-1;width:calc(100vw - 36px);margin-left:calc(50% - 50vw + 18px)}
@@ -760,7 +761,7 @@
         <p class="privacy-line" id="privacyLine">影像只在手機上處理，不上傳；按下才開鏡頭。</p>
         <div class="voice-test-row" id="voiceTestRow">
           <button type="button" class="btn-voice-test" data-voice-test>測試聲音</button>
-          <p class="voice-hint">測驗全程靠語音提示。聽不到聲音時，iPhone 請確認側邊靜音開關已關閉、音量開大，再按「測試聲音」確認。</p>
+          <p class="voice-hint">測驗全程靠語音提示。按「測試聲音」會依序播嗶聲、英文、兩種中文共 4 種聲音（約 10 秒）並顯示診斷結果；哪種有聲，之後就自動用那種。iPhone 也請確認側邊靜音開關已關閉、音量開大。</p>
           <p class="voice-test-status" data-voice-status role="status" hidden></p>
         </div>
         <div class="bottom-row" id="bottomRow" hidden>
@@ -1112,7 +1113,21 @@
      immediately followed by speak() drops the new utterance too, so
      interrupting waits ~80ms and only the latest text is kept; and
      an utterance with no surviving reference can be GC'd before it
-     speaks, so the current one is held in a variable until it ends. */
+     speaks, so the current one is held in a variable until it ends.
+
+     Even the in-tap test utterance stayed silent on the test iPhone
+     (Safari, silent switch off), so unlock timing is not the whole
+     story: getVoices() on iOS can list voices that are not actually
+     downloaded, and naming one can fail silently. Instead of
+     guessing, 「測試聲音」 runs a diagnostic sequence — WebAudio beep,
+     default-voice English, lang-only Chinese, named-voice Chinese —
+     reports onstart/onerror/timeout for each step on screen, then
+     keeps whichever speaking style actually started (saved in
+     localStorage). If speech fails entirely, countdown/start/
+     finish/five-seconds cues fall back to WebAudio beeps + vibration
+     so there is still an audible rhythm. Until a diagnostic has run,
+     prompts use lang-only Chinese (the system picks an installed
+     voice) rather than naming a possibly-missing one. */
   var voiceSupported = "speechSynthesis" in window &&
     typeof SpeechSynthesisUtterance!=="undefined";
   var voiceUnlocked = false;
@@ -1120,6 +1135,80 @@
   var unlockUtterance = null;
   var chosenVoice = null;
   var pendingSpeakTimer = null, pendingSpeakText = null;
+  /* voice | lang | default | none; null = diagnostic not run yet */
+  var VOICE_KEY = "rehab-voice-v1";
+  var voiceStrategy = null;
+  try{
+    var savedStrategy = localStorage.getItem(VOICE_KEY);
+    if(["voice","lang","default","none"].indexOf(savedStrategy)>=0)
+      voiceStrategy = savedStrategy;
+  }catch(e){}
+  function saveVoiceStrategy(s){
+    voiceStrategy = s;
+    try{ localStorage.setItem(VOICE_KEY, s); }catch(e){}
+  }
+  function strategyLabel(s){
+    return {voice:"中文（指定語音）", lang:"中文（系統挑語音）",
+      "default":"預設語音", none:"嗶聲提示（語音無法使用）"}[s] || s;
+  }
+  /* ---------- WebAudio beeps: diagnostic step 1 + speech fallback -- */
+  var audioCtx = null, activeOsc = [];
+  function ensureAudio(){
+    if(!audioCtx){
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return null;
+      try{ audioCtx = new AC(); }catch(e){ return null; }
+    }
+    if(audioCtx.state==="suspended"){
+      try{ audioCtx.resume(); }catch(e){}
+    }
+    return audioCtx;
+  }
+  function buzz(pattern){
+    try{ if(navigator.vibrate) navigator.vibrate(pattern); }catch(e){}
+  }
+  function beep(freq, durMs, delayMs){
+    var ctx = ensureAudio();
+    if(!ctx) return false;
+    try{
+      var t0 = ctx.currentTime + (delayMs||0)/1000;
+      var osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = "sine"; osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(0.55, t0+0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0+durMs/1000);
+      osc.connect(gain); gain.connect(ctx.destination);
+      activeOsc.push(osc);
+      osc.onended = function(){
+        var i = activeOsc.indexOf(osc);
+        if(i>=0) activeOsc.splice(i,1);
+      };
+      osc.start(t0); osc.stop(t0+durMs/1000+0.05);
+      return true;
+    }catch(e){ return false; }
+  }
+  /* distinct patterns so start and finish are tellable apart by ear:
+     countdown = one short low beep, start = one long high beep,
+     five-seconds = two short beeps, finish = three rising beeps */
+  function beepPattern(kind){
+    if(kind==="countdown"){ beep(660,160,0); buzz(60); }
+    else if(kind==="start"){ beep(880,480,0); buzz(220); }
+    else if(kind==="five"){ beep(740,150,0); beep(740,150,230); buzz([80,60,80]); }
+    else if(kind==="finish"){
+      beep(1046,200,0); beep(1046,200,290); beep(1318,420,580);
+      buzz([200,100,200]);
+    }
+  }
+  /* which beep a prompt maps to when speech is unavailable; rep
+     counts and long instructions stay silent (screen still shows) */
+  function classifyCue(text){
+    if(text==="剩下五秒" || text==="五秒") return "five";
+    if(/^開始/.test(text) || text==="抬起一隻腳" || text==="前後腳站穩")
+      return "start";
+    if(/^完成/.test(text) || /^已停止/.test(text) ||
+       /^這次沒有量完整/.test(text) || /^這次作廢/.test(text)) return "finish";
+    return null;
+  }
   function pickVoice(){
     if(!voiceSupported) return;
     var voices = [];
@@ -1150,11 +1239,20 @@
       speechSynthesis.addEventListener("voiceschanged", pickVoice);
     else speechSynthesis.onvoiceschanged = pickVoice;
   }
-  function makeUtterance(text){
+  /* the three speaking styles the diagnostic compares; "default"
+     deliberately sets neither voice nor lang */
+  function applyVoiceStrategy(u, strategy){
+    if(strategy==="voice"){
+      if(!chosenVoice) pickVoice();
+      if(chosenVoice){ u.voice = chosenVoice; u.lang = chosenVoice.lang || "zh-TW"; }
+      else u.lang = "zh-TW";
+    }else if(strategy==="lang"){
+      u.lang = "zh-TW";
+    }
+  }
+  function makeUtterance(text, strategy){
     var u = new SpeechSynthesisUtterance(text);
-    if(!chosenVoice) pickVoice();
-    if(chosenVoice){ u.voice = chosenVoice; u.lang = chosenVoice.lang || "zh-TW"; }
-    else u.lang = "zh-TW";
+    applyVoiceStrategy(u, strategy || voiceStrategy || "lang");
     u.rate = 0.95; u.volume = 1;
     u.onend = u.onerror = function(){
       if(currentUtterance===u) currentUtterance = null;
@@ -1172,9 +1270,16 @@
      before the new utterance, or it cancels the new one as well.
      Rapid calls (rep counts, countdown numbers) coalesce into the
      single pending slot, so only the newest text is ever spoken. */
-  function speak(text, force){
-    if(!voiceSupported) return;
+  /* kind (countdown/start/five/finish) only matters for the beep
+     fallback; callers pass it where the text alone is ambiguous
+     (a spoken "3" is both a countdown second and a rep count) */
+  function speak(text, force, kind){
     if(!force && !$("chkVoice").checked) return;
+    if(!voiceSupported || voiceStrategy==="none"){
+      var k = kind || classifyCue(text);
+      if(k) beepPattern(k);
+      return;
+    }
     if(pendingSpeakTimer){
       pendingSpeakText = text;
       return;
@@ -1195,6 +1300,10 @@
     if(pendingSpeakTimer){ clearTimeout(pendingSpeakTimer); pendingSpeakTimer = null; }
     pendingSpeakText = null;
     currentUtterance = null;
+    activeOsc.slice().forEach(function(osc){
+      try{ osc.stop(); }catch(e){}
+    });
+    activeOsc = [];
     if(voiceSupported) try{ speechSynthesis.cancel(); }catch(e){}
   }
   /* must run synchronously inside a tap handler. The first unlock of
@@ -1204,15 +1313,16 @@
      utterance. If a real prompt follows in the same tap, speak()
      interrupts this one through the cancel-and-wait path above. */
   function unlockVoice(){
-    if(!voiceSupported) return;
+    ensureAudio();   /* beep fallback needs its context born in a tap */
+    if(!voiceSupported || voiceStrategy==="none") return;
     try{ speechSynthesis.resume(); }catch(e){}
     if(!voiceUnlocked){
       voiceUnlocked = true;
       if($("chkVoice").checked){ speak("語音提示已開啟", true); return; }
     }
     try{
-      var u = new SpeechSynthesisUtterance(" ");
-      u.volume = 0; u.lang = "zh-TW";
+      var u = makeUtterance(" ");
+      u.volume = 0;
       unlockUtterance = u;
       u.onend = u.onerror = function(){
         if(unlockUtterance===u) unlockUtterance = null;
@@ -1225,24 +1335,174 @@
       el.textContent = text; el.hidden = !text;
     });
   }
-  document.querySelectorAll("[data-voice-test]").forEach(function(btn){
-    btn.addEventListener("click",function(){
+  /* ---------- voice diagnostic (「測試聲音」) ----------
+     One tap runs four sounds in order and shows each step's fate:
+     ① WebAudio beep (speaker/volume path), ② default-voice English
+     (no voice, no lang), ③ Chinese with lang=zh-TW only, ④ Chinese
+     with the named voice pickVoice() chose. A step counts as working
+     only if onstart fires; onerror name and start-timeout are shown
+     verbatim so the summary can be screenshotted/copied as a report.
+     Afterwards the best working style (④ > ③ > ②) becomes the
+     strategy for every prompt and is saved; if none started, cues
+     fall back to beeps. Step ② is spoken synchronously inside the
+     tap (when nothing is already queued) so iOS unlock cannot be
+     the reason it fails; later steps inherit that unlock. */
+  var diagRunning = false, diagUtterance = null;
+  function diagDelay(ms){
+    return new Promise(function(resolve){ setTimeout(resolve, ms); });
+  }
+  function diagSpeak(text, strategy){
+    return new Promise(function(resolve){
       if(!voiceSupported){
-        setVoiceStatus("這個瀏覽器不支援語音提示，測驗時不會有聲音。請改用手機的 Safari 或 Chrome 開啟這個頁面。");
+        resolve({started:false, error:"瀏覽器不支援 speechSynthesis"});
         return;
       }
-      voiceUnlocked = true;   /* this tap is itself the unlock gesture */
-      speak("語音測試，聽得到嗎", true);
-      setVoiceStatus($("chkVoice").checked
-        ? "已播放測試語音。若沒聽到：iPhone 請確認側邊靜音開關已關閉、音量開大，再按一次「測試聲音」。"
-        : "已播放測試語音，但「語音提示」目前是關閉的，測驗時不會唸。若沒聽到：iPhone 請確認側邊靜音開關已關閉、音量開大。");
+      var u;
+      try{
+        speechSynthesis.resume();
+        u = new SpeechSynthesisUtterance(text);
+        applyVoiceStrategy(u, strategy);
+        u.rate = 0.95; u.volume = 1;
+      }catch(e){
+        resolve({started:false, error:"建立語音失敗：" + (e && e.name || e)});
+        return;
+      }
+      diagUtterance = u; currentUtterance = u;   /* GC guard */
+      var started = false, done = false, startTimer = null, endTimer = null;
+      function finish(result){
+        if(done) return;
+        done = true;
+        clearTimeout(startTimer); clearTimeout(endTimer);
+        if(diagUtterance===u) diagUtterance = null;
+        if(currentUtterance===u) currentUtterance = null;
+        resolve(result);
+      }
+      u.onstart = function(){
+        started = true;
+        clearTimeout(startTimer);
+        /* started but never ends: count it as working, move on */
+        endTimer = setTimeout(function(){
+          try{ speechSynthesis.cancel(); }catch(e){}
+          finish({started:true, error:"有啟動，但逾時未唸完"});
+        }, 4500);
+      };
+      u.onend = function(){ finish({started:started, error:null}); };
+      u.onerror = function(ev){
+        finish({started:started,
+          error:"error: " + ((ev && ev.error) || "unknown")});
+      };
+      startTimer = setTimeout(function(){
+        try{ speechSynthesis.cancel(); }catch(e){}
+        finish({started:false, error:"逾時未啟動（2.5 秒內沒有 onstart）"});
+      }, 2500);
+      try{ speechSynthesis.speak(u); }
+      catch(e){ finish({started:false, error:"speak() 失敗：" + (e && e.name || e)}); }
     });
+  }
+  function waitForVoices(){
+    /* getVoices() can be empty until voiceschanged; give it ~1s so
+       step ④ and the voice count in the summary are meaningful */
+    return new Promise(function(resolve){
+      if(!voiceSupported){ resolve(); return; }
+      var tries = 0;
+      (function poll(){
+        var n = 0;
+        try{ n = (speechSynthesis.getVoices() || []).length; }catch(e){}
+        if(n || ++tries >= 10){ pickVoice(); resolve(); }
+        else setTimeout(poll, 100);
+      })();
+    });
+  }
+  function runVoiceDiagnostic(){
+    if(diagRunning) return;
+    diagRunning = true;
+    voiceUnlocked = true;   /* this tap is itself the unlock gesture */
+    var buttons = document.querySelectorAll("[data-voice-test]");
+    buttons.forEach(function(b){ b.disabled = true; });
+    if(pendingSpeakTimer){ clearTimeout(pendingSpeakTimer); pendingSpeakTimer = null; }
+    pendingSpeakText = null;
+    var lines = ["聲音診斷中，依序播放 4 種聲音（約 10 秒），請不要按其他按鈕：",
+      "① 嗶聲：播放中…", "② 英文預設語音：等待中",
+      "③ 中文（只設語言）：等待中", "④ 中文（指定語音）：等待中"];
+    function render(){ setVoiceStatus(lines.join("\n")); }
+    function stepLine(i, result){
+      lines[i] = lines[i].split("：")[0] + "：" + (result.started
+        ? "有啟動 ✓" + (result.error ? "（" + result.error + "）" : "")
+        : "未啟動 ✗（" + (result.error || "不明原因") + "）");
+      render();
+    }
+    render();
+    /* ① beep, synchronously in the tap */
+    var ctx = ensureAudio();
+    var beepOk = beep(880, 320, 0);
+    lines[1] = "① 嗶聲：" + (beepOk
+      ? "已播放（音訊狀態 " + (ctx ? ctx.state : "?") + "，有沒有聽到請回報）"
+      : "無法播放（瀏覽器不支援 WebAudio）");
+    render();
+    /* clear any stuck utterance; if something was queued, wait out
+       the cancel before speaking (unlock already happened earlier),
+       otherwise speak ② right now, still inside the tap */
+    var busy = false;
+    if(voiceSupported){
+      try{ busy = speechSynthesis.speaking || speechSynthesis.pending; }catch(e){}
+      if(busy) try{ speechSynthesis.cancel(); }catch(e){}
+    }
+    var results = {};
+    var chain = busy ? diagDelay(400) : Promise.resolve();
+    /* when not busy, diagSpeak(②) below runs in this same tick:
+       the chain is only sequenced through .then when busy */
+    function step2(){ return diagSpeak("Voice test one", "default"); }
+    var p2 = busy ? chain.then(step2) : step2();
+    p2.then(function(r){
+      results.def = r; stepLine(2, r);
+      return diagDelay(400).then(waitForVoices);
+    }).then(function(){
+      return diagSpeak("語音測試二，聽得到嗎", "lang");
+    }).then(function(r){
+      results.lang = r; stepLine(3, r);
+      return diagDelay(400);
+    }).then(function(){
+      if(!chosenVoice){
+        return {started:false, error:"語音清單裡找不到中文語音，已跳過"};
+      }
+      return diagSpeak("語音測試三，聽得到嗎", "voice");
+    }).then(function(r){
+      results.voice = r; stepLine(4, r);
+      /* pick the best style that actually started, remember it */
+      var strategy = results.voice.started ? "voice"
+        : results.lang.started ? "lang"
+        : results.def.started ? "default" : "none";
+      saveVoiceStrategy(strategy);
+      var total = 0;
+      if(voiceSupported){
+        try{ total = (speechSynthesis.getVoices() || []).length; }catch(e){}
+      }
+      lines[0] = "診斷完成（請截圖或照抄下面整段回報）：";
+      lines.push("語音清單：共 " + total + " 個；指定語音：" + (chosenVoice
+        ? chosenVoice.name + "（" + (chosenVoice.lang || "?") + "）"
+        : "找不到中文語音"));
+      lines.push(strategy==="none"
+        ? "結論：語音三種唸法都沒啟動，之後倒數／開始／完成改用嗶聲提示（倒數短嗶、開始長嗶、完成三嗶）。"
+        : "結論：之後所有提示改用「" + strategyLabel(strategy) + "」，已記住，下次開啟直接用。");
+      if(!$("chkVoice").checked)
+        lines.push("注意：「語音提示」開關目前是關閉的，測驗時不會唸，請先打開。");
+      render();
+      diagRunning = false;
+      buttons.forEach(function(b){ b.disabled = false; });
+    });
+  }
+  document.querySelectorAll("[data-voice-test]").forEach(function(btn){
+    btn.addEventListener("click", runVoiceDiagnostic);
   });
   if(!voiceSupported)
-    setVoiceStatus("這個瀏覽器不支援語音提示，測驗時不會有聲音。請改用手機的 Safari 或 Chrome 開啟這個頁面。");
+    setVoiceStatus("這個瀏覽器不支援語音合成，提示會改用嗶聲（倒數短嗶、開始長嗶、完成三嗶）。按「測試聲音」可以確認嗶聲聽不聽得到。");
+  else if(voiceStrategy)
+    setVoiceStatus("這支手機上次診斷的聲音方式：" + strategyLabel(voiceStrategy) +
+      "。沒聲音時按「測試聲音」重新診斷。");
   $("chkVoice").addEventListener("change",function(){
     if(this.checked){
       voiceUnlocked = true;
+      ensureAudio();
       speak("語音提示已開啟", true);
     }else stopSpeaking();
   });
@@ -1882,12 +2142,12 @@
     setCue("倒數 "+n+" 秒，"+prep+"，不用碰手機");
     speak(isAuto
       ? "全身入鏡，"+seconds+"秒後開始，"+prep
-      : "準備，"+prep+"。三");
+      : "準備，"+prep+"。三", false, isAuto ? null : "countdown");
     var iv=setInterval(function(){
       n--;
       if(n>0){
         $("countdownNum").textContent=n;
-        if(n<=3) speak(String(n));
+        if(n<=3) speak(String(n), false, "countdown");
         var seenNow = landmarks && (performance.now()-lastSeenAt<1200);
         if(seenNow) setCue("倒數 "+n+" 秒，"+prep);
       }else{
@@ -3473,7 +3733,7 @@
       if(n>0){
         $("countdownNum").textContent=n;
         if(n===5) speak("五秒");
-        else if(n<=3) speak(String(n));
+        else if(n<=3) speak(String(n), false, "countdown");
       }else{
         clearInterval(phoneCdIv); phoneCdIv=null;
         countdownEl.classList.remove("show","prep");
