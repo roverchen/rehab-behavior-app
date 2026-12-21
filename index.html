@@ -792,6 +792,7 @@
             </ol>
             <ol class="howto" id="howtoHeel" hidden>
               <li>站在椅子或桌子旁邊，手輕扶保持平衡，不要把重量壓在手上。</li>
+              <li>倒數時腳掌貼地站穩，鏡頭會先記住你貼地的位置，幅度小也會計到。</li>
               <li>聽到「開始」後，在 30 秒內反覆把腳跟抬起、停一下、慢慢放下。</li>
               <li>腳尖保持貼地，抬到最高點停一下再放下，不要彈跳。</li>
             </ol>
@@ -812,7 +813,7 @@
             </ol>
             <ol class="howto" id="howtoToe" hidden>
               <li>站在椅子或桌子旁邊，手輕扶保持平衡，腳跟保持貼地。</li>
-              <li>聽到「開始」後，先讓腳掌貼地一下，鏡頭會記住貼地位置。</li>
+              <li>倒數時腳掌貼地站穩，鏡頭會先記住你貼地的位置。</li>
               <li>在 30 秒內反覆把腳尖往上勾起、停一下、慢慢放下，不要向後倒。</li>
             </ol>
             <ol class="howto" id="howtoSquat" hidden>
@@ -1032,9 +1033,8 @@
   <div class="report-bar">
     <div class="records-actions">
       <button type="button" class="btn btn-ghost" id="btnReportBack">← 回去</button>
-      <button type="button" class="btn btn-export" id="btnReportPrint">列印／儲存為 PDF</button>
     </div>
-    <p class="report-hint">按「列印／儲存為 PDF」後，在列印畫面選「儲存為 PDF」，就能分享給家人或醫師。若按鈕沒有反應，請用瀏覽器選單的「列印」或「分享 → 列印」。</p>
+    <p class="report-hint">要存成 PDF 或列印：用瀏覽器選單的「列印」，或「分享 → 列印」，在列印畫面選「儲存為 PDF」，就能分享給家人或醫師。列印時只會印出下面這份報告。</p>
   </div>
   <article class="report-sheet" id="reportSheet"></article>
 </div>
@@ -1169,8 +1169,19 @@
      side + max abduction angle; tandem stance: timed like single-leg;
      seated knee extension: 30s alternating reps per side + max angle */
   var heel = null, side = null, tandem = null, knee = null;
+  /* heel raise counts from a personal flat-foot baseline (base =
+     ankle-toe gap ratio, baseHeelL/R = heel landmark heights) sampled
+     while standing still in the countdown; reps use the relative
+     change, so a naturally high baseline or a small lift still counts */
   function freshHeel(){ return { reps:0, state:"down", peak:0, heights:[],
+    base:null, base0:0, baseHeelL:null, baseHeelR:null,
+    baseSamples:[], heelLSamples:[], heelRSamples:[],
+    upFrames:0, downFrames:0, upSince:0, armed:true, disarmSince:0,
+    maxSig:0, hintAt:0, smallSince:0,
     repTimes:[], lastRepAt:0, t0:0 }; }
+  /* flat-foot calibration samples gathered in the last seconds of the
+     countdown (heel/toe), consumed by beginTest */
+  var calib={ samples:[], heelL:[], heelR:[], endsAt:0 };
   function freshSide(){ return { reps:0, state:"down", side:null, peak:0,
     angles:[], maxAngle:0, repTimes:[], lastRepAt:0, t0:0 }; }
   function freshTandem(){ return { front:null, t0:0, seconds:0, hipXs:[],
@@ -1182,7 +1193,10 @@
      arrivals + hip travel; marching: 30s steps + knee-lift height */
   var toe=null, squat=null, shift=null, march=null;
   function freshToe(){ return { reps:0, state:"down", peak:0, amps:[],
-    baseSamples:[], baseline:null, repTimes:[], lastRepAt:0, t0:0 }; }
+    baseSamples:[], baseline:null, baseline0:0,
+    upFrames:0, downFrames:0, upSince:0, armed:true, disarmSince:0,
+    maxSig:0, hintAt:0, smallSince:0,
+    repTimes:[], lastRepAt:0, t0:0 }; }
   function freshSquat(){ return { reps:0, state:"up", minAngle:180, depths:[],
     repTimes:[], lastRepAt:0, t0:0 }; }
   function freshShift(){ return { reps:0, repsL:0, repsR:0, armed:true,
@@ -1216,6 +1230,7 @@
   function prepText(){
     if(mode==="chair") return "請坐好、雙手抱胸";
     if(mode==="knee") return "請坐好、雙腳踩地、手扶椅面兩側";
+    if(mode==="heel") return "請站到椅子旁、手輕扶、腳掌貼地站穩";
     if(mode==="side") return "請站到椅子旁、手輕扶，這一輪先測一邊";
     if(mode==="toe") return "請站到椅子旁、手輕扶、腳掌先貼地";
     if(mode==="squat") return "請站到牆邊或椅子旁、手輕扶、雙腳與肩同寬";
@@ -2618,6 +2633,8 @@
     $("result").className="result"; $("result").innerHTML="";
     lastResultKind=null;
     phase="countdown"; lostSince=0; stableMs=0; showAutoProgress(null);
+    calib={ samples:[], heelL:[], heelR:[],
+      endsAt:performance.now()+seconds*1000 };
     $("btnStart").hidden=true;
     var stop=$("btnStop"); stop.hidden=false; stop.textContent="取消倒數";
     var prep = prepText();
@@ -2698,8 +2715,15 @@
       speak("開始");
     }else if(mode==="heel"){
       heel=freshHeel(); heel.t0=now; heel.lastRepAt=now;
+      var hb=medianOf(calib.samples);
+      if(hb!=null){
+        heel.base=Math.max(-0.02,Math.min(0.12,hb)); heel.base0=heel.base;
+        heel.baseHeelL=medianOf(calib.heelL);
+        heel.baseHeelR=medianOf(calib.heelR);
+      }
       phase="running";
-      setCue("開始！腳跟抬起、停一下、慢慢放下");
+      setCue(heel.base!=null ? "開始！腳跟抬起、停一下、慢慢放下"
+        : "開始！腳掌先貼地站穩一下，再抬腳跟");
       speak("開始");
     }else if(mode==="side"){
       side=freshSide(); side.t0=now; side.lastRepAt=now;
@@ -2713,9 +2737,15 @@
       speak("開始");
     }else if(mode==="toe"){
       toe=freshToe(); toe.t0=now; toe.lastRepAt=now;
+      var tb=medianOf(calib.samples);
+      if(tb!=null){
+        toe.baseline=Math.max(-0.02,Math.min(0.15,tb));
+        toe.baseline0=toe.baseline;
+      }
       phase="running";
-      setCue("開始！腳掌先貼地一下，再把腳尖勾起來");
-      speak("開始，腳掌先貼地");
+      setCue(toe.baseline!=null ? "開始！把腳尖往上勾起來、停一下、慢慢放下"
+        : "開始！腳掌先貼地一下，再把腳尖勾起來");
+      speak(toe.baseline!=null ? "開始" : "開始，腳掌先貼地");
     }else if(mode==="squat"){
       squat=freshSquat(); squat.t0=now; squat.lastRepAt=now;
       phase="running";
@@ -3118,16 +3148,95 @@
   }
 
   /* ---------- heel raise analysis (30s reps + lift height) ---------- */
+  /* rep counting from a relative signal vs the personal flat-foot
+     baseline: up/down thresholds on the change, a few confirming
+     frames so landmark jitter or body sway alone cannot count, and
+     a stuck-up escape (re-baseline) so one bad baseline can never
+     swallow the rest of the test. Shared by heel raise + toe raise. */
+  var HEEL_CFG={ up:0.035, down:0.018, refractory:500,
+    confirmUp:3, confirmDown:2, stuckMs:3000 };
+  var TOE_CFG={ up:0.032, down:0.014, refractory:500,
+    confirmUp:3, confirmDown:2, stuckMs:3000 };
+  function medianOf(xs){
+    if(!xs || xs.length<8) return null;
+    var s=xs.slice().sort(function(a,b){return a-b;});
+    var m=s.length>>1;
+    return s.length%2 ? s[m] : (s[m-1]+s[m])/2;
+  }
+  /* returns "rep", {done:peak}, {stuck:peak}, {rebase:true} or null */
+  function repStep(st,sig,now,cfg){
+    if(st.state==="down"){
+      /* after a half-peak lowering the signal may still sit above
+         cfg.up; re-arm only once it falls below cfg.up, so the same
+         lift cannot count twice. If it never falls (bad baseline),
+         ask for a re-baseline instead of staying deaf. */
+      if(st.armed===false){
+        if(sig<cfg.up){ st.armed=true; st.disarmSince=0; }
+        else if(now-st.disarmSince>cfg.stuckMs){
+          st.armed=true; st.disarmSince=0;
+          return {rebase:true};
+        }
+        return null;
+      }
+      if(sig>cfg.up && now-st.lastRepAt>cfg.refractory){
+        st.upFrames++;
+        if(st.upFrames>=cfg.confirmUp){
+          st.state="up"; st.peak=sig; st.reps++; st.upSince=now;
+          st.upFrames=0; st.downFrames=0;
+          st.repTimes.push((now-st.lastRepAt)/1000);
+          st.lastRepAt=now;
+          return "rep";
+        }
+      }else st.upFrames=0;
+      return null;
+    }
+    if(sig>st.peak) st.peak=sig;
+    /* lowered = back near baseline OR fallen below half the peak:
+       returning to down must be easy, because a state stuck in up
+       silently swallows every later rep (the reported bug) */
+    if(sig<cfg.down || sig<st.peak*0.5){
+      st.downFrames++;
+      if(st.downFrames>=cfg.confirmDown){
+        st.state="down"; st.downFrames=0; st.upFrames=0;
+        st.armed=sig<cfg.up;
+        st.disarmSince=st.armed?0:now;
+        var pk=st.peak; st.peak=0;
+        return {done:pk};
+      }
+    }else st.downFrames=0;
+    /* stuck up (held lift or baseline drift): force back to down,
+       keeping the counted rep; caller re-baselines here */
+    if(now-st.upSince>cfg.stuckMs){
+      st.state="down"; st.downFrames=0; st.upFrames=0;
+      st.armed=sig<cfg.up;
+      st.disarmSince=st.armed?0:now;
+      var pk2=st.peak; st.peak=0;
+      return {stuck:pk2};
+    }
+    return null;
+  }
+  function heelLegLen(){
+    var hip=mid(pt(23),pt(24));
+    return Math.max(.15,((pt(27).y-hip.y)+(pt(28).y-hip.y))/2);
+  }
   function heelRatio(){
     /* ankle-toe vertical gap over leg length: flat foot is small,
        heels raised lifts the ankle away from the planted toes */
-    var hip=mid(pt(23),pt(24));
-    var legLen=Math.max(.15,((pt(27).y-hip.y)+(pt(28).y-hip.y))/2);
     var gap=((pt(31).y-pt(27).y)+(pt(32).y-pt(28).y))/2;
-    return gap/legLen;
+    return gap/heelLegLen();
+  }
+  function heelRise(){
+    /* second signal: heel landmarks (29/30) rising above their
+       calibrated flat-foot height, over leg length. Either signal
+       reaching the threshold counts, so one jittery foot landmark
+       cannot hide a real lift. */
+    if(heel.baseHeelL==null || heel.baseHeelR==null) return 0;
+    return ((heel.baseHeelL-pt(29).y)+(heel.baseHeelR-pt(30).y))/2
+      /heelLegLen();
   }
   function heelHeightLabel(r){
-    return r>=0.11 ? "明顯" : r>=0.08 ? "中等" : "小幅";
+    /* r is now the lift above the flat baseline, not the raw ratio */
+    return r>=0.07 ? "明顯" : r>=0.045 ? "中等" : "小幅";
   }
   function analyzeHeel(now){
     var elapsed=(now-heel.t0)/1000, remain=Math.max(0,30-elapsed);
@@ -3136,21 +3245,62 @@
     if(remain<=0){ endTest(true); return; }
     if(remain<5.05 && remain>4.95) speak("剩下五秒");
     var r=heelRatio();
-    if(heel.state==="down"){
-      if(r>0.075 && now-heel.lastRepAt>700){
-        heel.state="up"; heel.peak=r; heel.reps++;
-        heel.repTimes.push((now-heel.lastRepAt)/1000);
-        heel.lastRepAt=now;
-        hudNum.textContent=heel.reps;
-        speak(String(heel.reps));
-        setCue("第 "+heel.reps+" 次，停一下，慢慢放下");
+    if(heel.base==null){
+      /* countdown gave too few samples: calibrate on the first
+         second standing flat, like toe raise always did */
+      heel.baseSamples.push(r);
+      heel.heelLSamples.push(pt(29).y);
+      heel.heelRSamples.push(pt(30).y);
+      if(now-heel.t0>=900){
+        var mb=medianOf(heel.baseSamples);
+        heel.base=Math.max(-0.02,Math.min(0.12,mb!=null?mb:r));
+        heel.base0=heel.base;
+        heel.baseHeelL=medianOf(heel.heelLSamples);
+        heel.baseHeelR=medianOf(heel.heelRSamples);
+        setCue("好，現在把腳跟抬起來");
+        speak("抬腳跟");
       }
-    }else{
-      heel.peak=Math.max(heel.peak,r);
-      if(r<0.05){
-        heel.state="down"; heel.heights.push(heel.peak); heel.peak=0;
-        setCue("放好了，再抬起來");
-      }
+      $("mMain").textContent=heel.reps;
+      $("mMid").textContent="–"; $("mSide").textContent="–";
+      return;
+    }
+    var sig=Math.max(r-heel.base, heelRise());
+    /* gentle downward-only re-baseline while flat: if the countdown
+       baseline was sampled a touch high (already rising), it settles
+       to the true flat value instead of hiding small lifts */
+    if(heel.state==="down" && sig<HEEL_CFG.up && r<heel.base)
+      heel.base=Math.max(heel.base0-0.03,
+        heel.base+(r-heel.base)*0.04);
+    heel.maxSig=Math.max(heel.maxSig,sig);
+    var ev=repStep(heel,sig,now,HEEL_CFG);
+    if(ev==="rep"){
+      hudNum.textContent=heel.reps;
+      speak(String(heel.reps));
+      setCue("第 "+heel.reps+" 次，停一下，慢慢放下");
+      heel.smallSince=0;
+    }else if(ev && ev.done!=null){
+      heel.heights.push(ev.done);
+      setCue("放好了，再抬起來");
+    }else if(ev && (ev.stuck!=null || ev.rebase)){
+      /* signal never came back down: trust the feet are flat now and
+         re-baseline here, so later reps still count */
+      if(ev.stuck!=null) heel.heights.push(ev.stuck);
+      heel.base=Math.max(heel.base0-0.03,Math.min(0.12,r-0.005));
+      heel.baseHeelL=pt(29).y; heel.baseHeelR=pt(30).y;
+      setCue("放好了，再抬起來");
+    }else if(heel.state==="down"){
+      if(heel.reps===0 && heel.maxSig<0.012 && elapsed>6 &&
+         now-heel.hintAt>9000){
+        heel.hintAt=now;
+        setCue("還沒看到腳跟抬起：確認雙腳都在畫面裡、光線夠亮，腳跟再抬高一點", true);
+        speak("還沒看到腳跟抬起，確認雙腳入鏡，腳跟抬高一點");
+      }else if(sig>0.014 && sig<=HEEL_CFG.up){
+        if(!heel.smallSince) heel.smallSince=now;
+        else if(now-heel.smallSince>800 && now-heel.hintAt>5000){
+          heel.hintAt=now; heel.smallSince=0;
+          setCue("有看到腳跟動了，再抬高一點就會計次");
+        }
+      }else heel.smallSince=0;
     }
     var hs=heel.heights.concat(heel.state==="up"?[heel.peak]:[]);
     $("mMain").textContent=heel.reps;
@@ -3171,7 +3321,7 @@
     hudClock.textContent=completed?"0.0":Math.max(0,30-elapsed).toFixed(1);
     hudNum.textContent=reps;
     var p=ready?profile():null, verdict, vClass, advice;
-    if(reps>=18 && avgH>=0.075){ verdict="達到練習目標"; vClass="high";
+    if(reps>=18 && avgH>=0.04){ verdict="達到練習目標"; vClass="high";
       advice="30 秒 18 次以上、抬起幅度也夠，小腿推蹬力維持得不錯。保持每週幾次，下次挑戰放下更慢一點。"; }
     else if(reps>=10){ verdict="接近練習目標"; vClass="near";
       advice="已經接近目標。每天扶著椅子做 2 組、每組 10–15 次，抬到最高點停一下，慢慢拉長到 30 秒 18 次。"; }
@@ -3724,12 +3874,12 @@
     /* toe-minus-ankle height over leg length: flat foot is a small
        positive gap; dorsiflexion lifts the toes and shrinks it. The
        absolute gap varies with foot/camera, so reps are counted from
-       the flat-foot baseline sampled in the first second. */
+       the flat-foot baseline sampled in the countdown. */
     var hip=mid(pt(23),pt(24));
     var legLen=Math.max(.15,((pt(27).y-hip.y)+(pt(28).y-hip.y))/2);
     return (((pt(31).y-pt(27).y)+(pt(32).y-pt(28).y))/2)/legLen;
   }
-  function toeAmpLabel(a){ return a>=0.09?"明顯":a>=0.06?"中等":"小幅"; }
+  function toeAmpLabel(a){ return a>=0.07?"明顯":a>=0.045?"中等":"小幅"; }
   function analyzeToe(now){
     var elapsed=(now-toe.t0)/1000, remain=Math.max(0,30-elapsed);
     hudClock.textContent=remain.toFixed(1);
@@ -3737,9 +3887,13 @@
     if(remain<=0){ endTest(true); return; }
     if(remain<5.05 && remain>4.95) speak("剩下五秒");
     if(toe.baseline==null){
+      /* no countdown calibration: sample the first second flat */
       toe.baseSamples.push(toeGap());
       if(now-toe.t0>=900){
-        toe.baseline=avgOf(toe.baseSamples);
+        var mb=medianOf(toe.baseSamples);
+        toe.baseline=Math.max(-0.02,Math.min(0.15,
+          mb!=null?mb:avgOf(toe.baseSamples)));
+        toe.baseline0=toe.baseline;
         setCue("好，現在把腳尖往上勾起來");
         speak("勾腳尖");
       }
@@ -3747,22 +3901,40 @@
       $("mMid").textContent="–"; $("mSide").textContent="–";
       return;
     }
-    var drop=toe.baseline-toeGap();
-    if(toe.state==="down"){
-      if(drop>0.04 && now-toe.lastRepAt>700){
-        toe.state="up"; toe.peak=drop; toe.reps++;
-        toe.repTimes.push((now-toe.lastRepAt)/1000);
-        toe.lastRepAt=now;
-        hudNum.textContent=toe.reps;
-        speak(String(toe.reps));
-        setCue("第 "+toe.reps+" 次，停一下，慢慢放下");
-      }
-    }else{
-      toe.peak=Math.max(toe.peak,drop);
-      if(drop<0.015){
-        toe.state="down"; toe.amps.push(toe.peak); toe.peak=0;
-        setCue("放好了，再勾起來");
-      }
+    var gap=toeGap(), drop=toe.baseline-gap;
+    /* gentle upward-only re-baseline while flat, mirroring heel:
+       a baseline sampled a touch low settles to the true flat gap */
+    if(toe.state==="down" && drop<TOE_CFG.up && gap>toe.baseline)
+      toe.baseline=Math.min(toe.baseline0+0.03,
+        toe.baseline+(gap-toe.baseline)*0.04);
+    toe.maxSig=Math.max(toe.maxSig,drop);
+    var ev=repStep(toe,drop,now,TOE_CFG);
+    if(ev==="rep"){
+      hudNum.textContent=toe.reps;
+      speak(String(toe.reps));
+      setCue("第 "+toe.reps+" 次，停一下，慢慢放下");
+      toe.smallSince=0;
+    }else if(ev && ev.done!=null){
+      toe.amps.push(ev.done);
+      setCue("放好了，再勾起來");
+    }else if(ev && (ev.stuck!=null || ev.rebase)){
+      if(ev.stuck!=null) toe.amps.push(ev.stuck);
+      toe.baseline=Math.min(toe.baseline0+0.03,
+        Math.max(-0.02,gap+0.005));
+      setCue("放好了，再勾起來");
+    }else if(toe.state==="down"){
+      if(toe.reps===0 && toe.maxSig<0.012 && elapsed>6 &&
+         now-toe.hintAt>9000){
+        toe.hintAt=now;
+        setCue("還沒看到腳尖勾起：確認雙腳都在畫面裡、光線夠亮，腳尖再勾高一點", true);
+        speak("還沒看到腳尖勾起，確認雙腳入鏡，腳尖勾高一點");
+      }else if(drop>0.013 && drop<=TOE_CFG.up){
+        if(!toe.smallSince) toe.smallSince=now;
+        else if(now-toe.smallSince>800 && now-toe.hintAt>5000){
+          toe.hintAt=now; toe.smallSince=0;
+          setCue("有看到腳尖動了，再勾高一點就會計次");
+        }
+      }else toe.smallSince=0;
     }
     var amps=toe.amps.concat(toe.state==="up"?[toe.peak]:[]);
     $("mMain").textContent=toe.reps;
@@ -3783,7 +3955,7 @@
     hudClock.textContent=completed?"0.0":Math.max(0,30-elapsed).toFixed(1);
     hudNum.textContent=reps;
     var p=ready?profile():null, verdict, vClass, advice;
-    if(reps>=15 && avgA>=0.05){ verdict="達到練習目標"; vClass="high";
+    if(reps>=15 && avgA>=0.04){ verdict="達到練習目標"; vClass="high";
       advice="30 秒 15 次以上、勾起幅度也夠，腳背上勾的力氣維持得不錯，和提踵成對練，腳踝更穩。"; }
     else if(reps>=10){ verdict="接近練習目標"; vClass="near";
       advice="已經接近目標。每天扶著椅子做 2 組、每組 10–15 次，勾到最高點停一下，腳跟不要離地。"; }
@@ -7093,6 +7265,17 @@
     }
     if(!$("viewDetail").hidden){
       drawSkeleton();
+      /* flat-foot calibration for heel/toe: sample only the last
+         seconds of the countdown, when the person is standing ready
+         in place (earlier frames may still be walking into position) */
+      if(phase==="countdown" && (mode==="heel"||mode==="toe") &&
+         landmarks && performance.now()-lastSeenAt<1200 &&
+         calib.endsAt-now<=2600){
+        if(mode==="heel"){
+          calib.samples.push(heelRatio());
+          calib.heelL.push(pt(29).y); calib.heelR.push(pt(30).y);
+        }else calib.samples.push(toeGap());
+      }
       var visOk=checkTestVisibility(now);
       if(visOk && landmarks && performance.now()-lastSeenAt<1200){
         if(phase==="running" && mode==="chair" && chair) analyzeChair(now);
@@ -7259,7 +7442,7 @@
     document.body.classList.add("printing-report");
     document.body.style.overflow="hidden";
     $("reportOverlay").scrollTop=0;
-    try{ $("btnReportPrint").focus({preventScroll:true}); }catch(e){}
+    try{ $("btnReportBack").focus({preventScroll:true}); }catch(e){}
   });
   $("btnReportBack").addEventListener("click",function(){
     $("reportOverlay").hidden=true;
@@ -7267,10 +7450,6 @@
     document.body.style.overflow="";
     $("btnExport").focus();
   });
-  $("btnReportPrint").addEventListener("click",function(){
-    try{ window.print(); }catch(e){}
-  });
-
   $("btnClearRecords").addEventListener("click",function(){
     if(!records.length && !hasAgeProfile() && !$("selSex").value &&
        !screening && !Object.keys(checkins).length){
