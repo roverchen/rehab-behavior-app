@@ -76,6 +76,15 @@
   .profile-summary.missing{background:var(--amber-soft)}
   .profile-summary.missing strong{color:var(--amber)}
   .age-bar{scroll-margin-top:16px}
+  /* age track banner: which of 中年預防 / 高齡復健 this person is on */
+  .track-banner{border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
+    background:var(--teal-soft);padding:16px 20px;margin-bottom:14px}
+  .track-banner.plus{background:var(--amber-soft)}
+  .track-banner.unset{background:var(--panel)}
+  .track-banner .track-name{font-size:22px;font-weight:900;color:var(--teal)}
+  .track-banner.plus .track-name{color:var(--amber)}
+  .track-banner .track-line{display:block;font-size:16.5px;font-weight:700;color:var(--ink);margin-top:2px}
+  .track-banner .track-sub{display:block;font-size:15px;color:var(--muted);font-weight:700;margin-top:2px}
   .age-bar.flash{animation:ageFlash 1.6s ease}
   @keyframes ageFlash{
     0%,60%{box-shadow:0 0 0 5px var(--amber),var(--shadow)}
@@ -574,13 +583,15 @@
 <div class="wrap">
   <header class="intro" id="introHeader">
     <h1>選本次要測的項目</h1>
-    <p>28 項全部開放：原地動作<strong>用鏡頭</strong>跟著示範做；走動的項目<strong>把手機放口袋</strong>用感測器量；感測器量不到的，<strong>手動記錄</strong>並誠實標示。</p>
+    <p>中年預防與高齡復健共用同一套量測：<strong>40–64 歲</strong>提早存肌力與平衡，<strong>65 歲以上</strong>安全練回來。28 項全部開放：原地動作<strong>用鏡頭</strong>跟著示範做；走動的項目<strong>把手機放口袋</strong>用感測器量；感測器量不到的，<strong>手動記錄</strong>並誠實標示。</p>
   </header>
+
+  <section class="track-banner unset" id="trackBanner" aria-label="目前分軌" role="status"></section>
 
   <!-- ===== age: one compact block, applies to every item ===== -->
   <section class="card age-bar" id="ageBar" aria-label="年齡與同齡對照">
     <button type="button" class="age-toggle" id="ageToggle" aria-expanded="false" aria-controls="ageBody">
-      <span class="age-toggle-label">同齡對照</span>
+      <span class="age-toggle-label">年齡分軌與同齡對照</span>
       <span class="age-toggle-value" id="ageSummaryValue">尚未設定</span>
       <span class="chev" aria-hidden="true">›</span>
     </button>
@@ -601,6 +612,8 @@
         <label for="selAgeRange">年齡區間</label>
         <select id="selAgeRange">
           <option value="" selected>請選擇</option>
+          <option value="40">40–49 歲</option>
+          <option value="50">50–59 歲</option>
           <option value="60">60–64 歲</option>
           <option value="65">65–69 歲</option>
           <option value="70">70–74 歲</option>
@@ -618,13 +631,13 @@
       </div>
     </div>
     <div class="profile-summary" id="profileSummary" role="status"></div>
-    <p class="note">只填出生年月即可，不用完整生日。椅子起身門檻男女分開（CDC STEADI），不填性別顯示範圍；年齡只用來對照，不混成總分。</p>
+    <p class="note">只填出生年月即可，不用完整生日，系統會自動分軌：40–64 歲「中年預防」、65–79 歲「高齡復健」、80 歲以上「高齡復健（加強扶持）」。常模依年齡組換來源（椅子起身：Barros-Poblete 2025／Rikli &amp; Jones 1999／CDC STEADI；單腳站：Springer 2007），不填性別顯示男女範圍；年齡只用來對照，不混成總分。</p>
     </div>
   </section>
 
   <!-- ===== view 1: catalog, pick this session's item ===== -->
   <main id="viewCatalog">
-    <section class="catalog" aria-label="復健行為逐項分析">
+    <section class="catalog" aria-label="肌力與平衡逐項分析">
       <button type="button" class="screen-row" id="btnScreening">
         <span>安全篩檢</span>
         <span class="screen-sub" id="screeningSub">測之前先回答 5 題，確認今天適不適合測</span>
@@ -638,7 +651,7 @@
         <p class="today-warn" id="todayWarn" hidden></p>
         <ul class="practice-list" id="practiceList"></ul>
         <p class="retest-line" id="retestLine" hidden></p>
-        <p class="note">依你最近的量測挑比較弱的項目給一般練習建議（扶持版、保守組數），點項目進去就能跟著做；做完按「打卡」。這不是個人化醫療處方，疼痛、頭暈或胸悶就停下休息。</p>
+        <p class="note" id="todayNote">依你最近的量測挑比較弱的項目給一般練習建議，劑量依分軌調整，點項目進去就能跟著做；做完按「打卡」。這不是個人化醫療處方，疼痛、頭暈或胸悶就停下休息。</p>
       </section>
       <h2 class="section-label" id="readyLabel">現在可以測（28 項）</h2>
       <h3 class="sensor-label" id="cameraLabel">鏡頭量測（16 項）</h3>
@@ -686,7 +699,7 @@
       <div class="others-body" id="othersBody" hidden>
         <div class="chips" id="catChips" role="group" aria-label="分類"></div>
         <div class="item-grid" id="itemGrid"></div>
-        <p class="all-open">28 個復健項目已全部開放：鏡頭量測 16 項、手機放口袋量測 10 項、手動記錄 2 項，沒有規劃中的項目了。量不到的部分會請你手動確認或標示「未量測」，不會假裝量到了。</p>
+        <p class="all-open">28 個項目已全部開放（中年預防與高齡復健共用）：鏡頭量測 16 項、手機放口袋量測 10 項、手動記錄 2 項，沒有規劃中的項目了。量不到的部分會請你手動確認或標示「未量測」，不會假裝量到了。</p>
       </div>
       <p class="note">以上是健康促進的練習與自我對照，不是醫療診斷。若常頭暈、走路不穩或疼痛加劇，請和醫師或物理治療師討論適合你的計畫。</p>
     </section>
@@ -1243,12 +1256,74 @@
     return "請站到椅子旁、手輕扶";
   }
 
-  /* CDC STEADI 30s chair-stand: below this = below average for age/sex */
-  var STEADI = { "65":{m:12,f:11}, "70":{m:12,f:10}, "75":{m:11,f:10} };
+  /* ---------- age tracks: one measurement engine, three tracks ----------
+     40-64 中年預防 (bank strength/balance early), 65-79 高齡復健
+     (supported, conservative), 80+ 高齡復健（加強扶持） (companion +
+     one dose level lower). Unset age keeps the previous conservative
+     behaviour and never guesses a track. */
+  var TRACKS={
+    prevent:{label:"中年預防",line:"提早存肌力與平衡，現在練的是十年後的行動力。"},
+    rehab:{label:"高齡復健",line:"安全練回來：扶持版、保守組數，穩穩進步。"},
+    plus:{label:"高齡復健（加強扶持）",line:"安全練回來：全程有人陪、扶穩再做，劑量再降一級。"}
+  };
+  var todayReady=false; /* renderToday exists only after PRACTICE loads */
+  function trackForAge(ageLo){
+    return ageLo>=80?"plus":ageLo>=65?"rehab":"prevent";
+  }
+  function currentTrack(){ return hasAgeProfile()?profile().track:null; }
+  /* unset age = previous conservative (rehab) doses/targets */
+  function doseTier(){ return currentTrack()||"rehab"; }
+  /* practice-target scaling for items without age norms: prevention
+     targets run higher, 80+ one level lower. Labelled practice
+     targets, never age norms. */
+  function tgt(base,factor){
+    var t=doseTier();
+    if(t==="prevent") return Math.round(base*(factor||1.25));
+    if(t==="plus") return Math.max(1,Math.round(base*0.8));
+    return base;
+  }
+  function tgtTime(base){ /* lower-is-better seconds */
+    var t=doseTier();
+    if(t==="prevent") return Math.round(base*0.85*10)/10;
+    if(t==="plus") return Math.round(base*1.2*10)/10;
+    return base;
+  }
+  function tgtSpeed(base){
+    var t=doseTier();
+    if(t==="prevent") return Math.round(base*1.2*100)/100;
+    if(t==="plus") return Math.round(base*0.85*100)/100;
+    return base;
+  }
+  /* advice strings are written at rehab dose; shift the dose wording
+     for the other tracks instead of duplicating every advice text */
+  function doseAdjust(advice){
+    var t=doseTier();
+    if(t==="prevent")
+      return advice.replace(/每天/g,"每週至少 3 天")
+                   .replace(/每週幾次/g,"每週 3 次")
+                   .replace(/2–3 組/g,"3 組").replace(/2 組/g,"3 組");
+    if(t==="plus")
+      return advice.replace(/每天(?=扶|每|做|分段|慢慢|每個| )/g,"每天有人陪時")
+                   .replace(/2 組/g,"1–2 組");
+    return advice;
+  }
+  function trackDoseNote(p){
+    if(!p) return "";
+    if(p.track==="prevent")
+      return "<p>中年預防版劑量：3 組起、能輕鬆完成就加難度（放慢離心、加大幅度；提踵可挑戰單腳版、單腳站挑戰不扶）。疼痛、頭暈就停。</p>";
+    if(p.track==="plus")
+      return "<p>80 歲以上加強扶持版：劑量再降一級，全程有人陪、扶穩再做，累了就休息，不用一次做完。</p>";
+    return "<p>高齡復健版：扶持、保守組數，穩穩練。</p>";
+  }
+  function ageIntro(p){
+    return p.clamped
+      ? p.outLabel+"，低於 40 歲分軌起點，借用 "+p.bandLabel+" 說明。"
+      : "你是 "+p.bandLabel+"（"+p.trackLabel+"）。";
+  }
   var ageMode = "birth"; /* birth | range */
   (function fillBirthSelects(){
     var y=$("selBirthYear"), m=$("selBirthMonth"), now=new Date();
-    for(var yr=now.getFullYear()-55; yr>=now.getFullYear()-95; yr--){
+    for(var yr=now.getFullYear()-30; yr>=now.getFullYear()-95; yr--){
       var o=document.createElement("option"); o.value=yr; o.textContent=yr+" 年"; y.appendChild(o);
     }
     for(var mo=1; mo<=12; mo++){
@@ -1256,7 +1331,9 @@
     }
   })();
   function profile(){
-    /* returns {ageLabel, band, bandLabel, clamped} */
+    /* {age, ageLo, ageLabel, band, bandLabel, clamped, outLabel,
+        track, trackLabel, trackLine, isPrevent, isPlus}
+       band = norm age-group lower bound (40/50/60/65/70/75/80) */
     var age=null;
     if(ageMode==="birth" && $("selBirthYear").value && $("selBirthMonth").value){
       var now=new Date();
@@ -1264,30 +1341,102 @@
       if(now.getMonth()+1 < +$("selBirthMonth").value) age--;
     }
     var rangeVal=+$("selAgeRange").value;
-    var band, bandLabel, clamped=false, ageLabel, outLabel=null;
-    if(age!=null){
-      ageLabel="今年約 "+age+" 歲";
-      band = age<65?65 : age<70?65 : age<75?70 : 75;
-      clamped = age<65 || age>79;
-      if(clamped) outLabel="今年約 "+age+" 歲";
-    }else{
-      /* only reached when a band was actually chosen (no preselection) */
-      var rangeLabels={"60":"60–64 歲","65":"65–69 歲","70":"70–74 歲","75":"75–79 歲","80":"80 歲以上"};
-      ageLabel = rangeLabels[rangeVal] || "年齡區間";
-      band = rangeVal<65?65 : rangeVal>75?75 : rangeVal;
-      clamped = rangeVal<65 || rangeVal>75;
-      if(clamped) outLabel="你選的是 "+ageLabel;
+    var rangeLabels={"40":"40–49 歲","50":"50–59 歲","60":"60–64 歲",
+      "65":"65–69 歲","70":"70–74 歲","75":"75–79 歲","80":"80 歲以上"};
+    var ageLo, ageLabel;
+    if(age!=null){ ageLo=age; ageLabel="今年約 "+age+" 歲"; }
+    else{
+      /* only reached when a band was actually chosen (no preselection);
+         65 is a neutral fallback for internal calls before setup */
+      ageLo=rangeVal||65;
+      ageLabel=rangeLabels[rangeVal]||"年齡區間";
     }
-    bandLabel = band+"–"+(band+4)+" 歲組";
-    return {age:age, ageLabel:ageLabel, band:band, bandLabel:bandLabel,
-            clamped:clamped, outLabel:outLabel};
+    var band, bandLabel, clamped=false, outLabel=null;
+    if(ageLo<40){ band=40; bandLabel="40–49 歲組"; clamped=true;
+      outLabel=age!=null?ageLabel:"你選的是 "+ageLabel; }
+    else if(ageLo<50){ band=40; bandLabel="40–49 歲組"; }
+    else if(ageLo<60){ band=50; bandLabel="50–59 歲組"; }
+    else if(ageLo<65){ band=60; bandLabel="60–64 歲組"; }
+    else if(ageLo<70){ band=65; bandLabel="65–69 歲組"; }
+    else if(ageLo<75){ band=70; bandLabel="70–74 歲組"; }
+    else if(ageLo<80){ band=75; bandLabel="75–79 歲組"; }
+    else { band=80; bandLabel="80 歲以上組"; }
+    var track=trackForAge(ageLo);
+    return {age:age, ageLo:ageLo, ageLabel:ageLabel, band:band,
+            bandLabel:bandLabel, clamped:clamped, outLabel:outLabel,
+            track:track, trackLabel:TRACKS[track].label,
+            trackLine:TRACKS[track].line,
+            isPrevent:track==="prevent", isPlus:track==="plus"};
   }
-  function threshold(){
-    /* {lo,hi,text} — range when sex not given */
-    var p=profile(), t=STEADI[p.band], sex=$("selSex").value;
-    if(sex==="f"||sex==="m") return {lo:t[sex],hi:t[sex],text:t[sex]+" 次"};
-    var lo=Math.min(t.m,t.f), hi=Math.max(t.m,t.f);
-    return {lo:lo,hi:hi,text:lo===hi?lo+" 次":lo+"–"+hi+" 次"};
+  /* 30s chair-stand norms by age group, source named per group:
+     40-59 Barros-Poblete 2025 middle-50% range (Chilean sample),
+     60-64 Rikli & Jones 1999 middle-50% range,
+     65-79 CDC STEADI below-average threshold, 80+ borrows 75-79. */
+  function chairNorm(p){
+    var sex=$("selSex").value;
+    var ranges={
+      "40":{f:[15,20],m:[15,24],
+        src:"Barros-Poblete 等人 2025 年研究中間 50% 範圍（智利樣本，條件與族群不同，僅供對照）"},
+      "50":{f:[14,20],m:[16,21],
+        src:"Barros-Poblete 等人 2025 年研究中間 50% 範圍（智利樣本，條件與族群不同，僅供對照）"},
+      "60":{f:[12,17],m:[14,19],
+        src:"Rikli & Jones 1999 年常模中間 50% 範圍"}
+    };
+    if(ranges[p.band]){
+      var t=ranges[p.band];
+      if(sex==="f"||sex==="m")
+        return {kind:"range",lo:t[sex][0],hi:t[sex][1],
+          text:t[sex][0]+"–"+t[sex][1]+" 次",src:t.src,
+          groupLabel:p.bandLabel,borrow:""};
+      return {kind:"range",lo:Math.min(t.f[0],t.m[0]),
+        hi:Math.max(t.f[1],t.m[1]),
+        text:"女性 "+t.f[0]+"–"+t.f[1]+" 次、男性 "+t.m[0]+"–"+t.m[1]+" 次",
+        src:t.src,groupLabel:p.bandLabel,borrow:""};
+    }
+    var steadi={"65":{m:12,f:11},"70":{m:12,f:10},"75":{m:11,f:10}};
+    var b=p.band>=80?75:p.band, s2=steadi[b];
+    var borrow=p.band>=80
+      ? "80 歲以上沒有專屬的 STEADI 門檻，借用 75–79 歲組對照，僅供參考。":"";
+    if(sex==="f"||sex==="m")
+      return {kind:"threshold",lo:s2[sex],hi:s2[sex],text:s2[sex]+" 次",
+        src:"CDC STEADI 門檻（低於門檻為同齡平均以下）",
+        groupLabel:b+"–"+(b+4)+" 歲組",borrow:borrow};
+    var lo=Math.min(s2.m,s2.f), hi=Math.max(s2.m,s2.f);
+    return {kind:"threshold",lo:lo,hi:hi,
+      text:lo===hi?lo+" 次":lo+"–"+hi+" 次",
+      src:"CDC STEADI 門檻（低於門檻為同齡平均以下）",
+      groupLabel:b+"–"+(b+4)+" 歲組",borrow:borrow};
+  }
+  function threshold(){ return chairNorm(profile()); }
+  /* single-leg literature average (Springer 2007, eyes open) */
+  function springerRef(p){
+    if(p.ageLo>=80) return {group:"80 歲以上",avg:"9.4"};
+    if(p.ageLo>=70) return {group:"70–79 歲",avg:"21.5"};
+    if(p.ageLo>=60) return {group:"60–69 歲",avg:"32.1"};
+    if(p.ageLo>=50) return {group:"50–59 歲",avg:"41.2"};
+    return {group:"40–49 歲",avg:"41.9"};
+  }
+  /* TUG same-age average for the prevention track (Bohannon 2006 /
+     Tromsø); 40-49 has no norm here and borrows 50-59, disclosed */
+  function tugRef(p){
+    if(p.ageLo>=60) return {avg:8.1,group:"60–69 歲",borrow:""};
+    if(p.ageLo>=50) return {avg:7.4,group:"50–59 歲",borrow:""};
+    return {avg:7.4,group:"50–59 歲",
+      borrow:"40–49 歲沒有對應的 TUG 常模，借用 50–59 歲平均對照，僅供參考。"};
+  }
+  /* gait-speed same-age average for prevention (Bohannon meta-
+     analysis); 40-49 borrows 50-59, disclosed */
+  function gaitRef(p){
+    var sex=$("selSex").value, t, group, borrow="";
+    if(p.ageLo>=60){ t={m:1.34,f:1.24}; group="60–69 歲"; }
+    else if(p.ageLo>=50){ t={m:1.43,f:1.31}; group="50–59 歲"; }
+    else { t={m:1.43,f:1.31}; group="50–59 歲";
+      borrow="40–49 歲沒有對應的步速常模，借用 50–59 歲平均對照，僅供參考。"; }
+    if(sex==="f"||sex==="m")
+      return {avg:t[sex],lo:t[sex],hi:t[sex],group:group,borrow:borrow,
+        text:"平均 "+t[sex].toFixed(2)+" 公尺／秒"};
+    return {avg:t.f,lo:t.f,hi:t.m,group:group,borrow:borrow,
+      text:"平均男性 "+t.m.toFixed(2)+"、女性 "+t.f.toFixed(2)+" 公尺／秒"};
   }
   function hasAgeProfile(){
     /* established only when the user actually filled birth year+month,
@@ -1302,13 +1451,13 @@
       '，所以這一層先不顯示，避免拿錯的年齡組跟你比。</p>'+
       '<button type="button" class="btn-go-setup">'+
       (range?"回到上方選擇年齡區間 ↑":"回到上方設定出生年月 ↑")+'</button>'+
-      '<p>設定好之後，這次的結果會自動補上同齡對照，不用重測。</p></div>';
+      '<p>設定好之後會自動分軌（40–64 歲中年預防、65 歲以上高齡復健），這次的結果也會自動補上同齡對照，不用重測。</p></div>';
   }
   function clampedNote(p){
-    /* age outside the 65-79 norms: name the borrowed group, never pretend */
+    /* under the 40-year track floor: name the borrowed group */
     return p.clamped
-      ? "<p>"+p.outLabel+"，超出 65–79 歲常模範圍。以上借用 "+p.bandLabel+
-        " 的門檻對照，僅供參考，不是你這個年齡的常模。</p>"
+      ? "<p>"+p.outLabel+"，低於 40 歲分軌起點。以上借用 "+p.bandLabel+
+        " 對照，僅供參考，不是你這個年齡的常模。</p>"
       : "";
   }
   function goToAgeSetup(){
@@ -1328,28 +1477,51 @@
       try{ target.focus({preventScroll:true}); }catch(e){ target.focus(); }
     }, reduced?60:500);
   }
+  function renderTrackBanner(){
+    var el=$("trackBanner"); if(!el) return;
+    if(!hasAgeProfile()){
+      el.className="track-banner unset";
+      el.innerHTML='<span class="track-name">尚未分軌</span>'+
+        '<span class="track-line">設定出生年月後自動分軌：40–64 歲「中年預防」、65–79 歲「高齡復健」、80 歲以上「高齡復健（加強扶持）」。</span>'+
+        '<span class="track-sub">未設定前，練習劑量維持扶持保守版，同齡對照不顯示，不用預設年齡猜。</span>';
+      return;
+    }
+    var p=profile();
+    el.className="track-banner"+(p.isPlus?" plus":"");
+    el.innerHTML='<span class="track-name"></span>'+
+      '<span class="track-line"></span><span class="track-sub"></span>';
+    el.querySelector(".track-name").textContent=
+      "目前分軌："+p.trackLabel+"（"+p.bandLabel+"）";
+    el.querySelector(".track-line").textContent=p.trackLine;
+    el.querySelector(".track-sub").textContent=
+      "量測項目與引擎三軌共用；常模、練習目標與劑量依分軌調整。改年齡會自動換軌。";
+  }
   function renderProfile(){
     saveState(); /* birth year/month, age band, sex persist on this phone */
+    renderTrackBanner();
     var summary=$("profileSummary");
     if(!hasAgeProfile()){
       $("ageSummaryValue").textContent="尚未設定";
       summary.classList.add("missing");
       summary.innerHTML =
-        "<strong>尚未設定"+(ageMode==="range"?"年齡區間":"出生年月")+"</strong>，同齡對照還不能顯示。"+
-        "填好出生年和月（或選好年齡區間），測驗結果就會出現同齡對照；"+
+        "<strong>尚未設定"+(ageMode==="range"?"年齡區間":"出生年月")+"</strong>，還沒分軌、同齡對照還不能顯示。"+
+        "填好出生年和月（或選好年齡區間），會自動分到中年預防或高齡復健，測驗結果也會出現同齡對照；"+
         "在那之前不會用預設年齡猜。";
     }else{
       summary.classList.remove("missing");
       var p=profile(), th=threshold(), sex=$("selSex").value;
       $("ageSummaryValue").textContent =
-        ageMode==="range" ? p.ageLabel : p.ageLabel+" · "+p.bandLabel;
+        p.trackLabel+" · "+(ageMode==="range" ? p.ageLabel
+          : p.ageLabel+" · "+p.bandLabel);
       var sexLabel = sex==="f"?"女性":sex==="m"?"男性":"性別未填";
       summary.innerHTML =
-        "<strong>"+p.ageLabel+"</strong>，以 "+p.bandLabel+"、"+sexLabel+" 對照。"+
-        "30 秒椅子起身同齡門檻：<strong>"+th.text+"</strong>"+
-        (p.clamped?"（"+p.outLabel+"，超出 65–79 歲常模範圍，借用 "+p.bandLabel+" 對照，僅供參考）":"");
+        "<strong>"+p.ageLabel+"，"+p.trackLabel+"</strong>，以 "+p.bandLabel+"、"+sexLabel+" 對照。"+
+        "30 秒椅子起身"+(th.kind==="range"?"同齡中間 50% 範圍":"同齡門檻")+
+        "：<strong>"+th.text+"</strong>（"+th.src+"）"+
+        (th.borrow?"（"+th.borrow+"）":"")+
+        (p.clamped?"（"+p.outLabel+"，低於 40 歲分軌起點，借用 "+p.bandLabel+" 對照，僅供參考）":"");
     }
-   
+    if(todayReady) renderToday(); /* doses follow the track */
     /* age just set (or changed) after a test: refill that result's
        same-age layer in place, no retest and no duplicate record */
     if(lastResultKind==="chair" && chair) finishChair(lastResultCompleted, true);
@@ -2927,9 +3099,15 @@
     var canJudge = ready && completed && !hand;
     var verdict=null, vClass=null;
     if(canJudge){
-      if(reps>th.hi){ verdict="優於同齡參考"; vClass="high"; }
-      else if(reps>=th.lo-1){ verdict="接近同齡參考"; vClass="near"; }
-      else { verdict="低於同齡參考"; vClass="low"; }
+      if(th.kind==="range"){
+        if(reps>th.hi){ verdict="高於同齡中間範圍"; vClass="high"; }
+        else if(reps>=th.lo){ verdict="在同齡中間範圍內"; vClass="near"; }
+        else { verdict="低於同齡中間範圍"; vClass="low"; }
+      }else{
+        if(reps>th.hi){ verdict="優於同齡參考"; vClass="high"; }
+        else if(reps>=th.lo-1){ verdict="接近同齡參考"; vClass="near"; }
+        else { verdict="低於同齡參考"; vClass="low"; }
+      }
     }
     var avg=chair.repTimes.length
       ? (chair.repTimes.reduce(function(a,b){return a+b;},0)/chair.repTimes.length).toFixed(1) : null;
@@ -2952,24 +3130,43 @@
         '<p>門檻是 30 秒內能站起的次數，提早停止的次數不能直接比。'+
         '測滿 30 秒後才會判定。</p>'+clampedNote(p)+'</div>';
     }else if(hand){
-      html+='<div class="layer"><h3>同齡對照</h3><p>'+p.bandLabel+'門檻 '+th.text+
-        ' 是雙手抱胸的標準；這次有 '+chair.handReps+' 次手扶，條件不同，'+
-        '不直接判定優於／接近／低於同齡'+
+      html+='<div class="layer"><h3>同齡對照</h3><p>'+ageIntro(p)+
+        th.groupLabel+(th.kind==="range"?"中間 50% 範圍 ":"門檻 ")+th.text+
+        '（來源：'+th.src+'）是雙手抱胸的標準；這次有 '+chair.handReps+' 次手扶，條件不同，'+
+        '不直接判定'+
         '<span class="verdict none">手扶，不判定</span></p>'+
-        '<p>先扶著練是對的起步：每天 2 組、每組 8–10 次，力氣變好後試著雙手抱胸，'+
-        '那時再跟門檻比。</p>'+clampedNote(p)+'</div>';
+        '<p>'+(p.isPrevent
+          ? "先扶著練是對的起步：每週 3 次、3 組 × 8–12 次，力氣變好後改雙手抱胸、放慢坐下，那時再跟同齡範圍比。"
+          : p.isPlus
+          ? "先扶著練是對的起步：有人陪、每天 1–2 組、每組 6–8 次，扶穩慢慢做，力氣變好後再試著減少扶持。"
+          : "先扶著練是對的起步：每天 2 組、每組 8–10 次，力氣變好後試著雙手抱胸，那時再跟門檻比。")+
+        '</p>'+(th.borrow?"<p>"+th.borrow+"</p>":"")+clampedNote(p)+'</div>';
     }else{
-      html+='<div class="layer"><h3>同齡對照</h3><p>'+p.bandLabel+'門檻 '+th.text+
+      html+='<div class="layer"><h3>同齡對照</h3><p>'+ageIntro(p)+
+        th.groupLabel+(th.kind==="range"?"中間 50% 範圍 ":"門檻 ")+th.text+
+        '（來源：'+th.src+'），你這次 '+reps+' 次'+
         '<span class="verdict '+vClass+'">'+verdict+'</span></p>';
       if(reps===0)
         html+="<p>這次沒有數到站起。確認椅子靠牆、全身入鏡、站直時膝蓋打直，再試一次。</p>";
       else if(vClass==="high")
-        html+="<p>腿力維持得不錯。保持每週幾次的椅子起身練習，下次挑戰多 1 次。</p>";
+        html+="<p>"+(p.isPrevent
+          ? "腿力存得不錯。維持每週 3 次、3 組椅子起身，下次挑戰放慢坐下（約 3 秒離心）或多 1–2 次。"
+          : p.isPlus
+          ? "腿力維持得不錯。有人陪時保持椅子起身練習，扶穩、慢慢做，下次挑戰多 1 次就好。"
+          : "腿力維持得不錯。保持每週幾次的椅子起身練習，下次挑戰多 1 次。")+"</p>";
       else if(vClass==="near")
-        html+="<p>已經在門檻附近。每天 2 組、每組 8–10 次慢慢練，練一段時間後再測一次。</p>";
+        html+="<p>"+(p.isPrevent
+          ? "已在同齡中間範圍。每週 3 次、3 組 × 10–12 次，雙手抱胸、放慢坐下，往範圍上緣練，幾週後再測。"
+          : p.isPlus
+          ? "已經在門檻附近。有人陪、每天 1–2 組、每組 6–8 次慢慢練，扶穩再站，練一段時間後再測一次。"
+          : "已經在門檻附近。每天 2 組、每組 8–10 次慢慢練，練一段時間後再測一次。")+"</p>";
       else
-        html+="<p>先從扶著椅子練起：每天 2 組、每組 8–10 次，力氣變好後再試著雙手抱胸。低於門檻不代表生病，只表示腿力值得加強。</p>";
-      html+=clampedNote(p)+'</div>';
+        html+="<p>"+(p.isPrevent
+          ? "低於同齡中間範圍不代表生病，表示腿力值得提早存：每週 3 次、3 組 × 8–12 次（可先扶椅面，力氣變好改抱胸、放慢離心），幾週後再測一次看趨勢。"
+          : p.isPlus
+          ? "先從扶著椅子練起：有人陪、每天 1–2 組、每組 6–8 次，扶穩慢慢站。低於門檻不代表生病，只表示腿力值得加強；若常站不穩，建議和醫師或物理治療師討論。"
+          : "先從扶著椅子練起：每天 2 組、每組 8–10 次，力氣變好後再試著雙手抱胸。低於門檻不代表生病，只表示腿力值得加強。")+"</p>";
+      html+=(th.borrow?"<p>"+th.borrow+"</p>":"")+clampedNote(p)+'</div>';
     }
     var trend;
     if(incomplete)
@@ -3050,12 +3247,26 @@
     hudNum.textContent=Math.floor(secs);
     var p=ready?profile():null;
     var verdict, vClass, advice;
-    if(secs>=20){ verdict="平衡很穩"; vClass="high";
-      advice="可以挑戰手離開椅子，或左右腳都做到 20 秒以上。"; }
-    else if(secs>=10){ verdict="達到起步目標"; vClass="near";
-      advice="不錯的起點。每天扶著椅子練幾次，目標慢慢拉長到 20–30 秒，記得左右腳都要練。"; }
+    var legHi=p&&p.isPrevent?30:p&&p.isPlus?15:20;
+    var legNear=p&&p.isPrevent?20:p&&p.isPlus?8:10;
+    if(secs>=legHi){ verdict=p&&p.isPrevent?"站滿 30 秒上限":"平衡很穩"; vClass="high";
+      advice=p&&p.isPrevent
+        ? "站滿量測上限 30 秒，平衡存得不錯。挑戰手完全離開椅子（椅子仍放旁邊）、左右腳都站滿，或閉眼一小段（有人在旁邊時）。"
+        : p&&p.isPlus
+        ? "扶穩能站這麼久，很不錯。有人陪時繼續練，左右腳都要練，累了就坐下休息。"
+        : "可以挑戰手離開椅子，或左右腳都做到 20 秒以上。"; }
+    else if(secs>=legNear){ verdict="達到起步目標"; vClass="near";
+      advice=p&&p.isPrevent
+        ? "不錯的起點。每週至少 3 天扶椅單腳站、每腳 3 次，站穩後挑戰手離開椅子，目標站滿 30 秒上限，左右腳都要練。"
+        : p&&p.isPlus
+        ? "不錯的起點。有人陪、扶著椅子每天每腳練 2–3 次，目標慢慢拉長，站不穩就放下休息。"
+        : "不錯的起點。每天扶著椅子練幾次，目標慢慢拉長到 20–30 秒，記得左右腳都要練。"; }
     else { verdict="還在起步階段"; vClass="low";
-      advice="先扶著椅子練：每天每腳 3 次、每次盡量站滿，站不穩就放下休息。秒數會隨練習慢慢變長。"; }
+      advice=p&&p.isPrevent
+        ? "平衡值得提早存：每週至少 3 天扶椅單腳站、每腳 3 次，站穩後慢慢減少扶持。若常站不穩或頭暈，建議就醫諮詢找原因。"
+        : p&&p.isPlus
+        ? "先扶穩練：有人陪、每天每腳 2–3 次、每次盡量站滿，站不穩就放下休息。秒數會隨練習慢慢變長。"
+        : "先扶著椅子練：每天每腳 3 次、每次盡量站滿，站不穩就放下休息。秒數會隨練習慢慢變長。"; }
     var box=$("result");
     box.className="result show "+(!ready?"neutral":
       manualStop||secs<1||vClass==="low"?"watch":"good");
@@ -3070,24 +3281,25 @@
     if(!ready){
       html+=setupPromptLayer("同齡對照");
     }else if(secs<1){
-      html+='<div class="layer"><h3>同齡對照（一般練習目標）</h3>'+
+      html+='<div class="layer"><h3>同齡對照（練習目標・非年齡常模）</h3>'+
         '<p>腳還沒抬穩就結束了，不做判定。手輕扶椅背、眼睛看前方固定一點，再試一次。</p>'+
         clampedNote(p)+'</div>';
     }else if(manualStop){
-      html+='<div class="layer"><h3>同齡對照（一般練習目標）</h3>'+
+      html+='<div class="layer"><h3>同齡對照（練習目標・非年齡常模）</h3>'+
         '<p>手動結束時腳還沒落地，'+secs.toFixed(1)+' 秒只是下限，不做判定'+
         '<span class="verdict none">不判定</span></p>'+
         '<p>下次站到腳落地為止，秒數才完整。</p>'+clampedNote(p)+'</div>';
     }else{
-      var springer=p.band>=70
-        ? {group:"70–79 歲",avg:"21.5"} : {group:"60–69 歲",avg:"32.1"};
+      var springer=springerRef(p);
       html+='<div class="layer"><h3>同齡對照（文獻參考＋練習目標）</h3><p>'+
-        (p.clamped
-          ? p.outLabel+"，超出 65–79 歲常模範圍，借用 "+p.bandLabel+" 說明。"
-          : "你是 "+p.bandLabel+"。")+
+        ageIntro(p)+
         '文獻參考：Springer 等人 2007 年量測 549 位社區成人，'+
-        springer.group+'單腳站平均 '+springer.avg+' 秒。但文獻條件是睜眼、雙手交叉抱胸、完全不扶、測三次取最佳、上限 45 秒；我們是扶椅、單次、上限 30 秒，條件不同，所以只供參考對照，不做及格判定。'+
-        '一般練習目標是 10 秒起步、20 秒算穩'+
+        springer.group+'睜眼單腳站平均 '+springer.avg+' 秒。但文獻條件是睜眼、雙手交叉抱胸、完全不扶、測三次取最佳、上限 45 秒；我們是扶椅、單次、上限 30 秒'+
+        (p.isPrevent?"（中年平均高於 30 秒上限，這裡量不到完整平均，站滿上限就是很好的表現）":"")+
+        '，條件不同，所以只供參考對照，不做及格判定。'+
+        (p.isPrevent?'中年預防練習目標是 20 秒起步、站滿 30 秒上限算穩（練習目標，非年齡常模）'
+          : p.isPlus?'加強扶持練習目標是扶穩 8 秒起步、15 秒算穩（練習目標，非年齡常模）'
+          : '一般練習目標是 10 秒起步、20 秒算穩（練習目標，非年齡常模）')+
         '<span class="verdict '+vClass+'">'+verdict+'</span></p>';
       html+="<p>"+advice+"</p>";
       html+="<p>單腳站秒數每天浮動大，這一項看個人趨勢比跟別人比更準。</p></div>";
@@ -3122,26 +3334,25 @@
     durLabel=durLabel||"30 秒";
     if(!ready) return setupPromptLayer("同齡對照");
     if(state==="incomplete")
-      return '<div class="layer"><h3>同齡對照（一般練習目標）</h3>'+
+      return '<div class="layer"><h3>同齡對照（練習目標・非年齡常模）</h3>'+
         '<p>未測滿'+durLabel+'，不做判定<span class="verdict none">不判定</span></p>'+
         '<p>目標是完整做完的表現，提早停止的數字不能直接比。做滿'+durLabel+'後才會判定。</p>'+
         clampedNote(p)+'</div>';
     if(state==="manual")
-      return '<div class="layer"><h3>同齡對照（一般練習目標）</h3>'+
+      return '<div class="layer"><h3>同齡對照（練習目標・非年齡常模）</h3>'+
         '<p>手動結束時還沒站不穩，秒數只是下限，不做判定'+
         '<span class="verdict none">不判定</span></p>'+
         '<p>下次站到腳分開為止，秒數才完整。</p>'+clampedNote(p)+'</div>';
     if(state==="zero")
-      return '<div class="layer"><h3>同齡對照（一般練習目標）</h3>'+
+      return '<div class="layer"><h3>同齡對照（練習目標・非年齡常模）</h3>'+
         '<p>這次沒有數到完整動作，不做判定。確認全身入鏡、腳沒有被家具擋住，'+
         '動作幅度大一點、放慢一點，再試一次。</p>'+clampedNote(p)+'</div>';
-    return '<div class="layer"><h3>同齡對照（一般練習目標）</h3><p>'+
-      (p.clamped
-        ? p.outLabel+"，超出 65–79 歲常模範圍，借用 "+p.bandLabel+" 說明。"
-        : "你是 "+p.bandLabel+"。")+
-      '這一項目前沒有像椅子起身那樣男女分開的同齡常模，這一層先用一般練習目標對照'+
+    return '<div class="layer"><h3>同齡對照（練習目標・非年齡常模）</h3><p>'+
+      ageIntro(p)+
+      '這一項目前沒有男女分開的同齡常模，這一層用'+p.trackLabel+
+      '練習目標對照（目標依分軌調整：中年預防較高、80 歲以上較低），不是年齡常模'+
       '<span class="verdict '+vClass+'">'+verdict+'</span></p>'+
-      '<p>'+advice+'</p></div>';
+      '<p>'+doseAdjust(advice)+'</p>'+trackDoseNote(p)+clampedNote(p)+'</div>';
   }
   function avgOf(xs){
     return xs.length ? xs.reduce(function(a,b){return a+b;},0)/xs.length : 0;
@@ -3321,10 +3532,10 @@
     hudClock.textContent=completed?"0.0":Math.max(0,30-elapsed).toFixed(1);
     hudNum.textContent=reps;
     var p=ready?profile():null, verdict, vClass, advice;
-    if(reps>=18 && avgH>=0.04){ verdict="達到練習目標"; vClass="high";
-      advice="30 秒 18 次以上、抬起幅度也夠，小腿推蹬力維持得不錯。保持每週幾次，下次挑戰放下更慢一點。"; }
-    else if(reps>=10){ verdict="接近練習目標"; vClass="near";
-      advice="已經接近目標。每天扶著椅子做 2 組、每組 10–15 次，抬到最高點停一下，慢慢拉長到 30 秒 18 次。"; }
+    if(reps>=tgt(18) && avgH>=0.04){ verdict="達到練習目標"; vClass="high";
+      advice="30 秒次數達到這一軌目標、抬起幅度也夠，小腿推蹬力維持得不錯。保持每週幾次，下次挑戰放下更慢一點。"; }
+    else if(reps>=tgt(10)){ verdict="接近練習目標"; vClass="near";
+      advice="已經接近目標。每天扶著椅子做 2 組、每組 10–15 次，抬到最高點停一下，慢慢拉長到這一軌的目標次數。"; }
     else { verdict="還在起步階段"; vClass="low";
       advice="先扶穩慢慢練：每天 2 組、每組 8–10 次，幅度小沒關係，腳跟有離地、放下有控制就是進步。"; }
     var box=$("result");
@@ -3422,9 +3633,9 @@
     hudClock.textContent=completed?"0.0":Math.max(0,30-elapsed).toFixed(1);
     hudNum.textContent=reps;
     var p=ready?profile():null, verdict, vClass, advice;
-    if(reps>=12 && maxA>=25){ verdict="達到練習目標"; vClass="high";
-      advice="30 秒 12 次以上、角度也抬得開，臀部外側肌群有在出力。記得另一邊也要測，兩邊接近比較好。"; }
-    else if(reps>=7){ verdict="接近練習目標"; vClass="near";
+    if(reps>=tgt(12) && maxA>=25){ verdict="達到練習目標"; vClass="high";
+      advice="30 秒次數達到這一軌目標、角度也抬得開，臀部外側肌群有在出力。記得另一邊也要測，兩邊接近比較好。"; }
+    else if(reps>=tgt(7)){ verdict="接近練習目標"; vClass="near";
       advice="已經接近目標。每天每邊 2 組、每組 8–12 次，抬起放下都放慢，身體不要側彎代償。"; }
     else { verdict="還在起步階段"; vClass="low";
       advice="先扶穩小幅度練：每天每邊 2 組、每組 6–8 次，抬不高沒關係，穩穩放下、身體不歪就是進步。"; }
@@ -3521,12 +3732,23 @@
     hudClock.textContent=secs.toFixed(1);
     hudNum.textContent=Math.floor(secs);
     var p=ready?profile():null, verdict, vClass, advice;
-    if(secs>=20){ verdict="平衡很穩"; vClass="high";
-      advice="前後腳站超過 20 秒，遠在 CDC 10 秒參考之上。可以挑戰手離開椅子，或左右腳在前都做到 20 秒以上。"; }
+    var tanHi=p&&p.isPlus?15:20;
+    if(secs>=tanHi){ verdict="平衡很穩"; vClass="high";
+      advice=p&&p.isPrevent
+        ? "前後腳站超過 20 秒，遠在 CDC 10 秒參考之上。挑戰手完全離開椅子、左右腳在前都站滿 30 秒上限。"
+        : p&&p.isPlus
+        ? "前後腳站得穩，很不錯。有人陪、扶穩繼續練，左右腳在前都要練，累了就休息。"
+        : "前後腳站超過 20 秒，遠在 CDC 10 秒參考之上。可以挑戰手離開椅子，或左右腳在前都做到 20 秒以上。"; }
     else if(secs>=10){ verdict="達到 CDC 10 秒參考"; vClass="near";
-      advice="前後腳站滿 10 秒，達到 CDC STEADI 的參考。每天扶著椅子練幾次，目標慢慢拉長到 20–30 秒，記得左右腳在前都要練。"; }
+      advice=p&&p.isPrevent
+        ? "前後腳站滿 10 秒，達到 CDC STEADI 的參考。中年預防目標再高一點：每週至少 3 天練、每邊 3 次，挑戰不扶站到 20–30 秒，左右腳在前都要練。"
+        : p&&p.isPlus
+        ? "前後腳站滿 10 秒，達到 CDC STEADI 的參考。有人陪、扶著椅子每天每邊練 2–3 次，目標慢慢拉長，站不穩就把腳分開休息。"
+        : "前後腳站滿 10 秒，達到 CDC STEADI 的參考。每天扶著椅子練幾次，目標慢慢拉長到 20–30 秒，記得左右腳在前都要練。"; }
     else { verdict="未達 CDC 10 秒參考"; vClass="low";
-      advice="CDC STEADI 指出：前後腳站不到 10 秒，跌倒風險較高，建議與醫師或物理治療師討論適合你的平衡練習（這是篩檢參考，不是診斷）。先扶著椅子練：每天每邊 3 次、每次盡量站滿，站不穩就把腳分開休息。"; }
+      advice=p&&p.isPrevent
+        ? "前後腳站不到 CDC 的 10 秒參考，平衡值得提早練：扶椅每邊 3 次、每週至少 3 天，站穩後慢慢減少扶持。若常站不穩、頭暈或有跌倒史，建議就醫諮詢找原因（這是篩檢參考，不是診斷）。"
+        : "CDC STEADI 指出：前後腳站不到 10 秒，跌倒風險較高，建議與醫師或物理治療師討論適合你的平衡練習（這是篩檢參考，不是診斷）。先扶著椅子練："+(p&&p.isPlus?"有人陪、每天每邊 2–3 次":"每天每邊 3 次")+"、每次盡量站滿，站不穩就把腳分開休息。"; }
     var box=$("result");
     box.className="result show "+(!ready?"neutral":
       manualStop||secs<1||vClass==="low"?"watch":"good");
@@ -3550,8 +3772,7 @@
         '<p>下次站到腳分開為止，秒數才完整。</p>'+clampedNote(p)+'</div>';
     }else{
       html+='<div class="layer"><h3>同齡對照（CDC STEADI 參考）</h3><p>'+
-        (p.clamped?p.outLabel+"，超出 65–79 歲常模範圍，借用 "+p.bandLabel+" 說明。"
-                  :"你是 "+p.bandLabel+"。")+
+        ageIntro(p)+
         'CDC STEADI 以「前後腳站滿 10 秒」為參考，你這次 '+secs.toFixed(1)+' 秒'+
         '<span class="verdict '+vClass+'">'+verdict+'</span></p><p>'+
         advice+'</p></div>';
@@ -3682,12 +3903,22 @@
     $("mSide").textContent=passed+" 階";
     var verdict,vClass,advice;
     if(passed>=4){ verdict="四階全通過"; vClass="high";
-      advice="四種站姿都能站滿 10 秒，平衡維持得很好。繼續每天扶著家具練平衡，單腳站可以慢慢挑戰手離開椅子。"; }
+      advice=p&&p.isPrevent
+        ? "四種站姿都能站滿 10 秒，平衡存得很好。挑戰全程手離開椅子（椅子仍放旁邊），或把單腳站拉長到 30 秒上限。"
+        : p&&p.isPlus
+        ? "四種站姿都能站滿 10 秒，很不錯。有人陪、扶穩繼續每天練平衡，累了就休息。"
+        : "四種站姿都能站滿 10 秒，平衡維持得很好。繼續每天扶著家具練平衡，單腳站可以慢慢挑戰手離開椅子。"; }
     else if(tandemResult&&tandemResult.passed){
       verdict="前後腳站滿 10 秒，達到 CDC 參考"; vClass="near";
-      advice="前後腳站能站滿 10 秒，達到 CDC STEADI 的參考。下一階單腳站慢慢練：扶椅單腳站每天每腳 3 次，秒數慢慢拉長。"; }
+      advice=p&&p.isPrevent
+        ? "前後腳站能站滿 10 秒，達到 CDC STEADI 的參考。下一階單腳站是中年預防的重點：每週至少 3 天、每腳 3 次，挑戰不扶站滿 30 秒。"
+        : p&&p.isPlus
+        ? "前後腳站能站滿 10 秒，達到 CDC STEADI 的參考。下一階單腳站慢慢練：有人陪、扶椅每天每腳 2–3 次，秒數慢慢拉長。"
+        : "前後腳站能站滿 10 秒，達到 CDC STEADI 的參考。下一階單腳站慢慢練：扶椅單腳站每天每腳 3 次，秒數慢慢拉長。"; }
     else { verdict="前後腳未站滿 10 秒"; vClass="low";
-      advice="CDC STEADI 指出：前後腳站不到 10 秒，跌倒風險較高，建議與醫師或物理治療師討論適合你的平衡練習（這是篩檢參考，不是診斷）。先扶著家具從目前站得住的那一階每天練幾次，站穩再進階。"; }
+      advice=p&&p.isPrevent
+        ? "前後腳站不到 CDC 的 10 秒參考，平衡值得提早練：扶著家具從目前站得住的那一階練起，每週至少 3 天、每階 3 次，站穩再進階。若常站不穩、頭暈或有跌倒史，建議就醫諮詢找原因（這是篩檢參考，不是診斷）。"
+        : "CDC STEADI 指出：前後腳站不到 10 秒，跌倒風險較高，建議與醫師或物理治療師討論適合你的平衡練習（這是篩檢參考，不是診斷）。先扶著家具從目前站得住的那一階"+(p&&p.isPlus?"、有人陪":"")+"每天練幾次，站穩再進階。"; }
     var box=$("result");
     box.className="result show "+(!ready?"neutral":
       manual||vClass==="low"?"watch":"good");
@@ -3719,8 +3950,7 @@
         clampedNote(p)+'</div>';
     }else{
       html+='<div class="layer"><h3>同齡對照（CDC STEADI 參考）</h3><p>'+
-        (p.clamped?p.outLabel+"，超出 65–79 歲常模範圍，借用 "+p.bandLabel+" 說明。"
-                  :"你是 "+p.bandLabel+"。")+
+        ageIntro(p)+
         'CDC STEADI 四階段平衡測試以「前後腳站滿 10 秒」為參考，你這次'+
         (tandemResult?(tandemResult.passed?"站滿了":"站了 "+
           tandemResult.secs.toFixed(1)+" 秒"):"還沒進到前後腳那一階")+
@@ -3819,10 +4049,10 @@
     hudClock.textContent=completed?"0.0":Math.max(0,30-elapsed).toFixed(1);
     hudNum.textContent=total;
     var p=ready?profile():null, verdict, vClass, advice;
-    if(total>=16 && knee.repsL>=6 && knee.repsR>=6 && (!maxA || maxA>=155)){
+    if(total>=tgt(16) && knee.repsL>=tgt(6) && knee.repsR>=tgt(6) && (!maxA || maxA>=155)){
       verdict="達到練習目標"; vClass="high";
-      advice="30 秒左右交替 16 次以上、兩邊都伸得直，大腿前側肌力維持得不錯。保持每週幾次，下次挑戰伸直停久一點。"; }
-    else if(total>=10){ verdict="接近練習目標"; vClass="near";
+      advice="30 秒左右交替次數達到這一軌目標、兩邊都伸得直，大腿前側肌力維持得不錯。保持每週幾次，下次挑戰伸直停久一點。"; }
+    else if(total>=tgt(10)){ verdict="接近練習目標"; vClass="near";
       advice="已經接近目標。每天 2 組、每組左右各 8–10 次，伸直停 2 秒再慢慢放下，不要用甩的。"; }
     else { verdict="還在起步階段"; vClass="low";
       advice="先小角度慢慢練：每天 2 組、每組左右各 6–8 次，伸不直沒關係，膝蓋不痛的範圍內盡量伸就是進步。"; }
@@ -3955,9 +4185,9 @@
     hudClock.textContent=completed?"0.0":Math.max(0,30-elapsed).toFixed(1);
     hudNum.textContent=reps;
     var p=ready?profile():null, verdict, vClass, advice;
-    if(reps>=15 && avgA>=0.04){ verdict="達到練習目標"; vClass="high";
-      advice="30 秒 15 次以上、勾起幅度也夠，腳背上勾的力氣維持得不錯，和提踵成對練，腳踝更穩。"; }
-    else if(reps>=10){ verdict="接近練習目標"; vClass="near";
+    if(reps>=tgt(15) && avgA>=0.04){ verdict="達到練習目標"; vClass="high";
+      advice="30 秒次數達到這一軌目標、勾起幅度也夠，腳背上勾的力氣維持得不錯，和提踵成對練，腳踝更穩。"; }
+    else if(reps>=tgt(10)){ verdict="接近練習目標"; vClass="near";
       advice="已經接近目標。每天扶著椅子做 2 組、每組 10–15 次，勾到最高點停一下，腳跟不要離地。"; }
     else { verdict="還在起步階段"; vClass="low";
       advice="先扶穩慢慢練：每天 2 組、每組 8–10 次，幅度小沒關係，腳尖有離地、放下有控制就是進步。"; }
@@ -4044,9 +4274,9 @@
     hudClock.textContent=completed?"0.0":Math.max(0,30-elapsed).toFixed(1);
     hudNum.textContent=reps;
     var p=ready?profile():null, verdict, vClass, advice;
-    if(reps>=12 && deepest && deepest<=155){ verdict="達到練習目標"; vClass="high";
-      advice="30 秒 12 次以上、深度也夠，大腿和臀部耐力維持得不錯。保持每週幾次，下次挑戰站起更慢一點。"; }
-    else if(reps>=8){ verdict="接近練習目標"; vClass="near";
+    if(reps>=tgt(12) && deepest && deepest<=155){ verdict="達到練習目標"; vClass="high";
+      advice="30 秒次數達到這一軌目標、深度也夠，大腿和臀部耐力維持得不錯。保持每週幾次，下次挑戰站起更慢一點。"; }
+    else if(reps>=tgt(8)){ verdict="接近練習目標"; vClass="near";
       advice="已經接近目標。每天扶著牆或椅子做 2 組、每組 8–12 次，蹲下站起都放慢，膝蓋朝腳尖方向。"; }
     else { verdict="還在起步階段"; vClass="low";
       advice="先小幅度慢慢練：每天 2 組、每組 6–8 次，蹲不深沒關係，像要坐下再站直、膝蓋不痛就是進步。"; }
@@ -4128,10 +4358,10 @@
     hudClock.textContent=completed?"0.0":Math.max(0,30-elapsed).toFixed(1);
     hudNum.textContent=reps;
     var p=ready?profile():null, verdict, vClass, advice;
-    if(reps>=12 && shift.maxAmp>=0.22 && shift.repsL>=4 && shift.repsR>=4){
+    if(reps>=tgt(12) && shift.maxAmp>=0.22 && shift.repsL>=4 && shift.repsR>=4){
       verdict="達到練習目標"; vClass="high";
-      advice="30 秒左右各移到位 12 次以上、幅度也夠，平衡的基礎打得不錯。可以挑戰手扶輕一點，或移動再慢一點。"; }
-    else if(reps>=8){ verdict="接近練習目標"; vClass="near";
+      advice="30 秒左右移到位次數達到這一軌目標、幅度也夠，平衡的基礎打得不錯。可以挑戰手扶輕一點，或移動再慢一點。"; }
+    else if(reps>=tgt(8)){ verdict="接近練習目標"; vClass="near";
       advice="已經接近目標。每天扶著椅子做 2 組、每組左右各 6–8 次，腳掌貼地，慢慢把重量移滿再換邊。"; }
     else { verdict="還在起步階段"; vClass="low";
       advice="先扶穩小幅度練：每天 2 組、每組左右各 4–6 次，移不到位沒關係，身體不歪、腳不離地就是進步。"; }
@@ -4223,10 +4453,10 @@
     hudClock.textContent=completed?"0.0":Math.max(0,30-elapsed).toFixed(1);
     hudNum.textContent=steps;
     var p=ready?profile():null, verdict, vClass, advice;
-    if(steps>=30 && march.stepsL>=12 && march.stepsR>=12){
+    if(steps>=tgt(30) && march.stepsL>=tgt(12) && march.stepsR>=tgt(12)){
       verdict="達到練習目標"; vClass="high";
-      advice="30 秒 30 步以上、左右也均衡，耐力和抬腿都維持得不錯。可以挑戰膝蓋抬高一點，或連續做兩組。"; }
-    else if(steps>=20){ verdict="接近練習目標"; vClass="near";
+      advice="30 秒步數達到這一軌目標、左右也均衡，耐力和抬腿都維持得不錯。可以挑戰膝蓋抬高一點，或連續做兩組。"; }
+    else if(steps>=tgt(20)){ verdict="接近練習目標"; vClass="near";
       advice="已經接近目標。每天扶著椅子做 2 組、每組 30 秒，節奏穩定就好，慢慢把步數拉上去。"; }
     else { verdict="還在起步階段"; vClass="low";
       advice="先扶穩慢慢踏：每天 2 組、每組 20–30 秒，抬不高沒關係，左右交替、節奏穩就是進步。"; }
@@ -4436,9 +4666,9 @@
     $("mMid").textContent=L.reps+"／"+R.reps;
     $("mSide").textContent=maxA?Math.round(maxA)+"°":"–";
     var verdict,vClass,advice;
-    if(total>=20&&L.reps>=8&&R.reps>=8){ verdict="達到練習目標"; vClass="high";
-      advice="左右各 30 秒合計 20 次以上、兩邊都做得到，臀大肌推力維持得不錯。保持側身扶穩、慢慢放下的節奏。"; }
-    else if(total>=12){ verdict="接近練習目標"; vClass="near";
+    if(total>=tgt(20)&&L.reps>=tgt(8)&&R.reps>=tgt(8)){ verdict="達到練習目標"; vClass="high";
+      advice="左右各 30 秒合計次數達到這一軌目標、兩邊都做得到，臀大肌推力維持得不錯。保持側身扶穩、慢慢放下的節奏。"; }
+    else if(total>=tgt(12)){ verdict="接近練習目標"; vClass="near";
       advice="已經接近目標。每天每邊 2 組、每組 8–10 次，幅度小而穩，腰不要後仰代償。"; }
     else { verdict="還在起步階段"; vClass="low";
       advice="先扶穩小幅度練：每天每邊 2 組、每組 6–8 次，腳有向後離地、慢慢放下就是進步。"; }
@@ -4518,9 +4748,9 @@
     $("mSide").textContent=stepup.maxLift
       ? Math.round(stepup.maxLift*100)+"%":"–";
     var verdict,vClass,advice;
-    if(reps>=16){ verdict="達到練習目標"; vClass="high";
-      advice="30 秒交替踏階 16 次以上，單腳支撐與推蹬維持得不錯。踏階高度維持低矮穩固，不要為了次數跳。"; }
-    else if(reps>=10){ verdict="接近練習目標"; vClass="near";
+    if(reps>=tgt(16)){ verdict="達到練習目標"; vClass="high";
+      advice="30 秒交替踏階次數達到這一軌目標，單腳支撐與推蹬維持得不錯。踏階高度維持低矮穩固，不要為了次數跳。"; }
+    else if(reps>=tgt(10)){ verdict="接近練習目標"; vClass="near";
       advice="已經接近目標。有人陪、扶穩，慢慢做 2 組、每組 8–10 次，站直再退下。"; }
     else { verdict="還在起步階段"; vClass="low";
       advice="先從更低的踏階開始，有人陪、全程扶持，每組 6–8 次慢慢做；膝蓋痛就停。"; }
@@ -4566,9 +4796,9 @@
     $("mSide").textContent=obstacle.maxLift
       ? Math.round(obstacle.maxLift*100)+"%":"–";
     var verdict,vClass,advice;
-    if(reps>=12){ verdict="達到練習目標"; vClass="high";
-      advice="30 秒跨越 12 次以上，抬腳跨越的動作維持得不錯。障礙維持低矮穩固，有人陪再練。"; }
-    else if(reps>=8){ verdict="接近練習目標"; vClass="near";
+    if(reps>=tgt(12)){ verdict="達到練習目標"; vClass="high";
+      advice="30 秒跨越次數達到這一軌目標，抬腳跨越的動作維持得不錯。障礙維持低矮穩固，有人陪再練。"; }
+    else if(reps>=tgt(8)){ verdict="接近練習目標"; vClass="near";
       advice="已經接近目標。扶著家具、有人陪，慢慢跨 2 組、每組 6–8 次，腳抬高一點再跨。"; }
     else { verdict="還在起步階段"; vClass="low";
       advice="先用更低的障礙、扶穩慢慢跨，每組 4–6 次；常碰到障礙或站不穩，建議和治療師討論。"; }
@@ -4677,10 +4907,10 @@
     $("mMid").textContent=vals.length+"／8 個動作量到";
     $("mSide").textContent=diffs.length?diffs.join("、"):"左右接近";
     var verdict,vClass,advice;
-    if(avg>=70){ verdict="達到練習目標"; vClass="high";
+    if(avg>=tgt(70,1.15)){ verdict="達到練習目標"; vClass="high";
       advice="各關節活動範圍維持得不錯。繼續每天慢慢活動到不痛的範圍，不要硬扳。"+
         (diffs.length?"留意："+diffs.join("、")+"，比較緊的那邊多停留幾秒。":""); }
-    else if(avg>=50){ verdict="接近練習目標"; vClass="near";
+    else if(avg>=tgt(50,1.15)){ verdict="接近練習目標"; vClass="near";
       advice="活動範圍接近目標。每天每個方向慢慢做到不痛的範圍停 5 秒，左右都做。"+
         (diffs.length?"留意："+diffs.join("、")+"。":""); }
     else { verdict="還在起步階段"; vClass="low";
@@ -4917,9 +5147,9 @@
       }
       var total=sets*reps;
       var verdict,vClass,advice;
-      if(total>=30){ verdict="達到練習目標"; vClass="high";
-        advice="這次總量 30 次以上。維持治療師指示的阻力，動作放慢、不要憋氣；要加重先和治療師確認。"; }
-      else if(total>=16){ verdict="接近練習目標"; vClass="near";
+      if(total>=tgt(30)){ verdict="達到練習目標"; vClass="high";
+        advice="這次總量達到這一軌目標。維持治療師指示的阻力，動作放慢、不要憋氣；要加重先和治療師確認。"; }
+      else if(total>=tgt(16)){ verdict="接近練習目標"; vClass="near";
         advice="已經接近目標。慢慢增加到 2–3 組，阻力維持輕到中，疼痛就停。"; }
       else { verdict="還在起步階段"; vClass="low";
         advice="先用輕阻力、少量多次，動作正確比次數重要；疼痛或關節不適請和治療師討論。"; }
@@ -5894,7 +6124,16 @@
     $("mSide").textContent=st.turnEndAt&&st.turnStartAt
       ? ((st.turnEndAt-st.turnStartAt)/1000).toFixed(1):"–";
     var p=ready?profile():null, verdict, vClass, advice;
-    if(total<12){ verdict="在 12 秒參考內"; vClass="high";
+    var tugR=p&&p.isPrevent?tugRef(p):null;
+    if(tugR){
+      /* prevention: compare with the same-age average, no fall-risk talk */
+      if(total<=tugR.avg){ verdict="快於同齡平均"; vClass="high";
+        advice="起身、走路、轉身、坐下串起來比同齡平均俐落。維持每週 3 次肌力與平衡練習，定期用同樣距離和椅子再測，看趨勢。"; }
+      else if(total<=tugR.avg*1.2){ verdict="接近同齡平均"; vClass="near";
+        advice="接近同齡平均。把椅子起身（3 組）和單腳站排進每週練習，幾週後用同樣距離再測，目標往平均以下走。"; }
+      else { verdict="慢於同齡平均"; vClass="low";
+        advice="比同齡平均慢一些，先確認距離和椅子都照標準再測一次；若還是慢，表示腿力和平衡值得提早練：每週 3 次椅子起身、提踵和單腳站。若常走路不穩、頭暈或有跌倒史，建議就醫諮詢找原因。"; }
+    }else if(total<12){ verdict="在 12 秒參考內"; vClass="high";
       advice="起身、走路、轉身、坐下串起來還算俐落。維持現在的活動量，定期用同樣距離和椅子再測，看趨勢。"; }
     else { verdict="超過 12 秒參考"; vClass="low";
       advice="CDC STEADI 把 TUG 12 秒以上列為跌倒風險篩檢參考，不是診斷。建議把這個數字帶去和醫師或物理治療師討論，並加強椅子起身、平衡這類練習；第一次測先確認距離和椅子都照標準，再測一次。"; }
@@ -5924,10 +6163,23 @@
         phoneReasonText(st.reason)+'。確認手機在口袋固定好、螢幕不要鎖、走滿 3 公尺再轉身，重新測一次。'+
         '</p>'+clampedNote(p)+'</div>';
     }else{
-      html+='<div class="layer"><h3>同齡對照（CDC STEADI 參考）</h3><p>'+
-        (p.clamped?p.outLabel+"，超出 65–79 歲常模範圍，借用 "+p.bandLabel+" 說明。":"你是 "+p.bandLabel+"。")+
-        'TUG 參考值是 12 秒，你這次 '+total.toFixed(1)+' 秒'+
-        '<span class="verdict '+vClass+'">'+verdict+'</span></p><p>'+advice+'</p></div>';
+      if(tugR){
+        html+='<div class="layer"><h3>同齡對照（同齡平均參考）</h3><p>'+
+          ageIntro(p)+
+          tugR.group+' TUG 參考平均約 '+tugR.avg.toFixed(1)+
+          ' 秒（Bohannon 2006 年統合分析／Tromsø 研究），你這次 '+
+          total.toFixed(1)+' 秒，和同齡平均比'+
+          '<span class="verdict '+vClass+'">'+verdict+'</span></p><p>'+advice+'</p>'+
+          '<p>量測條件差異：文獻是治療師碼錶計時，我們是聽到語音開始到坐穩不動的口袋感測估計，秒數會略有出入，同樣做法比趨勢最準。</p>'+
+          (tugR.borrow?"<p>"+tugR.borrow+"</p>":"")+clampedNote(p)+'</div>';
+      }else{
+        html+='<div class="layer"><h3>同齡對照（CDC STEADI 參考）</h3><p>'+
+          ageIntro(p)+
+          'CDC STEADI 的 TUG 參考值是 12 秒，你這次 '+total.toFixed(1)+' 秒'+
+          '<span class="verdict '+vClass+'">'+verdict+'</span></p><p>'+advice+'</p>'+
+          (p.isPlus?"<p>80 歲以上加強扶持：測量和練習都請有人陪，扶穩再走。</p>":"")+
+          clampedNote(p)+'</div>';
+      }
     }
     var trend;
     if(!completed)
@@ -5961,7 +6213,15 @@
     $("mMid").textContent=cad||"–";
     $("mSide").textContent=st.steps;
     var p=ready?profile():null, verdict, vClass, advice;
-    if(speed>=1.0){ verdict="達到一般參考"; vClass="high";
+    var gaitR=p&&p.isPrevent?gaitRef(p):null;
+    if(gaitR){
+      if(speed>=gaitR.avg){ verdict="達到同齡平均"; vClass="high";
+        advice="步速在同齡平均以上，行動力存得不錯。維持快走習慣（每週至少 3 天、能說話但微喘），定期用同樣距離再測看趨勢。"; }
+      else if(speed>=gaitR.avg-0.2){ verdict="接近同齡平均"; vClass="near";
+        advice="接近同齡平均。把快走時間慢慢拉長、加強椅子起身和提踵（每週 3 次、3 組），幾週後用同樣距離再測。"; }
+      else { verdict="慢於同齡平均"; vClass="low";
+        advice="比同齡平均慢一些，先確認距離量對、是平常速度走的再測一次；若還是慢，步速值得提早存：快走加肌力練習。若平常走路明顯變慢、不穩或容易喘，建議就醫諮詢找原因。"; }
+    }else if(speed>=1.0){ verdict="達到一般參考"; vClass="high";
       advice="每秒 1.0 公尺以上是常見的健康步速參考。維持散步習慣，定期用同樣距離再測看趨勢。"; }
     else if(speed>=0.8){ verdict="接近一般參考"; vClass="near";
       advice="在 0.8–1.0 公尺／秒之間。把散步時間慢慢拉長、加強椅子起身和提踵，幾週後用同樣距離再測。"; }
@@ -5987,11 +6247,23 @@
         phoneReasonText(st.reason)+'。確認手機在口袋固定好、螢幕不要鎖、一口氣走到終點再停，重新測一次。'+
         '</p>'+clampedNote(p)+'</div>';
     }else{
-      html+='<div class="layer"><h3>同齡對照（一般步速參考）</h3><p>'+
-        (p.clamped?p.outLabel+"，超出 65–79 歲常模範圍，借用 "+p.bandLabel+" 說明。":"你是 "+p.bandLabel+"。")+
-        '這一項用一般步速參考（0.8 和 1.0 公尺／秒）對照，不是男女分開的同齡常模，你這次 '+
-        speed.toFixed(2)+' 公尺／秒'+
-        '<span class="verdict '+vClass+'">'+verdict+'</span></p><p>'+advice+'</p></div>';
+      if(gaitR){
+        html+='<div class="layer"><h3>同齡對照（同齡平均參考）</h3><p>'+
+          ageIntro(p)+
+          gaitR.group+'步速'+gaitR.text+
+          '（Bohannon 步速統合分析），你這次 '+speed.toFixed(2)+
+          ' 公尺／秒，和同齡平均比'+
+          '<span class="verdict '+vClass+'">'+verdict+'</span></p><p>'+advice+'</p>'+
+          (gaitR.borrow?"<p>"+gaitR.borrow+"</p>":"")+clampedNote(p)+'</div>';
+      }else{
+        html+='<div class="layer"><h3>同齡對照（一般步速參考）</h3><p>'+
+          ageIntro(p)+
+          '高齡復健版用一般步速參考（0.8 和 1.0 公尺／秒）對照，你這次 '+
+          speed.toFixed(2)+' 公尺／秒'+
+          '<span class="verdict '+vClass+'">'+verdict+'</span></p><p>'+advice+'</p>'+
+          (p.isPlus?"<p>80 歲以上加強扶持：散步請有人陪、選平坦熟悉路線。</p>":"")+
+          clampedNote(p)+'</div>';
+      }
     }
     var trend;
     if(!completed)
@@ -6022,14 +6294,15 @@
   function phoneTargetLayer(ready,p,completed,verdict,vClass,advice,retryText){
     if(!ready) return setupPromptLayer("同齡對照");
     if(!completed)
-      return '<div class="layer"><h3>同齡對照（一般練習目標）</h3>'+
+      return '<div class="layer"><h3>同齡對照（練習目標・非年齡常模）</h3>'+
         '<p>未量完整，不做判定<span class="verdict none">不判定</span></p><p>'+
         retryText+'</p>'+clampedNote(p)+'</div>';
-    return '<div class="layer"><h3>同齡對照（一般練習目標）</h3><p>'+
-      (p.clamped?p.outLabel+"，超出 65–79 歲常模範圍，借用 "+p.bandLabel+" 說明。"
-                :"你是 "+p.bandLabel+"。")+
-      '這一項目前沒有男女分開的同齡常模，這一層用一般練習目標對照，不是年齡常模'+
-      '<span class="verdict '+vClass+'">'+verdict+'</span></p><p>'+advice+'</p></div>';
+    return '<div class="layer"><h3>同齡對照（練習目標・非年齡常模）</h3><p>'+
+      ageIntro(p)+
+      '這一項目前沒有男女分開的同齡常模，這一層用'+p.trackLabel+
+      '練習目標對照（目標依分軌調整：中年預防較高、80 歲以上較低），不是年齡常模'+
+      '<span class="verdict '+vClass+'">'+verdict+'</span></p><p>'+
+      doseAdjust(advice)+'</p>'+trackDoseNote(p)+clampedNote(p)+'</div>';
   }
   function finishWalking(rerender){
     var st=phoneTest.state(), ready=hasAgeProfile();
@@ -6044,9 +6317,9 @@
     $("mMid").textContent=cad||"–";
     $("mSide").textContent=cv==null?"–":cv.toFixed(1)+"%";
     var p=ready?profile():null, verdict, vClass, advice;
-    if(cad>=100){ verdict="達到練習目標"; vClass="high";
-      advice="走滿 1 分鐘、步頻每分鐘 100 步以上，是一般練習目標。維持散步習慣，之後可以慢慢拉長到連續走 10 分鐘再測。"; }
-    else if(cad>=80){ verdict="接近練習目標"; vClass="near";
+    if(cad>=tgt(100,1.15)){ verdict="達到練習目標"; vClass="high";
+      advice="走滿 1 分鐘、步頻達到這一軌的練習目標。維持散步習慣，之後可以慢慢拉長到連續走 10 分鐘再測。"; }
+    else if(cad>=tgt(80,1.15)){ verdict="接近練習目標"; vClass="near";
       advice="已經能持續走滿 1 分鐘。練習時把步子稍微加快一點點、或把散步時間拉長，幾週後再測步頻。"; }
     else { verdict="還在起步階段"; vClass="low";
       advice="先求走得穩、走得久：每天分段散步，每段幾分鐘，速度以能說話但微喘為準；若走路明顯不穩或容易喘，建議和醫師或物理治療師討論。"; }
@@ -6108,9 +6381,9 @@
         :"左右差 "+d.toFixed(1)+" 秒，"+(rt.secs>lt.secs?"向右轉比較慢。":"向左轉比較慢。");
     }
     var p=ready?profile():null, verdict, vClass, advice;
-    if(completed&&Math.max(rt.secs,lt.secs)<=10){
+    if(completed&&Math.max(rt.secs,lt.secs)<=tgtTime(10)){
       verdict="達到練習目標"; vClass="high";
-      advice="左右都能在 10 秒內用小碎步轉滿一圈，是一般練習目標。文獻參考：Gill 等人 1995 年發現社區 70 歲以上長者原地轉一圈超過 3.8 秒與失能風險上升有關，Berg 平衡量表也以 4 秒內安全轉完一圈為滿分標準；但那是治療師現場評分，我們是口袋感測估計，條件不同，只供參考、不做及格判定。維持練習，轉身時繼續放慢、用小步，不要扭腰。"; }
+      advice="左右都能在這一軌目標秒數內用小碎步轉滿一圈。文獻參考：Gill 等人 1995 年發現社區 70 歲以上長者原地轉一圈超過 3.8 秒與失能風險上升有關，Berg 平衡量表也以 4 秒內安全轉完一圈為滿分標準；但那是治療師現場評分，我們是口袋感測估計，條件不同，只供參考、不做及格判定。維持練習，轉身時繼續放慢、用小步，不要扭腰。"; }
     else if(completed){ verdict="接近練習目標"; vClass="near";
       advice="左右都轉得滿，但有一邊比較慢。文獻參考：Gill 等人 1995 年發現社區 70 歲以上長者轉一圈超過 3.8 秒與失能風險上升有關，Berg 平衡量表以 4 秒內安全轉完為滿分標準；我們是口袋感測估計，條件不同，只供參考。練習時扶著家具、慢慢轉，特別多練比較慢的那一邊；頭暈就停。"; }
     else { verdict="還在起步階段"; vClass="low";
@@ -6163,12 +6436,12 @@
     $("mMid").textContent=cad||"–";
     $("mSide").textContent=sway?sway.toFixed(1):"–";
     var p=ready?profile():null, verdict, vClass, advice;
-    if(speed>=1.0){ verdict="拿物也維持步速"; vClass="high";
-      advice="雙手拿物還能維持每秒 1.0 公尺以上的一般步速參考。維持練習，物品慢慢加重前先確認走得穩。"; }
-    else if(speed>=0.8){ verdict="接近一般步速參考"; vClass="near";
-      advice="拿物步速在 0.8–1.0 公尺／秒之間。先用輕物品練穩，再慢慢增加距離或重量。"; }
-    else { verdict="低於一般步速參考"; vClass="low";
-      advice="拿物步速低於每秒 0.8 公尺的一般參考。這不是診斷：先確認距離量對、物品不重；若平常拿東西走路也明顯不穩，建議和醫師或物理治療師討論。"; }
+    if(speed>=tgtSpeed(1.0)){ verdict="拿物也維持步速"; vClass="high";
+      advice="雙手拿物還能維持這一軌的步速練習目標。維持練習，物品慢慢加重前先確認走得穩。"; }
+    else if(speed>=tgtSpeed(0.8)){ verdict="接近步速練習目標"; vClass="near";
+      advice="拿物步速接近這一軌目標。先用輕物品練穩，再慢慢增加距離或重量。"; }
+    else { verdict="低於步速練習目標"; vClass="low";
+      advice="拿物步速低於這一軌的步速練習目標。這不是診斷：先確認距離量對、物品不重；若平常拿東西走路也明顯不穩，建議和醫師或物理治療師討論。"; }
     /* compare with the person's own empty-handed gait speed over the
        same distance, descriptively only — no diagnostic conclusion */
     var gaitPrev=prevRecord("gaitspeed",phoneDist+" 公尺");
@@ -6250,7 +6523,7 @@
     var p=ready?profile():null, verdict, vClass, advice;
     if(completed&&diffPct!==null&&diffPct<=20){
       verdict="達到練習目標"; vClass="high";
-      advice="左右各走滿 30 秒、步數也接近，是一般練習目標。維持扶著檯面側走的練習，步幅可以慢慢加大一點，腳不要交叉。"; }
+      advice="左右各走滿 30 秒、步數也接近，達到這一軌的練習目標。維持扶著檯面側走的練習，步幅可以慢慢加大一點，腳不要交叉。"; }
     else if(completed){ verdict="接近練習目標"; vClass="near";
       advice="左右都走得滿，但有一邊步數明顯比較少。練習時特別多練步數少的那一邊，扶穩、慢慢走，不求快。"; }
     else { verdict="還在起步階段"; vClass="low";
@@ -6334,9 +6607,9 @@
     $("mMain").textContent=speed?speed.toFixed(2):"–";
     $("mMid").textContent=cad||"–"; $("mSide").textContent=st.steps;
     var verdict,vClass,advice;
-    if(speed>=0.5){ verdict="達到練習目標"; vClass="high";
+    if(speed>=tgtSpeed(0.5)){ verdict="達到練習目標"; vClass="high";
       advice="腳跟接腳尖沿直線走得穩又不慢。維持扶著牆邊練習，慢慢減少扶持。"; }
-    else if(speed>=0.35){ verdict="接近練習目標"; vClass="near";
+    else if(speed>=tgtSpeed(0.35)){ verdict="接近練習目標"; vClass="near";
       advice="已經能走完整段直線。扶著牆慢慢練，不求快，先求腳跟貼腳尖、不踩出線。"; }
     else { verdict="還在起步階段"; vClass="low";
       advice="先扶著牆或檯面、縮短距離慢慢練；若直線走常站不穩，建議和醫師或治療師討論。"; }
@@ -6392,7 +6665,7 @@
         Math.max(0,t.yaw)+" 度"+(t.full?"（轉到身後）":"（未轉到身後）");
     }
     var verdict,vClass,advice;
-    if(completed&&Math.max(rt.secs,lt.secs)<=12){
+    if(completed&&Math.max(rt.secs,lt.secs)<=tgtTime(12)){
       verdict="達到練習目標"; vClass="high";
       advice="左右都能扶椅轉身伸手、再轉回來，日常轉身拿東西比較有把握。維持小碎步、不要扭腰。"; }
     else if(completed){ verdict="接近練習目標"; vClass="near";
@@ -6443,9 +6716,9 @@
     $("mMid").textContent=st.steps;
     $("mSide").textContent=sway?sway.toFixed(1):"–";
     var verdict,vClass,advice;
-    if(dur>0&&dur<=60){ verdict="達到練習目標"; vClass="high";
-      advice="上下一層樓一分鐘內完成。繼續全程扶扶手、有人陪，不要為了快放開扶手。"; }
-    else if(dur<=90){ verdict="接近練習目標"; vClass="near";
+    if(dur>0&&dur<=tgtTime(60)){ verdict="達到練習目標"; vClass="high";
+      advice="上下一層樓在這一軌目標時間內完成。繼續全程扶扶手、有人陪，不要為了快放開扶手。"; }
+    else if(dur<=tgtTime(90)){ verdict="接近練習目標"; vClass="near";
       advice="已經能上下一層樓。維持扶扶手慢慢走，先求穩不求快。"; }
     else { verdict="還在起步階段"; vClass="low";
       advice="樓梯是高風險場景：一定要有人陪、全程扶扶手，先練半層或幾階；若上下樓明顯吃力或喘，建議和醫師或治療師討論。"; }
@@ -6498,9 +6771,9 @@
       segText(st.firstStepAt,st.turnEndAt,"移動轉身")+"、"+
       segText(st.turnEndAt,st.endAt,"轉身到坐下");
     var verdict,vClass,advice;
-    if(total>0&&total<=15){ verdict="達到練習目標"; vClass="high";
+    if(total>0&&total<=tgtTime(15)){ verdict="達到練習目標"; vClass="high";
       advice="床椅轉移串起來還算俐落。維持有人陪、家具固定好的做法，定期用同樣距離再測。"; }
-    else if(total<=25){ verdict="接近練習目標"; vClass="near";
+    else if(total<=tgtTime(25)){ verdict="接近練習目標"; vClass="near";
       advice="已經能完成床椅轉移。練習時有人陪、慢慢站穩再轉身，不要急著坐下。"; }
     else { verdict="還在起步階段"; vClass="low";
       advice="先縮短床椅距離、有人陪慢慢練；若站起或轉身常站不穩，建議請治療師到場評估家具高度與距離。"; }
@@ -6654,6 +6927,27 @@
       title:"今天先不要測，先休息",
       body:"今天有疼痛、頭暈、胸悶，或醫師交代不能運動時，先不要測量和練習。請坐下休息；若症狀持續或加重，請就醫諮詢。等身體舒服、或醫師說可以運動之後，再回來重填這份篩檢。"}
   };
+  /* same questions, track-appropriate wording: prevention speaks
+     about banking strength early (a fall history still means get
+     checked), 80+ emphasises a companion even when cleared */
+  function screenText(level,answers){
+    var base=SCREEN_LEVELS[level], t=currentTrack();
+    if(t==="prevent"){
+      if(level==="self") return {label:base.label,title:base.title,
+        body:"今天狀況允許自己測。旁邊仍要有可扶家具；挑戰不扶、單腳版這類進階做法前，先確認站得穩。測的時候頭暈、胸悶或疼痛就立刻停下坐好。"};
+      if(level==="companion") return {label:base.label,
+        title:"建議有人陪、全程扶持再測",
+        body:(answers&&answers[0]
+          ? "你過去一年有跌倒過：中年跌倒不常見，建議就醫諮詢找原因（血壓、藥物、平衡或環境），不要只當意外。"
+          : "你的回答顯示平衡值得提早留意、提早練。")+
+          "測的時候請家人或朋友在旁邊，全程站在椅子、桌子或牆邊，手隨時能扶，先不要挑戰不扶的進階做法。這是預防提醒，不是診斷。"};
+      return {label:base.label,title:base.title,
+        body:"今天有疼痛、頭暈、胸悶，或醫師交代不能運動時，先不要測量和練習。請坐下休息；若症狀持續或加重，請就醫諮詢。等身體舒服、或醫師說可以運動之後，再回來重填這份篩檢。"};
+    }
+    if(t==="plus"&&level==="self") return {label:base.label,title:base.title,
+      body:"今天狀況允許測量。80 歲以上加強扶持：請有人在附近、全程站在可扶家具旁，手隨時能扶；頭暈、胸悶或疼痛就立刻停下坐好。"};
+    return base;
+  }
   function screenLevelOf(ans){
     if(ans[3]||ans[4]) return "stop";
     if(ans[0]||ans[1]||ans[2]) return "companion";
@@ -6684,8 +6978,34 @@
     if(screening.level==="stop")
       return "安全篩檢建議今天先不要測（疼痛／頭暈／胸悶或醫師交代不能運動）：請先休息，症狀持續請就醫諮詢。";
     if(screening.level==="companion")
-      return "安全篩檢建議有人陪、全程扶持：請家人朋友在旁邊，手隨時能扶。";
+      return "安全篩檢建議有人陪、全程扶持：請家人朋友在旁邊，手隨時能扶。"+
+        (currentTrack()==="prevent"&&screening.answers&&screening.answers[0]
+          ? "過去一年有跌倒過，建議就醫諮詢找原因。":"");
+    if(currentTrack()==="prevent")
+      return "安全篩檢：可以自行測；挑戰進階做法前先確認站得穩，旁邊仍要有可扶家具。";
+    if(currentTrack()==="plus")
+      return "安全篩檢：可以測；80 歲以上請有人在附近、全程扶穩。";
     return "安全篩檢：可以自行測，旁邊仍要有可扶家具。";
+  }
+  /* per-item track note on the test page safety line */
+  function trackSafetyNote(id){
+    var t=currentTrack();
+    if(t==="prevent"){
+      var adv={
+        leg:"預防版進階：站穩後可挑戰手離開椅子，椅子仍放旁邊隨時能扶。",
+        heelraise:"預防版進階：雙腳提踵輕鬆後可挑戰單腳版，扶牆保持平衡。",
+        chair:"預防版進階：雙手抱胸、放慢坐下（約 3 秒離心）；膝蓋痛就縮小幅度。",
+        tandem:"預防版進階：站穩後挑戰手離開椅子，目標 20–30 秒。",
+        fourstage:"預防版進階：站穩後挑戰手離開椅子，椅子仍放旁邊。",
+        wallsquat:"預防版進階：可蹲深一點，膝蓋朝腳尖、不痛為原則。",
+        weightshift:"預防版進階：站穩後挑戰手扶輕一點或短暫離手。",
+        marching:"預防版進階：膝蓋抬高一點、節奏加快一點，喘到說不出話就放慢。"
+      };
+      return adv[id]||"預防版：可依結果頁劑量加組數或難度，疼痛、頭暈就停。";
+    }
+    if(t==="plus")
+      return "80 歲以上加強扶持：請有人陪、全程扶穩，累了就休息，不用一次做完。";
+    return "";
   }
   var screenAnswers=[null,null,null,null,null], screenFirstTime=false;
   function renderScreenQuestions(){
@@ -6740,7 +7060,7 @@
     var level=screenLevelOf(screenAnswers);
     screening={answers:screenAnswers.slice(),level:level,ts:Date.now()};
     saveState(); renderScreeningHome();
-    var lv=SCREEN_LEVELS[level], box=$("screenResult");
+    var lv=screenText(level,screenAnswers), box=$("screenResult");
     box.className="screen-result level-"+level;
     box.innerHTML="<h3></h3><p></p>"+
       "<p>之後狀況改變，隨時可以回首頁「安全篩檢」重填。</p>";
@@ -6792,36 +7112,87 @@
     stretch:{dose:"小腿、大腿後側、胸肩各伸展停留 20 秒"},
     walkplan:{dose:"分段散步累積到今天的步行目標分鐘數"}
   };
+  /* prevention doses: more sets, unsupported/single-leg challenges;
+     80+ doses: companion + one level lower (others via doseAdjust) */
+  var PRACTICE_PREVENT={
+    chair:"抱胸椅子起身 3 組 × 10–12 次，放慢坐下（約 3 秒），組間休息 1 分鐘",
+    leg:"單腳站不扶挑戰（椅子在旁隨時能扶），每腳 3 次 × 20–30 秒",
+    heelraise:"提踵 3 組 × 15 次；雙腳輕鬆後挑戰單腳版，每腳 2 組 × 8 次，扶牆保持平衡",
+    toeraise:"勾腳尖 3 組 × 15 次，腳跟貼地慢慢勾",
+    sideleg:"側抬腿，每邊 3 組 × 12 次，身體保持直立",
+    kneeext:"坐姿伸膝左右交替 3 組 × 左右各 10 次，伸直停一下",
+    wallsquat:"靠牆深蹲 3 組 × 12 次，蹲深一點、膝蓋朝腳尖",
+    weightshift:"重心左右轉移 3 組 × 30 秒，站穩後挑戰手離開椅子",
+    tandem:"前後腳站不扶挑戰，每邊 3 次 × 20–30 秒，椅子在旁",
+    fourstage:"四階段平衡挑戰手離開椅子，每階站滿 10 秒",
+    marching:"原地高抬腿踏步 3 組 × 45 秒，節奏穩定",
+    tug:"起身走 3 公尺轉身回來坐下 5 趟，動作俐落、不求快",
+    gaitspeed:"快走 20 分鐘，能說話但微喘的強度",
+    walking:"連續快走 15 分鐘，步頻拉高一點",
+    turning:"原地小碎步轉圈，左右各 5 次，頭暈就停",
+    carry:"雙手拿中等重量物品走 4 公尺 × 6 趟，走道先淨空",
+    sidewalk:"側走左右各 30 秒 × 3 回合，步幅加大、腳不要交叉",
+    backleg:"後抬腿，每邊 3 組 × 12 次，腰不要後仰",
+    stepup:"有人陪、扶穩，踏階交替踏上退下 3 組 × 12 次，不跳",
+    band:"彈力帶 3 組 × 12 次，最後幾下吃力但動作不變形，疼痛就停",
+    tandemwalk:"腳跟接腳尖沿直線走 3 公尺 × 5 趟，慢慢減少扶持",
+    obstacle:"有人陪、扶家具，跨過低障礙再跨回來 3 組 × 8 次",
+    turnreach:"轉身伸手，左右各 5 次，小碎步、頭暈就停",
+    stairs:"有人陪、全程扶扶手，上下一層樓 3 趟",
+    transfer:"有人陪，床邊站起轉身坐椅子 5 趟，站穩再轉身",
+    mobility:"肩、髖、膝、踝左右各活動到不痛範圍停 10 秒",
+    stretch:"小腿、大腿後側、胸肩各伸展停留 30 秒",
+    walkplan:"快走累積到今天的步行目標分鐘數"
+  };
+  var PRACTICE_PLUS={
+    chair:"有人陪、扶椅面慢慢站起坐下 1–2 組 × 6–8 次，組間休息",
+    leg:"有人陪、扶椅單腳站，每腳 2–3 次 × 8–15 秒，站不穩就放下",
+    heelraise:"有人陪、扶椅提踵 1–2 組 × 8 次，抬起停一下、慢慢放下",
+    gaitspeed:"有人陪，平路散步 5–10 分鐘，平常速度、能說話的強度",
+    walking:"有人陪，分段散步，每段 3–5 分鐘，穿防滑鞋"
+  };
+  function practiceDose(id){
+    var t=doseTier();
+    if(t==="prevent"&&PRACTICE_PREVENT[id]) return PRACTICE_PREVENT[id];
+    if(t==="plus"){
+      if(PRACTICE_PLUS[id]) return PRACTICE_PLUS[id];
+      return "有人陪、扶穩，"+doseAdjust(PRACTICE[id].dose);
+    }
+    return PRACTICE[id].dose;
+  }
   /* ratio to the item's own result-page target; <1 = below target.
      Inverse items (time) flip so lower ratio always means weaker. */
   function practiceRatio(itemId,num){
+    var t=doseTier();
     switch(itemId){
       case "chair": return num/(hasAgeProfile()?threshold().lo:12);
-      case "leg": return num/20;
-      case "tandem": return num/10;
-      case "fourstage": return num/3;
-      case "heelraise": return num/18;
-      case "sideleg": return num/12;
-      case "kneeext": return num/16;
-      case "toeraise": return num/15;
-      case "wallsquat": return num/12;
-      case "weightshift": return num/12;
-      case "marching": return num/30;
-      case "tug": return num>0?12/num:0;
-      case "gaitspeed": return num/1.0;
-      case "carry": return num/1.0;
-      case "walking": return num/100;
-      case "turning": return num>0?16/num:0;
-      case "sidewalk": return num/50;
-      case "backleg": return num/20;
-      case "stepup": return num/16;
-      case "band": return num/30;
-      case "tandemwalk": return num/0.5;
-      case "obstacle": return num/12;
-      case "turnreach": return num>0?24/num:0;
-      case "stairs": return num>0?60/num:0;
-      case "transfer": return num>0?15/num:0;
-      case "mobility": return num/70;
+      case "leg": return num/(t==="prevent"?30:t==="plus"?15:20);
+      case "tandem": return num/(t==="prevent"?20:10);
+      case "fourstage": return num/(t==="prevent"?4:3);
+      case "heelraise": return num/tgt(18);
+      case "sideleg": return num/tgt(12);
+      case "kneeext": return num/tgt(16);
+      case "toeraise": return num/tgt(15);
+      case "wallsquat": return num/tgt(12);
+      case "weightshift": return num/tgt(12);
+      case "marching": return num/tgt(30);
+      case "tug": return num>0
+        ? (t==="prevent"&&hasAgeProfile()?tugRef(profile()).avg:12)/num : 0;
+      case "gaitspeed": return num/(t==="prevent"&&hasAgeProfile()
+        ? gaitRef(profile()).avg : 1.0);
+      case "carry": return num/tgtSpeed(1.0);
+      case "walking": return num/tgt(100,1.15);
+      case "turning": return num>0?tgtTime(16)/num:0;
+      case "sidewalk": return num/tgt(50);
+      case "backleg": return num/tgt(20);
+      case "stepup": return num/tgt(16);
+      case "band": return num/tgt(30);
+      case "tandemwalk": return num/tgtSpeed(0.5);
+      case "obstacle": return num/tgt(12);
+      case "turnreach": return num>0?tgtTime(24)/num:0;
+      case "stairs": return num>0?tgtTime(60)/num:0;
+      case "transfer": return num>0?tgtTime(15)/num:0;
+      case "mobility": return num/tgt(70,1.15);
       case "stretch": return num/60;
       case "walkplan": return num/(walkGoal||20);
     }
@@ -6879,8 +7250,17 @@
       warn.textContent="安全篩檢建議今天先不要測、也先不要練習：請休息，疼痛、頭暈或胸悶持續請就醫諮詢。";
     }else if(screening&&screening.level==="companion"){
       warn.hidden=false; warn.className="today-warn";
-      warn.textContent="安全篩檢建議有人陪、全程扶持：練習時請家人朋友在旁邊，手隨時能扶。";
+      warn.textContent="安全篩檢建議有人陪、全程扶持：練習時請家人朋友在旁邊，手隨時能扶。"+
+        (currentTrack()==="prevent"&&screening.answers&&screening.answers[0]
+          ? "過去一年有跌倒過，建議就醫諮詢找原因。":"");
+    }else if(currentTrack()==="plus"){
+      warn.hidden=false; warn.className="today-warn";
+      warn.textContent="80 歲以上加強扶持：練習請有人陪、全程扶穩，劑量已降一級，累了就休息。";
     }else warn.hidden=true;
+    var tn=$("todayNote");
+    if(tn) tn.textContent="依你最近的量測挑比較弱的項目給一般練習建議，劑量依分軌調整"+
+      (hasAgeProfile()?"（目前："+profile().trackLabel+"）":"（尚未分軌，先用扶持保守版）")+
+      "，點項目進去就能跟著做；做完按「打卡」。這不是個人化醫療處方，疼痛、頭暈或胸悶就停下休息。";
     var todayDone=checkins[todayKey()]||[];
     list.innerHTML="";
     pickPractice().forEach(function(pick){
@@ -6891,7 +7271,7 @@
       go.innerHTML='<span class="pname"></span><span class="pdose"></span>'+
         '<span class="pwhy"></span>';
       go.querySelector(".pname").textContent=it[1];
-      go.querySelector(".pdose").textContent=PRACTICE[pick.id].dose+"（點進去跟著做）";
+      go.querySelector(".pdose").textContent=practiceDose(pick.id)+"（點進去跟著做）";
       go.querySelector(".pwhy").textContent=pick.why;
       go.addEventListener("click",function(){ openItem(pick.id); });
       var chk=document.createElement("button");
@@ -6955,40 +7335,40 @@
   var ITEMS=[
    ["chair","椅子起身（30 秒）",["評估","肌力"],"ready","看下肢肌力：從椅子站起來夠不夠有力。",
     "先站著全身入鏡保持不動，自動倒數時坐到穩固椅子前半部、雙腳踩地、雙手交叉抱胸，30 秒內反覆站直、坐下。",
-    "椅子靠牆、沒有輪子；頭暈或膝蓋痛就停下。","30 秒次數、平均一次秒數、是否用手扶；對照 CDC STEADI 同齡門檻。"],
+    "椅子靠牆、沒有輪子；頭暈或膝蓋痛就停下。","30 秒次數、平均一次秒數、是否用手扶；常模依年齡組：Barros-Poblete 2025／Rikli & Jones 1999／CDC STEADI。"],
    ["fourstage","四階段平衡",["評估"],"ready","依序挑戰四種站姿，找出平衡目前在哪一階（CDC STEADI 四階段平衡測試）。",
     "全身入鏡保持不動，自動倒數時站到椅子旁手輕扶，依語音依序站：雙腳併攏 → 半前後腳 → 前後腳成直線 → 單腳站，每階站穩自動計時 10 秒，站滿進下一階，腳分開就停在該階。",
     "全程站在椅子或牆邊，手隨時能扶；站不穩就扶好，不要硬撐。","站滿 10 秒的最高階段、每一階的秒數與晃動；對照 CDC STEADI 前後腳站 10 秒參考。"],
    ["tug","起身行走 TUG",["評估"],"phone","把起身、走路、轉身、坐下串起來，看日常行動是否俐落。會走出鏡頭畫面，改用手機放口袋量。",
     "按「開始準備」後手機放進褲子口袋、坐回椅子；聽到「開始」站起，走 3 公尺、轉身、走回來坐下，坐穩自動結束。",
-    "需要約 4 公尺淨空走道，椅子靠牆；第一次最好有人陪。","總秒數（對照 CDC STEADI 12 秒參考）、步數、起身／走出去／轉身／走回來各段估計時間。"],
+    "需要約 4 公尺淨空走道，椅子靠牆；第一次最好有人陪。","總秒數、步數、各段估計時間；對照依分軌：中年同齡平均（Bohannon 2006／Tromsø）、高齡 CDC STEADI 12 秒參考。"],
    ["gaitspeed","步行速度",["評估"],"phone","走路速度是整體行動能力的簡單指標。會走出鏡頭畫面，改用手機放口袋量。",
     "先量好距離（預設 4 公尺）；按「開始準備」後手機放進褲子口袋、站到起點，聽到「開始走」以平常速度走到終點停下站穩。",
-    "走道淨空、穿防滑鞋；不要為了快而小跑，也不要邊走邊看手機。","步速（公尺／秒，對照 0.8／1.0 一般參考）、時間、步數、步頻、平均步長。"],
+    "走道淨空、穿防滑鞋；不要為了快而小跑，也不要邊走邊看手機。","步速（公尺／秒）、時間、步數、步頻、平均步長；對照依分軌：中年同齡平均（Bohannon 統合分析）、高齡 0.8／1.0 一般參考。"],
    ["heelraise","扶椅提踵",["肌力"],"ready","練小腿與腳踝推蹬力，走路和爬樓梯都用得到。",
     "全身入鏡保持不動，自動倒數時站到椅子旁手輕扶，30 秒內腳跟慢慢抬起、停一下、慢慢放下，反覆做。",
-    "扶穩再抬；腳踝痛就減少幅度。","30 秒次數、平均與最高抬起幅度；對照一般練習目標。"],
+    "扶穩再抬；腳踝痛就減少幅度。","30 秒次數、平均與最高抬起幅度；對照依分軌練習目標（非年齡常模）。"],
    ["toeraise","勾腳尖",["肌力"],"ready","練腳背上勾的力氣，減少走路拖腳、絆倒。",
     "全身入鏡保持不動，自動倒數時站到椅子旁手輕扶、腳掌先貼地，30 秒內腳跟貼地、腳尖慢慢勾起、停一下、慢慢放下，反覆做。",
-    "重心放在扶手與腳跟，不要向後倒。","30 秒次數、平均與最高勾起幅度；對照一般練習目標。"],
+    "重心放在扶手與腳跟，不要向後倒。","30 秒次數、平均與最高勾起幅度；對照依分軌練習目標（非年齡常模）。"],
    ["sideleg","側抬腿",["肌力"],"ready","練臀部外側肌群，走路時骨盆比較穩。",
     "全身入鏡保持不動，自動倒數時站到椅子旁手輕扶，先測一邊：30 秒內同一隻腳慢慢向側邊抬起、身體保持直立、再慢慢放下，測完換邊再測一次。",
     "不要聳肩或側彎身體代償；髖部痛就停。","每邊 30 秒次數、最大抬起角度、左右差異與趨勢。"],
    ["backleg","後抬腿",["肌力"],"ready","練臀大肌，起身和上樓梯的推力來源。",
-    "側身對鏡頭（身體轉 90 度）扶椅，左右各後抬腿 30 秒，鏡頭計次並量最大抬腿角度。","腰不要過度後仰；幅度小而穩比抬高重要。","左右各 30 秒次數、最大抬腿角度、左右差異與趨勢；對照一般練習目標。"],
+    "側身對鏡頭（身體轉 90 度）扶椅，左右各後抬腿 30 秒，鏡頭計次並量最大抬腿角度。","腰不要過度後仰；幅度小而穩比抬高重要。","左右各 30 秒次數、最大抬腿角度、左右差異與趨勢；對照依分軌練習目標（非年齡常模）。"],
    ["kneeext","坐姿伸膝",["肌力"],"ready","坐著練大腿前側，膝蓋不舒服時也能做的肌力練習。",
     "先站著全身入鏡保持不動，自動倒數時坐好、雙腳踩地，30 秒內左右腳交替慢慢伸直、停一下、慢慢放下。",
-    "伸直時不要用力甩；膝蓋痛就縮小角度。","30 秒左右腳各伸直次數、最大伸直角度；對照一般練習目標。"],
+    "伸直時不要用力甩；膝蓋痛就縮小角度。","30 秒左右腳各伸直次數、最大伸直角度；對照依分軌練習目標（非年齡常模）。"],
    ["stepup","踏階",["肌力"],"ready","模擬上樓梯，練單腳支撐與推蹬。",
-    "低矮穩固踏階（約 10–15 公分）放牆邊，扶牆或椅背交替踏上退下 30 秒，鏡頭計次。有人陪。","高風險項目：階梯要穩固防滑、有人陪、全程扶持；從低階開始，膝蓋痛就停。","30 秒次數、左右先踏次數、最高抬腳幅度（估計）；踏階實際高度鏡頭量不到。對照一般練習目標。"],
+    "低矮穩固踏階（約 10–15 公分）放牆邊，扶牆或椅背交替踏上退下 30 秒，鏡頭計次。有人陪。","高風險項目：階梯要穩固防滑、有人陪、全程扶持；從低階開始，膝蓋痛就停。","30 秒次數、左右先踏次數、最高抬腳幅度（估計）；踏階實際高度鏡頭量不到。對照依分軌練習目標（非年齡常模）。"],
    ["wallsquat","扶牆微蹲",["肌力"],"ready","靠牆小幅度蹲，練大腿與臀部耐力。",
     "全身入鏡保持不動，自動倒數時站到牆邊或椅子旁手輕扶、雙腳與肩同寬，30 秒內像要坐下一樣慢慢蹲一小段、再站直，反覆做。",
-    "膝蓋朝腳尖方向、不要內夾；痛就縮小幅度。","30 秒次數、平均與最深膝角度；對照一般練習目標。"],
+    "膝蓋朝腳尖方向、不要內夾；痛就縮小幅度。","30 秒次數、平均與最深膝角度；對照依分軌練習目標（非年齡常模）。"],
    ["band","彈力帶阻力訓練",["肌力"],"manual","用彈力帶增加阻力，肌力進步後加重負荷。",
     "選阻力等級（輕／中／重）和動作，做完手動記錄組數與每組次數。","阻力大小鏡頭和感測器都量不到，由你選填並標示手動記錄；依治療師指示，帶子老化要換。","總次數與趨勢（同動作、同阻力比）；阻力等級為手動選填，未自動量測。"],
    ["weightshift","重心轉移",["平衡"],"ready","練習把身體重量左右移動，是平衡的基礎。",
     "全身入鏡保持不動，自動倒數時站到椅子旁手輕扶、雙腳與肩同寬，30 秒內慢慢把重心移到一隻腳、回中間、再換到另一隻腳。",
-    "腳掌保持貼地、不要跨步；扶手不要離開太遠。","30 秒左右轉移次數、最大移動幅度；對照一般練習目標。"],
+    "腳掌保持貼地、不要跨步；扶手不要離開太遠。","30 秒左右轉移次數、最大移動幅度；對照依分軌練習目標（非年齡常模）。"],
    ["tandem","前後腳站",["平衡"],"ready","一腳在前、一腳在後成直線，挑戰左右平衡。",
     "全身入鏡保持不動，自動倒數時站到椅子旁手輕扶，前腳跟貼著後腳尖站穩後開始計時，腳一分開就停；左右腳在前各測一次。",
     "旁邊一定要有可扶的家具；站不穩就回到扶持。","站立秒數、身體晃動、左右腳在前差異與趨勢；對照 CDC STEADI 前後腳站 10 秒參考。"],
@@ -6996,34 +7376,34 @@
     "全身入鏡保持不動，自動倒數時站到椅子旁，手輕扶不撐身體，抬起一隻腳，眼睛看前方固定一點。",
     "手隨時能扶；腳落地就停，不要硬撐。","站立秒數、身體晃動、左右腳差異與趨勢；對照 Springer 2007 文獻平均（條件不同，僅供參考）。"],
    ["tandemwalk","直線走",["平衡"],"phone","沿直線一腳接一腳走，挑戰行走中的平衡。",
-    "手機放口袋，沿直線腳跟接腳尖走選定距離（3／4／5 公尺），感測器量秒數步數；偏離直線量不到，測完手動確認。","旁邊有牆或家具可扶，空間淨空再做；站不穩就扶著停下。","秒數、步數、步速；踩出線與扶持情形為手動確認。對照一般練習目標。"],
+    "手機放口袋，沿直線腳跟接腳尖走選定距離（3／4／5 公尺），感測器量秒數步數；偏離直線量不到，測完手動確認。","旁邊有牆或家具可扶，空間淨空再做；站不穩就扶著停下。","秒數、步數、步速；踩出線與扶持情形為手動確認。對照依分軌練習目標（非年齡常模）。"],
    ["sidewalk","側走",["平衡"],"phone","向側邊跨步走，練髖部與側向平衡。手機放口袋數左右各走幾步。",
     "沿檯面或牆站好手扶著；按「開始準備」後手機放進褲子口袋，聽語音先扶著向右側走 30 秒（到盡頭可側走回來、來回走），停下休息後再向左側走 30 秒。",
-    "全程扶著檯面或牆，步幅小一點，腳不要交叉絆到自己；頭暈就扶著停下。","左右各 30 秒步數與左右差；對照一般練習目標，非年齡常模。"],
+    "全程扶著檯面或牆，步幅小一點，腳不要交叉絆到自己；頭暈就扶著停下。","左右各 30 秒步數與左右差；對照依分軌練習目標（非年齡常模），非年齡常模。"],
    ["obstacle","跨越小障礙",["平衡"],"ready","練習跨過門檻、電線等日常小障礙。",
-    "低矮障礙物放地面，扶家具跨過去再跨回來 30 秒，鏡頭計跨越次數與抬腳高度估計；碰到與否測完手動確認。有人陪。","高風險項目：障礙要低且穩、有人陪、扶家具；不要用會滑動的物品。","30 秒跨越次數、最高抬腳幅度（估計）；碰到障礙次數為手動確認。對照一般練習目標。"],
+    "低矮障礙物放地面，扶家具跨過去再跨回來 30 秒，鏡頭計跨越次數與抬腳高度估計；碰到與否測完手動確認。有人陪。","高風險項目：障礙要低且穩、有人陪、扶家具；不要用會滑動的物品。","30 秒跨越次數、最高抬腳幅度（估計）；碰到障礙次數為手動確認。對照依分軌練習目標（非年齡常模）。"],
    ["turnreach","轉身伸手",["平衡"],"phone","轉身拿東西是日常最容易失衡的動作之一。",
-    "手機放口袋，扶椅左右各轉身伸手碰身後目標，陀螺儀量轉身秒數步數；伸手碰到與否測完手動確認。","轉身用小碎步，不要扭腰硬轉；頭暈就扶著停下。","左右轉身秒數、步數、轉身角度估計；伸手碰到／差一點／碰不到為手動確認。對照一般練習目標。"],
+    "手機放口袋，扶椅左右各轉身伸手碰身後目標，陀螺儀量轉身秒數步數；伸手碰到與否測完手動確認。","轉身用小碎步，不要扭腰硬轉；頭暈就扶著停下。","左右轉身秒數、步數、轉身角度估計；伸手碰到／差一點／碰不到為手動確認。對照依分軌練習目標（非年齡常模）。"],
    ["walking","平地行走",["步態功能"],"phone","看日常走路能不能持續、步伐規不規律。會走出鏡頭畫面，改用手機放口袋量。",
     "按「開始準備」後手機放進褲子口袋、站到起點；聽到「開始走」以平常速度走 1 分鐘（可來回走），聽到「時間到」停下站穩。",
-    "穿防滑鞋，走道不要有雜物與電線；喘到說不出話就停下休息。","1 分鐘總步數、步頻（步／分）、步伐間隔變異（估計）；對照一般練習目標，非年齡常模。"],
+    "穿防滑鞋，走道不要有雜物與電線；喘到說不出話就停下休息。","1 分鐘總步數、步頻（步／分）、步伐間隔變異（估計）；對照依分軌練習目標（非年齡常模），非年齡常模。"],
    ["turning","轉身",["步態功能"],"phone","轉身不穩是跌倒常見情境，值得單獨量、單獨練。手機放口袋用陀螺儀量轉身角度。",
     "按「開始準備」後手機放進褲子口袋、站穩面向前方；聽語音先用小碎步向右轉一圈，休息後再向左轉一圈。",
-    "旁邊要有可扶物；用小碎步不要扭腰，頭暈就扶著停下坐好。","左右各轉一圈的秒數、步數、是否轉滿、左右差異；對照一般練習目標與文獻參考（Gill 1995、Berg 平衡量表），非年齡常模。"],
+    "旁邊要有可扶物；用小碎步不要扭腰，頭暈就扶著停下坐好。","左右各轉一圈的秒數、步數、是否轉滿、左右差異；對照依分軌練習目標（非年齡常模）與文獻參考（Gill 1995、Berg 平衡量表），非年齡常模。"],
    ["carry","拿物行走",["步態功能"],"phone","邊拿東西邊走，模擬買菜、端水等日常任務。會走出鏡頭畫面，改用手機放口袋量。",
     "先量好距離（預設 4 公尺）；按「開始準備」後手機放進褲子口袋、雙手拿輕物品站到起點，聽到「開始走」以平常速度走到終點停下站穩。",
     "先用輕且不會碎的物品；走道淨空，穿防滑鞋，不要邊走邊看手機。","秒數、步速、步數、晃動程度（估計）；可跟自己的步行速度紀錄比拿物慢多少。"],
    ["stairs","上下樓梯",["步態功能"],"phone","樓梯是家中高風險場景，需要肌力與平衡一起配合。",
-    "手機放口袋，扶扶手上下一層樓，感測器量秒數步數；扶手使用與兩腳同階測完手動確認。","高風險項目：一定要有人陪、全程扶扶手；選熟悉光線亮的樓梯，喘或胸悶就停。","上下樓總秒數、步數、晃動估計；扶手使用與上樓方式為手動確認。對照一般練習目標。"],
+    "手機放口袋，扶扶手上下一層樓，感測器量秒數步數；扶手使用與兩腳同階測完手動確認。","高風險項目：一定要有人陪、全程扶扶手；選熟悉光線亮的樓梯，喘或胸悶就停。","上下樓總秒數、步數、晃動估計；扶手使用與上樓方式為手動確認。對照依分軌練習目標（非年齡常模）。"],
    ["transfer","床椅轉移",["步態功能"],"phone","從床到椅子、椅子到馬桶的移動，關係到生活自理。",
-    "手機放口袋，床邊坐起→站起→轉身→坐到椅子，感測器量總秒數與各段估計；家具距離測完手動確認。有人陪。","高風險項目：請有人陪，椅子固定好；家具高度與距離因人而異，站不穩請治療師評估。","總秒數、各段估計時間、步數；家具距離近／中／遠為手動確認。對照一般練習目標。"],
+    "手機放口袋，床邊坐起→站起→轉身→坐到椅子，感測器量總秒數與各段估計；家具距離測完手動確認。有人陪。","高風險項目：請有人陪，椅子固定好；家具高度與距離因人而異，站不穩請治療師評估。","總秒數、各段估計時間、步數；家具距離近／中／遠為手動確認。對照依分軌練習目標（非年齡常模）。"],
    ["mobility","關節活動",["活動度／耐力"],"ready","維持肩、髖、膝、踝的活動範圍，動作才做得開。",
-    "聽語音依序活動肩膀上舉、抬腿、彎膝、腳踝勾壓，左右各 8 秒，鏡頭量各關節最大角度。","不痛為原則，不要硬扳；術後需依醫囑，疼痛就停。","8 個動作最大角度（估計）、左右差異、平均角度趨勢；對照一般練習目標。"],
+    "聽語音依序活動肩膀上舉、抬腿、彎膝、腳踝勾壓，左右各 8 秒，鏡頭量各關節最大角度。","不痛為原則，不要硬扳；術後需依醫囑，疼痛就停。","8 個動作最大角度（估計）、左右差異、平均角度趨勢；對照依分軌練習目標（非年齡常模）。"],
    ["stretch","伸展",["活動度／耐力"],"ready","放鬆小腿、大腿後側等常緊繃的肌群。",
-    "聽語音依序小腿、大腿後側、胸肩三個伸展，各停留 20 秒計時；鏡頭確認姿勢大致到位，判不準只計時並標示。","拉到緊但不痛；不要彈震式拉扯，頭暈就扶著停下。","各伸展停留秒數、姿勢確認或未量測標示、總秒數趨勢；對照一般練習目標。"],
+    "聽語音依序小腿、大腿後側、胸肩三個伸展，各停留 20 秒計時；鏡頭確認姿勢大致到位，判不準只計時並標示。","拉到緊但不痛；不要彈震式拉扯，頭暈就扶著停下。","各伸展停留秒數、姿勢確認或未量測標示、總秒數趨勢；對照依分軌練習目標（非年齡常模）。"],
    ["marching","原地踏步",["活動度／耐力"],"ready","在家就能做的有氧與抬腿練習。",
     "全身入鏡保持不動，自動倒數時站到椅子旁手輕扶，30 秒內原地交替抬腿踏步，節奏穩定。",
-    "抬腿高度量力而為；喘到說不出話就停下休息。","30 秒踏步數、左右腳步數、最高抬腿幅度；對照一般練習目標。"],
+    "抬腿高度量力而為；喘到說不出話就停下休息。","30 秒踏步數、左右腳步數、最高抬腿幅度；對照依分軌練習目標（非年齡常模）。"],
    ["walkplan","步行計畫",["活動度／耐力"],"manual","把每天散步變成可追蹤的耐力目標。",
     "設定每日步行分鐘目標，手動打卡今天分鐘數（可帶入平地行走紀錄），看本週完成天數與連續天數。","選平坦熟悉路線；天熱或身體不適就改室內，目標逐週慢慢增加。","今日分鐘數、本週達標天數、連續達標天數；全天步行未自動追蹤，為手動記錄。"]
   ];
@@ -7179,7 +7559,8 @@
     }
     if(ready){
       $("safetyLineText").textContent=screeningSafetyPrefix()+" "+
-        (highRisk?"高風險項目：一定要有人陪＋全程扶持。":"")+it[6];
+        (highRisk?"高風險項目：一定要有人陪＋全程扶持。":"")+it[6]+
+        (trackSafetyNote(id)?" "+trackSafetyNote(id):"");
       document.querySelector(".safety-line").className=
         "safety-line"+(screening&&screening.level==="stop"
           ?" level-stop":"");
@@ -7197,6 +7578,8 @@
         : (it[3]==="phone")
         ? "走道先淨空，第一次最好有人陪；頭暈、胸悶或走不穩就扶牆停下坐好，不要邊走邊看手機。"
         : "旁邊要有可以扶的家具；頭暈、胸悶或關節痛就立刻停下坐好。第一次做，最好有人在旁邊。";
+      if(trackSafetyNote(id))
+        $("safetyText").textContent+=" "+trackSafetyNote(id);
       $("detailMetrics").textContent=it[7];
       setMode({chair:"chair",leg:"leg",heelraise:"heel",sideleg:"side",
         tandem:"tandem",kneeext:"knee",toeraise:"toe",wallsquat:"squat",
@@ -7340,14 +7723,22 @@
     if(c==="年齡未設定，未做同齡對照") return "當時未設定年齡，未做同齡對照";
     if(!c) return r.comparable ? "" : "未測滿／條件不符，不判定";
     if(c.indexOf("不判定")>=0) return c;
-    var kind = r.itemId==="chair" ? "同齡對照（CDC STEADI）"
-      : r.itemId==="tug" ? "同齡對照（CDC STEADI 參考）"
+    var tr=currentTrack();
+    var kind = r.itemId==="chair"
+        ? (tr==="prevent"
+            ? "同齡對照（Barros-Poblete 2025／Rikli & Jones 1999）"
+            : "同齡對照（CDC STEADI）")
+      : r.itemId==="tug"
+        ? (tr==="prevent" ? "同齡平均對照（Bohannon 2006／Tromsø）"
+                          : "同齡對照（CDC STEADI 參考）")
       : r.itemId==="tandem"||r.itemId==="fourstage"
         ? "同齡對照（CDC STEADI 參考）"
       : r.itemId==="leg" ? "文獻參考（Springer 2007，條件不同）＋練習目標"
       : r.itemId==="turning" ? "練習目標＋文獻參考（Gill 1995／Berg）"
-      : r.itemId==="gaitspeed" ? "一般步速參考"
-      : "一般練習目標（非同齡常模）";
+      : r.itemId==="gaitspeed"
+        ? (tr==="prevent" ? "同齡平均對照（Bohannon 步速統合分析）"
+                          : "一般步速參考")
+      : "練習目標（依分軌，非同齡常模）";
     return kind+"："+c;
   }
   function buildReport(){
@@ -7355,21 +7746,31 @@
     var stamp=now.getFullYear()+"/"+(now.getMonth()+1)+"/"+now.getDate()+" "+
       String(now.getHours()).padStart(2,"0")+":"+
       String(now.getMinutes()).padStart(2,"0");
-    var html='<h1>居家復健量測報告</h1>'+
+    var trk=currentTrack();
+    var html='<h1>'+(trk==="prevent"?"居家預防量測報告":"居家復健量測報告")+'</h1>'+
       '<p class="report-meta">匯出日期：'+stamp+'</p>';
     if(hasAgeProfile()){
       var p=profile(), sex=$("selSex").value;
       var sexLabel=sex==="f"?"・女性":sex==="m"?"・男性":"";
-      html+='<p class="report-meta">'+
+      html+='<p class="report-meta">分軌：<strong>'+
+        escapeHtml(p.trackLabel)+'</strong>（'+escapeHtml(p.trackLine)+'）</p>'+
+        '<p class="report-meta">'+
         (ageMode==="range"
           ? "年齡層："+escapeHtml(p.ageLabel)
           : "年齡："+escapeHtml(p.ageLabel)+"（"+escapeHtml(p.bandLabel)+"）")+
         sexLabel+
-        (p.clamped?"（超出 65–79 歲常模範圍，對照借用 "+
-          escapeHtml(p.bandLabel)+"，僅供參考）":"")+'</p>';
+        (p.clamped?"（低於 40 歲分軌起點，對照借用 "+
+          escapeHtml(p.bandLabel)+"，僅供參考）":"")+'</p>'+
+        '<p class="report-meta">常模來源：'+
+        (p.isPrevent
+          ? "椅子起身 Barros-Poblete 等人 2025（智利樣本）／Rikli &amp; Jones 1999 中間 50% 範圍；單腳站 Springer 2007 睜眼平均（扶椅、單次、上限 30 秒，條件不同）；TUG 同齡平均 Bohannon 2006／Tromsø；步速同齡平均 Bohannon 步速統合分析；其餘項目為依分軌練習目標，非年齡常模。"
+          : "椅子起身、TUG、前後腳站 CDC STEADI 參考；單腳站 Springer 2007 睜眼平均（扶椅、單次、上限 30 秒，條件不同）；步速 0.8／1.0 公尺／秒一般參考；其餘項目為依分軌練習目標，非年齡常模。")+
+        '</p>';
+    }else{
+      html+='<p class="report-meta">分軌：尚未設定年齡，未分軌；同齡對照未顯示，練習劑量為扶持保守版。</p>';
     }
     if(screening){
-      var slv=SCREEN_LEVELS[screening.level];
+      var slv=screenText(screening.level,screening.answers);
       html+='<h2>安全篩檢</h2><p class="report-latest">'+
         escapeHtml(formatRecordWhen(screening))+' 填答：<strong>'+
         escapeHtml(slv.label)+'</strong>。'+escapeHtml(slv.body)+'</p>'+
@@ -7479,6 +7880,7 @@
   });
 
   renderChips(); renderReady(); renderItems(); renderSession();
+  todayReady=true;
   renderScreeningHome(); renderToday();
   setMode("chair");
   rafId=requestAnimationFrame(loop);
