@@ -662,15 +662,74 @@
   .screen-result.level-companion{background:var(--amber-soft)}
   .screen-result.level-stop{background:var(--red-soft)}
   .btn-privacy-ok[disabled]{opacity:.45;cursor:not-allowed}
+
+  /* ---------- fitness mode ---------- */
+  .mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 16px;
+    background:var(--panel);border:1px solid var(--line);border-radius:18px;
+    box-shadow:var(--shadow);padding:8px}
+  .mode-switch button{border:2px solid transparent;background:none;color:var(--muted);
+    border-radius:12px;padding:12px 6px;font-size:19px;font-weight:900;min-height:56px}
+  .mode-switch button[aria-pressed="true"]{background:var(--teal);color:#fff}
+  .fit-card{margin:0 0 16px}
+  .fit-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 6px}
+  .fit-stat{background:var(--teal-soft);border-radius:14px;padding:12px 8px;text-align:center}
+  .fit-stat .v{font-size:30px;font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums}
+  .fit-stat .k{font-size:14.5px;color:var(--muted);font-weight:700}
+  .fit-vs{font-size:16px;font-weight:700;color:var(--muted);margin:2px 0 10px}
+  .fit-vs strong{color:var(--teal)}
+  .fit-bars{display:grid;gap:7px;margin:8px 0 4px}
+  .fit-bar-row{display:grid;grid-template-columns:52px 1fr 64px;gap:10px;align-items:center;
+    font-size:16px;font-weight:700}
+  .fit-bar{height:16px;background:var(--teal-soft);border-radius:999px;overflow:hidden}
+  .fit-bar>div{height:100%;background:var(--teal-2);border-radius:999px;min-width:0}
+  .fit-bar-row .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+  .fit-sub{font-size:16px;font-weight:900;margin:14px 0 2px;color:var(--teal)}
+  .fit-plan{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+  .fit-plan button{border:2px solid var(--line);background:var(--panel);color:var(--ink);
+    border-radius:999px;padding:9px 16px;font-size:16.5px;font-weight:700;min-height:50px}
+  .fit-plan button[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#fff}
+  .fit-form{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin-top:12px}
+  @media (max-width:560px){.fit-form{grid-template-columns:1fr}}
+  .fit-form .field{flex-direction:column;align-items:stretch;gap:5px;min-width:0}
+  .fit-form select,.fit-form input{font-size:18px;font-weight:700;color:var(--ink);
+    background:var(--panel);border:2px solid var(--line);border-radius:12px;
+    padding:10px 12px;min-height:52px;width:100%;min-width:0}
+  .fit-form input[disabled]{opacity:.55}
+  .fit-setlist{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}
+  .fit-setlist li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;
+    background:var(--teal-soft);border-radius:12px;padding:10px 14px;font-size:17px;font-weight:700}
+  .fit-rest{text-align:center;padding:8px 0 2px}
+  .fit-rest .big{font-size:72px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums}
+  .fit-rest .lab{color:var(--muted);font-weight:700;font-size:16.5px}
+  .fit-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .fit-actions .btn{flex:1;min-width:180px}
+  .fit-banner{background:var(--teal);color:#fff;border-radius:14px;padding:12px 16px;
+    font-size:17.5px;font-weight:900;margin:0 0 14px}
+  .fit-del{border:2px solid var(--red);background:none;color:var(--red);border-radius:10px;
+    padding:6px 14px;font-size:15.5px;font-weight:900;min-height:44px;margin-left:auto}
+  .fit-hist{list-style:none;margin:0;padding:0}
+  .fit-hist li{padding:12px 2px;border-bottom:1px solid var(--line)}
+  .fit-hist li:last-child{border-bottom:0}
+  .fit-hist .top{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+  .fit-hist .what{font-weight:900;font-size:18.5px}
+  .fit-hist .when{color:var(--muted);font-size:15px}
+  .fit-hist .detail{color:var(--muted);font-size:16px;font-weight:700;margin-top:2px}
+  .fit-msg{background:var(--green-soft);border-radius:14px;padding:12px 16px;
+    font-size:17px;font-weight:700;margin:0 0 16px}
   @media (prefers-reduced-motion:reduce){*{transition:none!important}.age-bar.flash{animation:none;box-shadow:0 0 0 5px var(--amber),var(--shadow)}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="intro" id="introHeader">
-    <h1>選本次要測的項目</h1>
-    <p>依年齡推薦適合項目，不適合的隱藏；原地動作<strong>用鏡頭</strong>、走動項目<strong>手機放口袋</strong>、量不到的<strong>手動記錄</strong>。</p>
+    <h1 id="introTitle">選本次要測的項目</h1>
+    <p id="introSub">依年齡推薦適合項目，不適合的隱藏；原地動作<strong>用鏡頭</strong>、走動項目<strong>手機放口袋</strong>、量不到的<strong>手動記錄</strong>。</p>
   </header>
+
+  <div class="mode-switch" role="group" aria-label="模式切換">
+    <button type="button" id="modeRehab" aria-pressed="true">復健評估</button>
+    <button type="button" id="modeFitness" aria-pressed="false">健身訓練</button>
+  </div>
 
   <!-- ===== age: the one place age/track state is stated ===== -->
   <section class="card age-bar" id="ageBar" aria-label="年齡與同齡對照">
@@ -772,7 +831,7 @@
         </div>
         <p class="export-hint" id="exportHint" role="status" hidden></p>
         <div class="clear-confirm" id="clearConfirm" hidden>
-          <p><strong>確定要清除嗎？</strong>全部量測紀錄、年齡設定、安全篩檢答案、練習打卡和步行目標／打卡會一起歸零，清除後無法復原。</p>
+          <p><strong>確定要清除嗎？</strong>全部量測紀錄、健身訓練與體重紀錄、年齡設定、安全篩檢答案、練習打卡和步行目標／打卡會一起歸零，清除後無法復原。</p>
           <div class="records-actions">
             <button type="button" class="btn btn-clear-yes" id="btnClearYes">確定清除</button>
             <button type="button" class="btn btn-ghost" id="btnClearNo">取消</button>
@@ -792,10 +851,43 @@
     </section>
   </main>
 
+
+  <!-- ===== fitness mode: training log, weekly volume, exercise library ===== -->
+  <main id="viewFitness" hidden>
+    <p class="fit-msg" id="fitMsg" role="status" hidden></p>
+    <p class="today-warn" id="fitAgeNote" hidden></p>
+    <section class="card fit-card" id="fitSessionCard" aria-label="進行中的訓練" hidden></section>
+    <section class="card fit-card" aria-label="今日訓練">
+      <h2>今日訓練</h2>
+      <div id="fitToday"></div>
+      <p class="fit-sub">自選今日清單（點選加入／移除）</p>
+      <div class="fit-plan" id="fitPlan"></div>
+    </section>
+    <section class="card fit-card" aria-label="本週訓練統計">
+      <h2>本週訓練量</h2>
+      <div id="fitWeek"></div>
+    </section>
+    <section class="card fit-card" id="fitWeightCard" aria-label="體重與活動趨勢" hidden></section>
+    <h2 class="section-label" id="fitLibLabel">動作庫</h2>
+    <div class="ready-list" id="fitLib"></div>
+    <section class="card fit-card" id="fitSetupCard" aria-label="訓練設定" hidden></section>
+    <section class="card fit-card" aria-label="訓練紀錄">
+      <h2>訓練紀錄</h2>
+      <div id="fitHistory"></div>
+      <p class="note">紀錄只存在這支手機，不會上傳。總訓練量＝每組次數×重量加總（徒手重量 0，訓練量以組數與次數看）。</p>
+      <div class="records-actions">
+        <button type="button" class="btn btn-export" id="btnFitExport">匯出報告（PDF）</button>
+      </div>
+      <p class="export-hint" id="fitExportHint" role="status" hidden></p>
+    </section>
+    <p class="note">健身模式跟自己比：個人最佳與上次紀錄，不做同齡常模判定。開胯、腿部、腹部動作練的是活動度與肌肉線條，不會局部瘦身——脂肪是全身一起減，成效看體重與腰圍趨勢。疼痛、頭暈或胸悶就停下休息；重量循序漸進，動作正確優先於加重。</p>
+  </main>
+
   <!-- ===== view 2: one item — explanation, and the test if it is ready ===== -->
   <main id="viewDetail" hidden>
     <button class="back-btn" id="btnBackTop" type="button">← 回清單</button>
 
+    <p class="fit-banner" id="fitBanner" hidden></p>
     <section class="item-head" aria-label="項目說明">
       <span class="status" id="detailStatus"></span>
       <h2 id="detailName"></h2>
@@ -1113,6 +1205,42 @@
               <li>聽語音先慢慢向左轉頭看向左邊、停住（8 秒），再慢慢向右轉頭停住（8 秒）；肩膀保持不動，只轉頭。</li>
               <li>動作放慢、不要繞圈甩頭；頭暈、頸部痛或手麻就停下坐好。</li>
             </ol>
+            <ol class="howto" id="howtoShoulderpress" hidden>
+              <li>雙手拿啞鈴（或水瓶）站在鏡頭前，全身入鏡保持不動，會自動倒數 8 秒開始。</li>
+              <li>啞鈴先停在肩膀高度、手肘彎曲，往上推到手臂伸直，再慢慢放回肩膀。</li>
+              <li>腰不要後仰借力；肩膀痛就停下、換輕一點。</li>
+            </ol>
+            <ol class="howto" id="howtoLunge" hidden>
+              <li>全身入鏡保持不動，會自動倒數 8 秒開始，旁邊有可扶物。</li>
+              <li>一腳向前跨一步、身體直直下沉（前膝朝腳尖），再推回站直，左右腳交替。</li>
+              <li>膝蓋痛就縮小步幅與下沉深度，或扶著做。</li>
+            </ol>
+            <ol class="howto" id="howtoCrunch" hidden>
+              <li>先站著全身入鏡保持不動，會自動倒數 8 秒；倒數時側身躺到墊子上、膝蓋彎曲腳掌踩地。</li>
+              <li>雙手輕觸耳邊或抱胸，肩胛離地捲起上半身一小段，再慢慢躺回。</li>
+              <li>不要拉脖子；腰痛就停下。</li>
+            </ol>
+            <ol class="howto" id="howtoBridge" hidden>
+              <li>先站著全身入鏡保持不動，會自動倒數 8 秒；倒數時側身躺到墊子上、膝蓋彎曲腳掌踩地、手放身側。</li>
+              <li>臀部用力把骨盆抬起，肩、髖、膝成一直線，停一下再慢慢放下。</li>
+              <li>不要用腰硬挺；腰痛就縮小幅度或停下。</li>
+            </ol>
+            <ol class="howto" id="howtoBandrow" hidden>
+              <li>彈力帶固定在前方低處（門把或穩固家具），側身對鏡頭、雙手握帶，髖部微彎、背打直。</li>
+              <li>全身入鏡保持不動，會自動倒數 8 秒開始；手肘往後拉、肩胛夾緊，再慢慢放回。</li>
+              <li>帶子阻力鏡頭量不到，重量由你填；帶子老化有裂痕就換掉，肩膀痛就停。</li>
+            </ol>
+            <ol class="howto" id="howtoFrog" hidden><li>四足跪姿面對鏡頭，膝蓋慢慢打開、腳掌朝外，髖部往後坐到有伸展感停住計時；膝蓋痛就縮小角度，墊軟墊。</li></ol>
+            <ol class="howto" id="howtoHip9090" hidden><li>坐地面對鏡頭，雙膝彎曲一邊在前一邊在後成 90/90，左右交替把雙膝倒向另一邊，鏡頭計次；髖或膝痛就縮小幅度。</li></ol>
+            <ol class="howto" id="howtoButterfly" hidden><li>坐地面對鏡頭，腳掌相對、膝蓋往兩邊放下，背打直停住計時；不要用手硬壓膝蓋，髖痛就停。</li></ol>
+            <ol class="howto" id="howtoPigeon" hidden><li>側身對鏡頭，一腳在前彎曲、另一腳往後伸直，骨盆放正停住，左右各 30 秒；膝蓋痛改躺姿抱膝版。</li></ol>
+            <ol class="howto" id="howtoWallsit" hidden><li>背靠牆、雙腳往前，慢慢下滑到大腿接近水平停住計時，鏡頭量膝角度；膝蓋痛就站高一點。</li></ol>
+            <ol class="howto" id="howtoSumosquat" hidden><li>雙腳站寬、腳尖朝外，全身入鏡，慢慢蹲下再站直，膝蓋朝腳尖；鏡頭計次並量深度。</li></ol>
+            <ol class="howto" id="howtoSidelunge" hidden><li>全身入鏡，左右交替向側邊跨一大步、跨出腳彎曲下沉、另一腳伸直，再推回站直；膝蓋痛縮小步幅。</li></ol>
+            <ol class="howto" id="howtoDeadbug" hidden><li>側身對鏡頭躺下，雙手朝天、雙腳抬起膝蓋彎曲，左右交替把一腳慢慢伸直放下再收回，腰貼地不要拱起。</li></ol>
+            <ol class="howto" id="howtoLegraise" hidden><li>側身對鏡頭躺下，雙手放身側，雙腳伸直慢慢抬起再慢慢放下不落地；腰痛就縮小幅度或改死蟲式。</li></ol>
+            <ol class="howto" id="howtoRussian" hidden><li>坐地面對鏡頭，膝蓋彎曲、身體微後傾，左右交替轉身；腰椎不舒服就停，轉幅小一點、不要甩。</li></ol>
+            <ol class="howto" id="howtoClimber" hidden><li>側身對鏡頭手撐地成棒式，左右膝交替往胸口收；腰不要塌，肩膀或手腕痛就停。</li></ol>
             <ol class="howto" id="howtoGrip" hidden>
               <li>用握力器：手臂垂在身側、手肘伸直，用力握緊讀公斤數，左右手各量一次（可量兩次取較大值）。</li>
               <li>把左右手公斤數填在下方儲存；只量一隻手也可以。沒有握力器就跳過這一項，不用填。</li>
@@ -1289,6 +1417,25 @@
   var walkGoal=20;         /* daily walking minutes target, adjustable */
   var walkLog={};          /* {"2026-12-21":minutes} manual walk check-ins */
   var lastRecordTs=0;
+  /* fitness mode: separate log from rehab records; switching modes
+     never touches the other mode's data */
+  var appMode="rehab";     /* rehab | fitness */
+  var fitRecords=[];       /* [{id,ts,exId,name,muscle,weight,sets,volume,rpe}] */
+  var fitDraft=null;       /* unfinished session, resumed from 今日訓練 */
+  var fitPlan=[];          /* today's self-picked exercise ids */
+  var fitPrefs={rest:90,tempo:false};
+  /* weight tracking (adults only in UI): manual kg + optional waist */
+  var weightLog=[];        /* [{ts,kg,waist}] newest first */
+  var weightGoal=null;     /* kg or null */
+  function validFitSet(x){
+    return !!x && typeof x.reps==="number" && isFinite(x.reps) &&
+      x.reps>=0 && x.reps<=1000;
+  }
+  function validFitRecord(r){
+    return !!r && typeof r.exId==="string" && typeof r.name==="string" &&
+      typeof r.ts==="number" && Array.isArray(r.sets) &&
+      r.sets.length>0 && r.sets.every(validFitSet);
+  }
   function validRecord(r){
     return !!r && typeof r.itemId==="string" && typeof r.what==="string" &&
       typeof r.val==="string" && typeof r.num==="number" && isFinite(r.num);
@@ -1328,6 +1475,31 @@
         }
         if(Array.isArray(data.records))
           records=data.records.filter(validRecord).slice(0,500);
+        if(data.appMode==="fitness"||data.appMode==="rehab")
+          appMode=data.appMode;
+        if(Array.isArray(data.fitRecords))
+          fitRecords=data.fitRecords.filter(validFitRecord).slice(0,500);
+        if(data.fitDraft && typeof data.fitDraft.exId==="string" &&
+           Array.isArray(data.fitDraft.sets) &&
+           data.fitDraft.sets.every(validFitSet))
+          fitDraft=data.fitDraft;
+        if(Array.isArray(data.fitPlan))
+          fitPlan=data.fitPlan.filter(function(x){
+            return typeof x==="string"; }).slice(0,13);
+        if(data.fitPrefs && typeof data.fitPrefs==="object"){
+          if(typeof data.fitPrefs.rest==="number" &&
+             data.fitPrefs.rest>=30 && data.fitPrefs.rest<=180)
+            fitPrefs.rest=Math.round(data.fitPrefs.rest);
+          fitPrefs.tempo=!!data.fitPrefs.tempo;
+        }
+        if(Array.isArray(data.weightLog))
+          weightLog=data.weightLog.filter(function(w){
+            return !!w && typeof w.ts==="number" &&
+              typeof w.kg==="number" && w.kg>=20 && w.kg<=400;
+          }).slice(0,1000);
+        if(typeof data.weightGoal==="number" &&
+           data.weightGoal>=20 && data.weightGoal<=400)
+          weightGoal=data.weightGoal;
       }
     }catch(e){ storageOk=false; }
   })();
@@ -1339,6 +1511,9 @@
         screening:screening, checkins:checkins,
         pwaHintDismissed:pwaHintDismissed,
         walkGoal:walkGoal, walkLog:walkLog,
+        appMode:appMode, fitRecords:fitRecords.slice(0,500),
+        fitDraft:fitDraft, fitPlan:fitPlan, fitPrefs:fitPrefs,
+        weightLog:weightLog.slice(0,1000), weightGoal:weightGoal,
         profile:{ageMode:ageMode,
           birthYear:$("selBirthYear").value, birthMonth:$("selBirthMonth").value,
           ageRange:$("selAgeRange").value, sex:$("selSex").value},
@@ -1478,6 +1653,22 @@
     if(mode==="curl") return "請站好、雙手垂在身側、手肘伸直";
     if(mode==="trunkrot") return "請坐好、雙腳踩地、雙手交叉抱胸、面向鏡頭坐正";
     if(mode==="neckrot") return "請站好、肩膀放鬆、面向鏡頭";
+    if(mode==="shoulderpress") return "請站好、啞鈴停在肩膀高度、手肘彎曲";
+    if(mode==="lunge") return "請站好、旁邊有可扶物，準備左右交替向前跨";
+    if(mode==="crunch") return "請側身躺到墊子上、膝蓋彎曲腳掌踩地";
+    if(mode==="bridge") return "請側身躺到墊子上、膝蓋彎曲腳掌踩地、手放身側";
+    if(mode==="bandrow") return "請側身對鏡頭、雙手握帶、髖部微彎背打直";
+    if(mode==="frog") return "請四足跪姿面對鏡頭、膝蓋慢慢打開";
+    if(mode==="hip9090") return "請坐好、雙膝彎曲成 90/90";
+    if(mode==="butterfly") return "請坐好、腳掌相對、膝蓋往兩邊放下";
+    if(mode==="pigeon") return "請側身對鏡頭、一腳在前彎曲另一腳往後伸直";
+    if(mode==="wallsit") return "請背靠牆、雙腳往前站好";
+    if(mode==="sumosquat") return "請雙腳站寬、腳尖朝外站好";
+    if(mode==="sidelunge") return "請站好、左右留一步空間";
+    if(mode==="deadbug") return "請側身躺下、雙手朝天雙腳抬起彎曲";
+    if(mode==="legraise") return "請側身躺下、雙手放身側雙腳伸直";
+    if(mode==="russiantwist") return "請坐好、膝蓋彎曲身體微後傾";
+    if(mode==="climber") return "請側身手撐地成棒式、身體成一直線";
     return "請站到椅子旁、手輕扶";
   }
 
@@ -1891,6 +2082,10 @@
     else if(lastResultKind==="gen" && gen) finishGen(lastResultCompleted, true);
     else if(upper && UPPER_MODES.indexOf(lastResultKind)>=0)
       finishUpper(lastResultCompleted, true);
+    else if(lastResultKind==="fitgen" && fitGen)
+      finishFitGen(lastResultCompleted, true);
+    if(typeof renderFitness==="function" && appMode==="fitness" &&
+       !$("viewFitness").hidden) renderFitness();
     else if(lastResultKind==="shuttle" && phoneTest) finishShuttle(true);
     else if(["band","walkplan","longjump","sitreach","pullup","grip"].indexOf(lastResultKind)>=0 &&
             lastManualResult) renderManualResult(true);
@@ -2361,7 +2556,8 @@
      剩下五秒), stage/side/phase live in the one cue sentence, and
      the detailed metrics appear only with the result. */
   var HUD_CLOCK_MAIN={leg:1,tandem:1,fourstage:1,plank:1,tug:1,gait:1,
-    carry:1,tandemwalk:1,stairs:1,transfer:1,shuttle:1};
+    carry:1,tandemwalk:1,stairs:1,transfer:1,shuttle:1,
+    frog:1,butterfly:1,pigeon:1,wallsit:1};
   /* [segment seconds, drains?] — drains = remaining time counting
      down; fills = held seconds toward the cap / stage length */
   var HUD_BAR={chair:[30,1],heel:[30,1],side:[30,1],knee:[30,1],
@@ -2370,7 +2566,10 @@
     agility:[30,1],situp:[60,1],pushup:[60,1],deepsquat:[30,1],
     verticaljump:[30,1],walking:[60,1],sidewalk:[30,1],
     shouldermob:[8,1],wallpush:[30,1],curl:[30,1],trunkrot:[8,1],
-    neckrot:[8,1],
+    neckrot:[8,1],shoulderpress:[60,1],lunge:[60,1],crunch:[60,1],
+    bridge:[60,1],bandrow:[60,1],hip9090:[60,1],sumosquat:[60,1],
+    sidelunge:[60,1],deadbug:[60,1],legraise:[60,1],russiantwist:[60,1],
+    climber:[60,1],
     leg:[30,0],tandem:[30,0],fourstage:[10,0]};
   var hudBarShown=-1;
   function updateHudBar(){
@@ -3081,6 +3280,112 @@
       kneeR={x:.535,y:.69}; ankR={x:.53,y:.92};
       elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
       elbowR={x:.665,y:.40}; wristR={x:.705,y:.53};
+    }else if(mode==="shoulderpress"){
+      /* both arms press overhead and lower back to shoulder height */
+      var esp=cyc((t%2.8)/2.8,.08,.36,.60,.92);
+      hipY=.47; shoY=.27;
+      kneeL={x:.465,y:.69}; ankL={x:.47,y:.92};
+      kneeR={x:.535,y:.69}; ankR={x:.53,y:.92};
+      elbowL={x:.335-.02*esp,y:.40-.20*esp}; wristL={x:.345,y:.30-.24*esp};
+      elbowR={x:.665+.02*esp,y:.40-.20*esp}; wristR={x:.655,y:.30-.24*esp};
+    }else if(mode==="lunge"){
+      /* alternating forward step and sink, trunk tall */
+      var plu=(t%3.6)/3.6;
+      var lL=cyc(plu,.02,.20,.34,.48), lR=cyc(plu,.52,.70,.84,.98);
+      var sink=Math.max(lL,lR);
+      hipY=.47+.07*sink; shoY=.27+.07*sink;
+      kneeL={x:.465-.06*lL,y:.69+.05*lL}; ankL={x:.47-.13*lL,y:.92};
+      kneeR={x:.535+.06*lR,y:.69+.05*lR}; ankR={x:.53+.13*lR,y:.92};
+      elbowL={x:.36,y:.42+.05*sink}; wristL={x:.40,y:.54};
+      elbowR={x:.64,y:.42+.05*sink}; wristR={x:.60,y:.54};
+    }else if(mode==="crunch"){
+      /* lying side-on, shoulders curl a short way off the mat */
+      var ecr=cyc((t%2.6)/2.6,.08,.36,.60,.92);
+      hipY=.78; shoY=.78-.14*ecr; hipX=.55; lean=-.34+.16*ecr;
+      kneeL={x:.68,y:.66}; kneeR={x:.70,y:.68};
+      ankL={x:.82,y:.84}; ankR={x:.84,y:.86};
+      elbowL={x:hipX-.10+lean,y:shoY+.10}; wristL={x:hipX+.02+lean,y:shoY+.08};
+      elbowR={x:hipX+.02+lean,y:shoY+.12}; wristR={x:hipX-.08+lean,y:shoY+.08};
+    }else if(mode==="bridge"){
+      /* lying side-on, hips lift until shoulder-hip-knee is one line */
+      var ebr=cyc((t%3.0)/3.0,.08,.36,.60,.92);
+      hipY=.80-.16*ebr; shoY=.80; hipX=.52; lean=-.30;
+      kneeL={x:.68,y:.68}; kneeR={x:.70,y:.70};
+      ankL={x:.82,y:.86}; ankR={x:.84,y:.88};
+      elbowL={x:.36,y:.82}; wristL={x:.44,y:.86};
+      elbowR={x:.38,y:.84}; wristR={x:.46,y:.88};
+    }else if(mode==="bandrow"){
+      /* side profile hinged at the hips, elbows pull back and extend */
+      var erw=cyc((t%2.8)/2.8,.08,.36,.60,.92);
+      hipY=.50; shoY=.36; hipX=.56; lean=-.26;
+      kneeL={x:.64,y:.71}; kneeR={x:.66,y:.73};
+      ankL={x:.74,y:.92}; ankR={x:.76,y:.92};
+      elbowL={x:.38+.10*erw,y:.52-.06*erw}; wristL={x:.30+.06*erw,y:.62-.14*erw};
+      elbowR={x:.41+.10*erw,y:.54-.06*erw}; wristR={x:.33+.06*erw,y:.64-.14*erw};
+    }else if(mode==="frog"||mode==="butterfly"){
+      /* seated/kneeling wide knees, gentle bounce of the knees */
+      var ebf=.5+.5*Math.sin(t*Math.PI*2/3.2);
+      hipY=mode==="frog"?.66:.62; shoY=mode==="frog"?.44:.40;
+      kneeL={x:.30,y:.78-.03*ebf}; kneeR={x:.70,y:.78-.03*ebf};
+      ankL={x:.44,y:.90}; ankR={x:.56,y:.90};
+      elbowL={x:.36,y:shoY+.14}; wristL={x:.40,y:shoY+.26};
+      elbowR={x:.64,y:shoY+.14}; wristR={x:.60,y:shoY+.26};
+    }else if(mode==="hip9090"||mode==="russiantwist"){
+      /* seated, knees/shoulders swing side to side together */
+      var esw=Math.sin(t*Math.PI*2/3.6);
+      hipY=.62; shoY=.40; lean=esw*.05;
+      kneeL={x:.42+esw*.10,y:.70}; kneeR={x:.58+esw*.10,y:.70};
+      ankL={x:.40+esw*.13,y:.90}; ankR={x:.60+esw*.13,y:.90};
+      elbowL={x:.36+esw*.06,y:.52}; wristL={x:.46+esw*.10,y:.58};
+      elbowR={x:.64+esw*.06,y:.52}; wristR={x:.54+esw*.10,y:.58};
+    }else if(mode==="pigeon"){
+      /* side profile: front leg folded, back leg long, trunk tall */
+      hipY=.66; shoY=.42; hipX=.52; lean=-.06;
+      kneeL={x:.40,y:.76}; ankL={x:.52,y:.88};
+      kneeR={x:.68,y:.80}; ankR={x:.86,y:.88};
+      elbowL={x:.40,y:.56}; wristL={x:.36,y:.70};
+      elbowR={x:.44,y:.58}; wristR={x:.40,y:.72};
+    }else if(mode==="wallsit"||mode==="sumosquat"){
+      var ews=mode==="wallsit"?.75:cyc((t%3.0)/3.0,.06,.34,.58,.90);
+      hipY=.47+.13*ews; shoY=.27+.11*ews; lean=.05*ews;
+      var wide=mode==="sumosquat"?.10:.03;
+      kneeL={x:.465-wide-.04*ews,y:.69+.05*ews};
+      kneeR={x:.535+wide+.04*ews,y:.69+.05*ews};
+      ankL={x:.47-wide,y:.92}; ankR={x:.53+wide,y:.92};
+      elbowL={x:.36,y:.42+.06*ews}; wristL={x:.40,y:.54};
+      elbowR={x:.64,y:.42+.06*ews}; wristR={x:.60,y:.54};
+    }else if(mode==="sidelunge"){
+      var psl=(t%3.6)/3.6;
+      var sL2=cyc(psl,.02,.20,.34,.48), sR2=cyc(psl,.52,.70,.84,.98);
+      hipY=.47+.06*Math.max(sL2,sR2); shoY=.27+.06*Math.max(sL2,sR2);
+      hipX=.5-.07*sL2+.07*sR2;
+      kneeL={x:hipX-.05-.10*sL2,y:.69+.04*sL2}; ankL={x:.40-.06*sL2,y:.92};
+      kneeR={x:hipX+.05+.10*sR2,y:.69+.04*sR2}; ankR={x:.60+.06*sR2,y:.92};
+      elbowL={x:hipX-.13,y:.43}; wristL={x:hipX-.10,y:.55};
+      elbowR={x:hipX+.13,y:.43}; wristR={x:hipX+.10,y:.55};
+    }else if(mode==="deadbug"||mode==="legraise"){
+      /* lying side-on: legs up, one/both lower and return */
+      var pdl=(t%3.2)/3.2;
+      var dL=cyc(pdl,.02,.20,.34,.48), dR=cyc(pdl,.52,.70,.84,.98);
+      var both=mode==="legraise"?cyc(pdl,.06,.36,.60,.92):null;
+      hipY=.80; shoY=.80; hipX=.52; lean=-.30;
+      kneeL={x:.62,y:.62+.10*(both!=null?both:dL)};
+      kneeR={x:.64,y:.64+.10*(both!=null?both:dR)};
+      ankL={x:.66,y:.48+.34*(both!=null?both:dL)};
+      ankR={x:.68,y:.50+.34*(both!=null?both:dR)};
+      elbowL={x:.38,y:.66}; wristL={x:.36,y:.52};
+      elbowR={x:.40,y:.68}; wristR={x:.38,y:.54};
+    }else if(mode==="climber"){
+      /* plank profile, knees drive alternately toward the chest */
+      var pcl=(t%1.6)/1.6;
+      var cL2=cyc(pcl,.02,.20,.34,.48), cR2=cyc(pcl,.52,.70,.84,.98);
+      hipY=.60; shoY=.56; hipX=.52; lean=.30;
+      kneeL={x:.70-.16*cL2,y:.70-.04*cL2};
+      kneeR={x:.72-.16*cR2,y:.72-.04*cR2};
+      ankL={x:.88-.10*cL2,y:.82-.06*cL2};
+      ankR={x:.90-.10*cR2,y:.84-.06*cR2};
+      elbowL={x:.30,y:.70}; wristL={x:.28,y:.86};
+      elbowR={x:.36,y:.72}; wristR={x:.34,y:.86};
     }else{
       /* idle demo already shows the single-leg pose; the foot lowers for the
          countdown, raises again once the test waits for it, and lowers when
@@ -3121,7 +3426,7 @@
     lm[28]=Object.assign({visibility:1},ankR);
     lm[31]=Object.assign({visibility:1},toeL||{x:ankL.x-.02,y:ankL.y+.015});
     lm[32]=Object.assign({visibility:1},toeR||{x:ankR.x+.02,y:ankR.y+.015});
-    if(mode==="backleg"||mode==="wallpush"){
+    if(mode==="backleg"||mode==="wallpush"||mode==="bandrow"){
       /* profile: shoulders/hips nearly overlap, nose ahead of trunk */
       lm[11].x=hipX+lean-.018; lm[12].x=hipX+lean+.018;
       lm[23].x=hipX-.014; lm[24].x=hipX+.014;
@@ -3465,7 +3770,39 @@
     neckrot:{howto:"howtoNeckrot",title:"做法：慢慢左右轉頭，各停 8 秒",unit:"度",clock:"8.0",clockUnit:"這個方向剩下秒數",
       mainK:"目前方向最大角度",midK:"向左角度",sideK:"向右角度"},
     grip:{howto:"howtoGrip",title:"做法：握力器左右手各量一次，填公斤數",unit:"公斤",clock:"–",clockUnit:"手動記錄",
-      mainK:"較弱手握力（公斤）",midK:"左手（公斤）",sideK:"右手（公斤）"}
+      mainK:"較弱手握力（公斤）",midK:"左手（公斤）",sideK:"右手（公斤）"},
+    shoulderpress:{howto:"howtoShoulderpress",title:"做法：啞鈴肩推，推直再放回肩膀",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
+      mainK:"肩推次數",midK:"目前姿勢",sideK:"最彎手肘角度"},
+    lunge:{howto:"howtoLunge",title:"做法：左右交替向前弓箭步",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
+      mainK:"弓箭步總次數",midK:"左／右次數",sideK:"最深膝角度"},
+    crunch:{howto:"howtoCrunch",title:"做法：側身對鏡頭，捲腹肩胛離地",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
+      mainK:"捲腹次數",midK:"目前姿勢",sideK:"節奏（次／分）"},
+    bridge:{howto:"howtoBridge",title:"做法：側身對鏡頭，臀橋抬起骨盆",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
+      mainK:"臀橋次數",midK:"目前姿勢",sideK:"最高髖角度"},
+    bandrow:{howto:"howtoBandrow",title:"做法：側身對鏡頭，彈力帶划船拉回放回",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
+      mainK:"划船次數",midK:"目前姿勢",sideK:"最彎手肘角度"},
+    frog:{howto:"howtoFrog",title:"做法：青蛙趴停住計時，膝蓋打開",unit:"秒",clock:"0.0",clockUnit:"已停秒數",
+      mainK:"停住秒數",midK:"髖外展角度（估計）",sideK:"目前姿勢"},
+    hip9090:{howto:"howtoHip9090",title:"做法：90/90 左右交替倒膝",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
+      mainK:"轉換總次數",midK:"左／右次數",sideK:"目前方向"},
+    butterfly:{howto:"howtoButterfly",title:"做法：蝴蝶式停住計時，膝蓋放下",unit:"秒",clock:"0.0",clockUnit:"已停秒數",
+      mainK:"停住秒數",midK:"膝離地（估計）",sideK:"目前姿勢"},
+    pigeon:{howto:"howtoPigeon",title:"做法：鴿子式左右各停 30 秒",unit:"秒",clock:"0.0",clockUnit:"這一邊秒數",
+      mainK:"停住秒數",midK:"目前邊",sideK:"前腳髖角度（估計）"},
+    wallsit:{howto:"howtoWallsit",title:"做法：靠牆靜蹲停住計時",unit:"秒",clock:"0.0",clockUnit:"已蹲秒數",
+      mainK:"蹲住秒數",midK:"膝角度（估計）",sideK:"目前姿勢"},
+    sumosquat:{howto:"howtoSumosquat",title:"做法：雙腳站寬，相撲深蹲",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
+      mainK:"相撲深蹲次數",midK:"平均深度（膝角度）",sideK:"最深膝角度"},
+    sidelunge:{howto:"howtoSidelunge",title:"做法：左右交替側弓箭步",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
+      mainK:"側弓箭步總次數",midK:"左／右次數",sideK:"最深膝角度"},
+    deadbug:{howto:"howtoDeadbug",title:"做法：側身對鏡頭，死蟲式左右交替伸腳",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
+      mainK:"死蟲總次數",midK:"左／右次數",sideK:"目前姿勢"},
+    legraise:{howto:"howtoLegraise",title:"做法：側身對鏡頭，仰臥抬腿",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
+      mainK:"抬腿次數",midK:"目前姿勢",sideK:"節奏（次／分）"},
+    russiantwist:{howto:"howtoRussian",title:"做法：坐姿左右交替轉體",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
+      mainK:"轉體總次數",midK:"左／右次數",sideK:"目前方向"},
+    climber:{howto:"howtoClimber",title:"做法：側身對鏡頭，登山者左右收膝",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
+      mainK:"登山者總次數",midK:"左／右次數",sideK:"目前姿勢"}
   };
   function isManualMode(){ return ["band","walkplan","longjump","sitreach","pullup","grip"].indexOf(mode)>=0; }
   function setMode(m){
@@ -3516,6 +3853,8 @@
       $("selVariant").value=manualDraft.curlWeight||"空手";
       $("selVariant").onchange=function(){ manualDraft.curlWeight=this.value; };
     }else variantBox.hidden=true;
+    if(typeof fitSession!=="undefined" && fitSession && fitSession.awaitingCamera)
+      variantBox.hidden=true; /* fitness weight/variant already set there */
     confirmState=null; pendingConfirmSave=null;
     stage.classList.toggle("phone-stage",phone);
     $("phoneSetup").hidden=!phone;
@@ -3571,6 +3910,14 @@
         : mode==="shouldermob" ? "頭上方淨空，退到全身入鏡保持不動、雙手垂在身側，會自動倒數 8 秒開始；聽語音左右手依序上舉、外展，做到不痛的範圍。示範在角落小窗。"
         : mode==="curl" ? "先選好重量（上方選填），拿好水瓶或空手，退到全身入鏡保持不動、雙手垂在身側手肘伸直，會自動倒數 8 秒開始；倒數最後幾秒手臂伸直不動，鏡頭會記住你的伸直基準。示範在角落小窗。"
         : mode==="neckrot" ? "退到全身入鏡保持不動、肩膀放鬆面向鏡頭，會自動倒數 8 秒開始；聽語音慢慢左右轉頭，肩膀不要跟著轉。示範在角落小窗。"
+        : mode==="shoulderpress" ? "拿好啞鈴或水瓶，退到全身入鏡保持不動、啞鈴停在肩膀高度，會自動倒數 8 秒開始；往上推直再慢慢放回肩膀。示範在角落小窗。"
+        : mode==="lunge" ? "退到全身入鏡保持不動、旁邊有可扶物，會自動倒數 8 秒開始；左右腳交替向前跨、下沉再推回站直。示範在角落小窗。"
+        : mode==="crunch"||mode==="bridge" ? "先站著全身入鏡保持不動，會自動倒數 8 秒；倒數時側身躺到墊子上就定位（身體側面對鏡頭），示範在角落小窗。"
+        : mode==="bandrow" ? "彈力帶固定在前方低處，側身對鏡頭、雙手握帶、髖部微彎背打直，全身入鏡保持不動，會自動倒數 8 秒開始；手肘往後拉再慢慢放回。示範在角落小窗。"
+        : mode==="frog"||mode==="butterfly"||mode==="hip9090"||mode==="russiantwist" ? "在墊子上就定位面對鏡頭、全身入鏡保持不動，會自動倒數 8 秒開始；做到有伸展感就好，不要硬壓。示範在角落小窗。"
+        : mode==="pigeon"||mode==="deadbug"||mode==="legraise"||mode==="climber" ? "先站著全身入鏡保持不動，會自動倒數 8 秒；倒數時側身到墊子上就定位（身體側面對鏡頭），示範在角落小窗。"
+        : mode==="wallsit" ? "背靠牆、雙腳往前，全身入鏡保持不動，會自動倒數 8 秒開始；慢慢下滑停住，膝蓋痛就站高一點。示範在角落小窗。"
+        : mode==="sumosquat"||mode==="sidelunge" ? "退到全身入鏡保持不動、左右留一步空間，會自動倒數 8 秒開始；膝蓋朝腳尖，痛就縮小幅度。示範在角落小窗。"
         : "手機靠牆或放在桌上，退到約 2–3 公尺外。全身入鏡、保持不動 2 秒，會自動倒數 8 秒開始，倒數時再就定位；示範在角落小窗，跟著做就好。";
     }
     /* a previous item's camera/sensor error must not leak into this one */
@@ -3670,6 +4017,8 @@
   function beginTest(){
     var now=performance.now();
     lostSince=0; $("btnStop").textContent="停下來";
+    if(typeof fitSession!=="undefined" && fitSession &&
+       fitSession.awaitingCamera && fitSession.tempo) startFitTempo();
     if(mode==="chair"){
       chair=freshChair(); chair.t0=now; chair.lastRepAt=now;
       phase="running";
@@ -3803,6 +4152,26 @@
         plank:"開始！身體成一直線撐住，呼吸保持順暢",
         verticaljump:"開始！下蹲擺臂向上跳，落地膝蓋微彎"}[mode];
       setCue(genCue); speak("開始");
+    }else if(FITGEN_MODES.indexOf(mode)>=0){
+      fitGen=freshFitGen(mode); fitGen.t0=now; fitGen.lastRepAt=now-1000;
+      phase="running";
+      var fitCue={shoulderpress:"開始！啞鈴往上推直，再慢慢放回肩膀",
+        lunge:"開始！左右腳交替向前跨、下沉再推回站直",
+        crunch:"開始！肩胛離地捲起，再慢慢躺回，脖子不要拉",
+        bridge:"開始！臀部用力抬起骨盆，停一下再慢慢放下",
+        bandrow:"開始！手肘往後拉、肩胛夾緊，再慢慢放回",
+        frog:"開始！膝蓋打開、髖部往後坐，停住呼吸",
+        hip9090:"開始！雙膝左右交替倒向另一邊",
+        butterfly:"開始！膝蓋往兩邊放下，背打直停住",
+        pigeon:"開始！先停一邊，骨盆放正呼吸",
+        wallsit:"開始！背靠牆慢慢下滑，停住",
+        sumosquat:"開始！雙腳站寬慢慢蹲下，再站直",
+        sidelunge:"開始！左右交替向側邊跨步下沉",
+        deadbug:"開始！左右交替伸直一腳放下，腰貼地",
+        legraise:"開始！雙腳慢慢抬起，再慢慢放下",
+        russiantwist:"開始！左右交替轉身，不要甩",
+        climber:"開始！左右膝交替往胸口收，腰不要塌"}[mode];
+      setCue(fitCue); speak("開始");
     }else{
       leg=freshLeg(); leg.waitStart=now; leg.hintAt=now;
       phase="waiting";
@@ -3812,6 +4181,28 @@
   }
 
   function endTest(completed){
+    /* fitness set: the camera count belongs to the training session,
+       not to a rehab record — capture it and hand back to fitness */
+    if(typeof fitSession!=="undefined" && fitSession &&
+       fitSession.awaitingCamera){
+      stopFitTempo();
+      if(phase==="countdown"){
+        if(countdownEl.dataset.iv) clearInterval(+countdownEl.dataset.iv);
+        countdownEl.classList.remove("show","prep");
+        phase="idle"; autoArmed=false; stableMs=0; notFullMs=0;
+        fitSession.awaitingCamera=false;
+        showFitness("這一組還沒開始，沒有計次。準備好再按開始這一組。");
+        return;
+      }
+      if(phase==="running"||phase==="waiting"){
+        phase="done"; autoArmed=false; stableMs=0; notFullMs=0;
+        $ ("btnStart").hidden=false; $("btnStop").hidden=true;
+        $("btnStop").textContent="停下來";
+        fitSession.awaitingCamera=false;
+        finishFitCameraSet();
+        return;
+      }
+    }
     if(countdownEl.dataset.iv) clearInterval(+countdownEl.dataset.iv);
     countdownEl.classList.remove("show","prep");
     $("btnStart").hidden=false; $("btnStop").hidden=true;
@@ -3845,6 +4236,7 @@
     if(mode==="stretch" && stretchTest) finishStretch(completed);
     if(GEN_MODES.indexOf(mode)>=0 && gen) finishGen(completed);
     if(UPPER_MODES.indexOf(mode)>=0 && upper) finishUpper(completed);
+    if(FITGEN_MODES.indexOf(mode)>=0 && fitGen) finishFitGen(completed);
     refreshStatus();
   }
 
@@ -3872,7 +4264,9 @@
     /* countdown is exempt: walking back / sitting down during the 8s
        prep must not void anything; readyToBegin() gates at zero */
     if(phase!=="running"&&phase!=="waiting") return true;
-    var lyingMode=mode==="situp"||mode==="pushup"||mode==="plank";
+    var lyingMode=mode==="situp"||mode==="pushup"||mode==="plank"||
+      mode==="crunch"||mode==="bridge"||mode==="frog"||mode==="pigeon"||
+      mode==="deadbug"||mode==="legraise"||mode==="climber";
     var vf=visibleFrame();
     var ok = (now-lastSeenAt<1200) &&
       (lyingMode ? (pt(0)&&pt(0).y>vf.y0&&pt(0).y<vf.y0+0.95*(vf.y1-vf.y0)&&visibility()>0.28)
@@ -3882,7 +4276,8 @@
         var shift=now-lostSince; lostSince=0;
         /* pause every test clock by the lost interval, whichever item */
         [chair,leg,heel,side,tandem,knee,toe,squat,shift,march,four,
-         backleg,stepup,obstacle,mobility,stretchTest,gen,upper].forEach(function(t){
+         backleg,stepup,obstacle,mobility,stretchTest,gen,upper,
+         (typeof fitGen!=="undefined"?fitGen:null)].forEach(function(t){
           if(!t) return;
           if(t.t0) t.t0+=shift;
           if(t.lastRepAt) t.lastRepAt+=shift;
@@ -3913,6 +4308,14 @@
       return true;
     }
     if(!lostSince) lostSince=now;
+    /* a fitness set is never voided: the count so far stands, the
+       clock pauses, and the user can stop the set themselves */
+    if(typeof fitSession!=="undefined" && fitSession &&
+       fitSession.awaitingCamera){
+      if(now-lostSince>700)
+        setCue("看不到你了，回到框裡；這一組的次數先保留", true);
+      return false;
+    }
     if(now-lostSince>3000){ voidTest(); return false; }
     if(now-lostSince>700) setCue("看不到你了，回到框裡，不然這次會作廢", true);
     return false;
@@ -6900,6 +7303,454 @@
         comparable:completed&&num>0,source:"camera"}:null},rerender);
   }
 
+
+  /* ---------- fitness-expansion camera counters (60s each) ----------
+     Shoulder press / lunge / crunch / glute bridge / band row: one
+     hysteresis state machine per movement over a joint-angle signal.
+     A rep needs the full bend-and-return (or pull-and-extend) with
+     two-frame confirmation and a refractory gap, so holding the
+     start pose or jitter at a threshold never counts. In fitness
+     mode the same counters feed the set log; in rehab mode they
+     finish as a 60s practice-target result, no age norm. */
+  var FITGEN_MODES=["shoulderpress","lunge","crunch","bridge","bandrow",
+    "frog","hip9090","butterfly","pigeon","wallsit","sumosquat",
+    "sidelunge","deadbug","legraise","russiantwist","climber"];
+  var FITGEN_TIMED={frog:1,butterfly:1,pigeon:1,wallsit:1};
+  var FITGEN_NAME={shoulderpress:"啞鈴肩推",lunge:"弓箭步",crunch:"捲腹",
+    bridge:"臀橋",bandrow:"彈力帶划船",frog:"青蛙趴",hip9090:"90/90 髖旋轉",
+    butterfly:"蝴蝶式",pigeon:"鴿子式伸展",wallsit:"靠牆靜蹲",
+    sumosquat:"相撲深蹲",sidelunge:"側弓箭步",deadbug:"死蟲式",
+    legraise:"仰臥抬腿",russiantwist:"俄羅斯轉體",climber:"登山者"};
+  var fitGen=null;
+  function freshFitGen(kind){
+    /* press/row start extended-or-bent ambiguously, so they arm only
+       after the first real bend/pull; lunge/crunch/bridge start at
+       the rest pose and count on reaching the effort pose */
+    return {kind:kind,reps:0,repsL:0,repsR:0,state:"rest",peak:0,
+      minAngle:180,maxAngle:0,t0:0,lastRepAt:0,upFrames:0,downFrames:0,
+      downSince:0,elapsed:0,completedFlag:false,baseHipX:null,
+      sideState:null,seg:0,angleNow:0};
+  }
+  function fitGenSignal(kind){
+    if(kind==="shoulderpress"||kind==="bandrow")
+      return (elbowAngle(true)+elbowAngle(false))/2;
+    if(kind==="lunge"){
+      var kl=angle(pt(23),pt(25),pt(27)), kr=angle(pt(24),pt(26),pt(28));
+      return Math.min(kl,kr);
+    }
+    if(kind==="crunch"){
+      var hip=mid(pt(23),pt(24)), sho=mid(pt(11),pt(12));
+      return Math.atan2(hip.y-sho.y,Math.max(.03,Math.abs(sho.x-hip.x)))*180/Math.PI;
+    }
+    /* bridge: shoulder-hip-knee angle, straightens as hips lift */
+    return (angle(pt(11),pt(23),pt(25))+angle(pt(12),pt(24),pt(26)))/2;
+  }
+  function analyzeFitGen(now){
+    var g=fitGen, kind=g.kind, dur=60;
+    var elapsed=(now-g.t0)/1000;
+    hudClock.textContent=Math.max(0,dur-elapsed).toFixed(1);
+    var sig=fitGenSignal(kind);
+    if(kind==="lunge"){
+      var kl=angle(pt(23),pt(25),pt(27)), kr=angle(pt(24),pt(26),pt(28));
+      g.minAngle=Math.min(g.minAngle,sig);
+      if(g.state==="rest"){
+        if(sig<132 && now-g.lastRepAt>700){
+          g.downFrames++;
+          if(g.downFrames>=2){
+            g.state="effort"; g.downFrames=0; g.upFrames=0;
+            g.peak=kl<=kr?"L":"R"; g.downSince=now;
+            setCue("下沉到了，推回站直，膝蓋朝腳尖");
+          }
+        }else g.downFrames=0;
+      }else if(sig>158){
+        g.upFrames++;
+        if(g.upFrames>=2){
+          g.state="rest"; g.upFrames=0; g.downFrames=0;
+          g.reps++; if(g.peak==="L")g.repsL++; else g.repsR++;
+          g.lastRepAt=now; hudNum.textContent=g.reps;
+          speak(String(g.reps));
+          setCue("第 "+g.reps+" 次，換"+(g.peak==="L"?"右":"左")+"腳向前跨");
+        }
+      }else{
+        g.upFrames=0;
+        if(now-g.downSince>5000){ g.state="rest"; g.downFrames=0;
+          setCue("先站直，步幅小一點再跨"); }
+      }
+      $("mMain").textContent=g.reps;
+      $("mMid").textContent=g.repsL+"／"+g.repsR;
+      $("mSide").textContent=g.minAngle<180?Math.round(g.minAngle)+"°":"–";
+    }else if(kind==="shoulderpress"){
+      g.minAngle=Math.min(g.minAngle,sig);
+      if(g.state==="rest"){ /* arms straight or not yet bent: arm on bend */
+        if(sig<118){
+          g.downFrames++;
+          if(g.downFrames>=2){ g.state="effort"; g.downFrames=0;
+            g.upFrames=0; g.downSince=now;
+            setCue("往上推直，腰不要後仰"); }
+        }else g.downFrames=0;
+      }else if(sig>150 && now-g.lastRepAt>600){
+        g.upFrames++;
+        if(g.upFrames>=2){
+          g.state="rest"; g.upFrames=0; g.downFrames=0;
+          g.reps++; g.lastRepAt=now; hudNum.textContent=g.reps;
+          speak(String(g.reps));
+          setCue("第 "+g.reps+" 次，慢慢放回肩膀");
+        }
+      }else{
+        g.upFrames=0;
+        if(now-g.downSince>5000){ g.state="rest"; g.downFrames=0;
+          setCue("先把手臂推直，換輕一點再推"); }
+      }
+      $("mMain").textContent=g.reps;
+      $("mMid").textContent=g.state==="effort"?"肩膀高度":"推直";
+      $("mSide").textContent=g.minAngle<180?Math.round(g.minAngle)+"°":"–";
+    }else if(kind==="bandrow"){
+      g.minAngle=Math.min(g.minAngle,sig);
+      if(g.state==="rest"){ /* arms extended: count on the pull */
+        if(sig<98 && now-g.lastRepAt>600){
+          g.downFrames++;
+          if(g.downFrames>=2){
+            g.state="effort"; g.downFrames=0; g.upFrames=0;
+            g.downSince=now; g.reps++; g.lastRepAt=now;
+            hudNum.textContent=g.reps; speak(String(g.reps));
+            setCue("第 "+g.reps+" 次，慢慢放回手臂伸直");
+          }
+        }else g.downFrames=0;
+      }else if(sig>138){
+        g.upFrames++;
+        if(g.upFrames>=2){ g.state="rest"; g.upFrames=0; g.downFrames=0;
+          setCue("放回了，再往後拉、肩胛夾緊"); }
+      }else{
+        g.upFrames=0;
+        if(now-g.downSince>5000){ g.state="rest"; g.downFrames=0;
+          setCue("先把手臂放直，站近一點減輕阻力再拉"); }
+      }
+      $("mMain").textContent=g.reps;
+      $("mMid").textContent=g.state==="effort"?"拉回":"手臂伸直";
+      $("mSide").textContent=g.minAngle<180?Math.round(g.minAngle)+"°":"–";
+    }else if(kind==="crunch"){
+      g.maxAngle=Math.max(g.maxAngle,sig);
+      if(g.state==="rest"){
+        if(sig>27 && now-g.lastRepAt>600){
+          g.downFrames++;
+          if(g.downFrames>=2){
+            g.state="effort"; g.downFrames=0; g.upFrames=0;
+            g.downSince=now; g.reps++; g.lastRepAt=now;
+            hudNum.textContent=g.reps; speak(String(g.reps));
+            setCue("第 "+g.reps+" 次，慢慢躺回去");
+          }
+        }else g.downFrames=0;
+      }else if(sig<14){
+        g.upFrames++;
+        if(g.upFrames>=2){ g.state="rest"; g.upFrames=0; g.downFrames=0;
+          setCue("躺好了，再捲起肩胛離地，脖子不要拉"); }
+      }else{
+        g.upFrames=0;
+        if(now-g.downSince>5000){ g.state="rest"; g.downFrames=0;
+          setCue("先躺平，再小幅度捲起"); }
+      }
+      $("mMain").textContent=g.reps;
+      $("mMid").textContent=g.state==="effort"?"捲起":"躺下";
+      $("mSide").textContent=elapsed>5?Math.round(g.reps/elapsed*60):"–";
+    }else if(kind==="bridge"){
+      g.maxAngle=Math.max(g.maxAngle,sig);
+      if(g.state==="rest"){
+        if(sig>150 && now-g.lastRepAt>700){
+          g.downFrames++;
+          if(g.downFrames>=2){
+            g.state="effort"; g.downFrames=0; g.upFrames=0;
+            g.downSince=now; g.reps++; g.lastRepAt=now;
+            hudNum.textContent=g.reps; speak(String(g.reps));
+            setCue("第 "+g.reps+" 次，停一下再慢慢放下");
+          }
+        }else g.downFrames=0;
+      }else if(sig<140){
+        g.upFrames++;
+        if(g.upFrames>=2){ g.state="rest"; g.upFrames=0; g.downFrames=0;
+          setCue("放下了，臀部再用力抬起骨盆"); }
+      }else{
+        g.upFrames=0;
+        if(now-g.downSince>5000){ g.state="rest"; g.downFrames=0;
+          setCue("先把骨盆放下，再抬起，幅度小一點也可以"); }
+      }
+      $("mMain").textContent=g.reps;
+      $("mMid").textContent=g.state==="effort"?"抬起":"放下";
+      $("mSide").textContent=g.maxAngle?Math.round(g.maxAngle)+"°":"–";
+    }else if(FITGEN_TIMED[kind]){
+      /* timed holds: seconds are the score, angle is an estimate
+         shown beside it; wallsit ends itself once you stand up */
+      var hipM=mid(pt(23),pt(24));
+      if(kind==="frog"){
+        var vL={x:pt(25).x-pt(23).x,y:pt(25).y-pt(23).y};
+        var vR={x:pt(26).x-pt(24).x,y:pt(26).y-pt(24).y};
+        var cosA=(vL.x*vR.x+vL.y*vR.y)/
+          Math.max(1e-6,Math.hypot(vL.x,vL.y)*Math.hypot(vR.x,vR.y));
+        g.angleNow=Math.acos(Math.max(-1,Math.min(1,cosA)))*180/Math.PI;
+        g.maxAngle=Math.max(g.maxAngle,g.angleNow);
+        $("mMid").textContent=Math.round(g.angleNow)+"°（估計）";
+        $("mSide").textContent="膝蓋打開停住";
+      }else if(kind==="butterfly"){
+        var drop=groundToeY()-(pt(25).y+pt(26).y)/2;
+        g.angleNow=Math.max(0,drop);
+        $("mMid").textContent=Math.round(g.angleNow*100)+"% 畫面高（估計）";
+        $("mSide").textContent=g.angleNow<0.06?"膝蓋放得很低":"膝蓋往兩邊放下";
+      }else if(kind==="pigeon"){
+        var pseg=elapsed<30?0:1;
+        if(pseg!==g.seg){ g.seg=pseg; speak("換邊，另一腳在前"); }
+        g.angleNow=angle(pt(11),pt(23),pt(25));
+        hudClock.textContent=(elapsed-pseg*30).toFixed(1);
+        $("mMid").textContent=pseg===0?"第一邊":"第二邊";
+        $("mSide").textContent=Math.round(g.angleNow)+"°（估計）";
+      }else{ /* wallsit */
+        g.angleNow=(angle(pt(23),pt(25),pt(27))+
+                    angle(pt(24),pt(26),pt(28)))/2;
+        g.minAngle=Math.min(g.minAngle,g.angleNow);
+        $("mMid").textContent=Math.round(g.angleNow)+"°（估計）";
+        $("mSide").textContent=g.angleNow>160?"站直了":"蹲住中";
+        if(elapsed>=5&&g.angleNow>165){
+          if(!g.downSince)g.downSince=now;
+          if(now-g.downSince>3000){ endTest(true); return; }
+        }else g.downSince=0;
+      }
+      if(kind!=="pigeon") hudClock.textContent=elapsed.toFixed(1);
+      hudNum.textContent=Math.floor(elapsed);
+      $("mMain").textContent=elapsed.toFixed(1)+" 秒";
+      if(elapsed>=dur){ endTest(true); return; }
+      return;
+    }else if(kind==="hip9090"||kind==="russiantwist"){
+      /* alternating arrivals: count each side the knees/trunk
+         reach, never the same side twice in a row */
+      var hipM2=mid(pt(23),pt(24));
+      var sig2;
+      if(kind==="hip9090"){
+        var shoW=Math.max(.08,Math.abs(pt(11).x-pt(12).x));
+        sig2=((pt(25).x+pt(26).x)/2-hipM2.x)/shoW;
+      }else{
+        sig2=neckSignedAngle()/60;
+      }
+      var side2=sig2>0.38?"L":sig2<-0.38?"R":null;
+      if(side2&&side2!==g.sideState&&now-g.lastRepAt>600){
+        g.sideState=side2; g.reps++;
+        if(side2==="L")g.repsL++; else g.repsR++;
+        g.lastRepAt=now; hudNum.textContent=g.reps;
+        speak(String(g.reps));
+        setCue("第 "+g.reps+" 次，再倒向另一邊"+
+          (kind==="russiantwist"?"，不要甩":""));
+      }
+      $("mMain").textContent=g.reps;
+      $("mMid").textContent=g.repsL+"／"+g.repsR;
+      $("mSide").textContent=g.sideState==="L"?"左邊":
+        g.sideState==="R"?"右邊":"中間";
+    }else if(kind==="sumosquat"||kind==="sidelunge"){
+      var ka2=Math.min(angle(pt(23),pt(25),pt(27)),
+                       angle(pt(24),pt(26),pt(28)));
+      g.minAngle=Math.min(g.minAngle,ka2);
+      var hipM3=mid(pt(23),pt(24));
+      if(g.baseHipX==null) g.baseHipX=hipM3.x;
+      if(g.state==="rest"){
+        if(ka2<132&&now-g.lastRepAt>700){
+          g.downFrames++;
+          if(g.downFrames>=2){
+            g.state="effort"; g.downFrames=0; g.upFrames=0;
+            g.downSince=now;
+            g.peak=hipM3.x>=g.baseHipX?"L":"R";
+            setCue("蹲下去了，推回站直，膝蓋朝腳尖");
+          }
+        }else g.downFrames=0;
+      }else if(ka2>158){
+        g.upFrames++;
+        if(g.upFrames>=2){
+          g.state="rest"; g.upFrames=0; g.downFrames=0;
+          g.reps++;
+          if(kind==="sidelunge"){
+            if(g.peak==="L")g.repsL++; else g.repsR++;
+          }
+          g.lastRepAt=now; hudNum.textContent=g.reps;
+          speak(String(g.reps));
+          setCue("第 "+g.reps+" 次"+
+            (kind==="sidelunge"?"，換邊跨步":"，再慢慢蹲下"));
+        }
+      }else{
+        g.upFrames=0;
+        if(now-g.downSince>5000){ g.state="rest"; g.downFrames=0;
+          setCue("先站直，幅度小一點再蹲"); }
+      }
+      $("mMain").textContent=g.reps;
+      $("mMid").textContent=kind==="sidelunge"
+        ? g.repsL+"／"+g.repsR
+        : (g.minAngle<180?Math.round(g.minAngle)+"°":"–");
+      $("mSide").textContent=g.minAngle<180?Math.round(g.minAngle)+"°":"–";
+    }else if(kind==="deadbug"||kind==="legraise"||kind==="climber"){
+      var hipM4=mid(pt(23),pt(24));
+      if(kind==="climber"){
+        var kl2=angle(pt(23),pt(25),pt(27)), kr2=angle(pt(24),pt(26),pt(28));
+        var mk=Math.min(kl2,kr2), mSide=kl2<=kr2?"L":"R";
+        if(g.state==="rest"){
+          if(mk<105&&now-g.lastRepAt>350){
+            g.state="effort"; g.peak=mSide; g.downSince=now;
+            g.reps++; if(mSide==="L")g.repsL++; else g.repsR++;
+            g.lastRepAt=now; hudNum.textContent=g.reps;
+            if(g.reps%10===0)speak(g.reps+"次");
+            setCue("第 "+g.reps+" 次，換腳收膝，腰不要塌");
+          }
+        }else if(mk>128){ g.state="rest"; }
+        else if(now-g.downSince>4000) g.state="rest";
+        $("mMain").textContent=g.reps;
+        $("mMid").textContent=g.repsL+"／"+g.repsR;
+        $("mSide").textContent=g.state==="effort"?"收膝中":"棒式";
+      }else{
+        /* ankle height vs hip line: deadbug counts one leg reaching
+           down, legraise counts both legs lifting up */
+        var aL=pt(27).y-hipM4.y, aR=pt(28).y-hipM4.y;
+        if(kind==="deadbug"){
+          var low=Math.max(aL,aR), lowSide=aL>=aR?"L":"R";
+          if(g.state==="rest"){
+            if(low>0.09&&now-g.lastRepAt>600){
+              g.downFrames++;
+              if(g.downFrames>=2){
+                g.state="effort"; g.downFrames=0; g.upFrames=0;
+                g.downSince=now; g.reps++;
+                if(lowSide==="L")g.repsL++; else g.repsR++;
+                g.lastRepAt=now; hudNum.textContent=g.reps;
+                speak(String(g.reps));
+                setCue("第 "+g.reps+" 次，收回再換腳，腰貼地");
+              }
+            }else g.downFrames=0;
+          }else if(low<0.03){
+            g.upFrames++;
+            if(g.upFrames>=2){ g.state="rest"; g.upFrames=0;
+              g.downFrames=0; setCue("收回了，換另一腳慢慢伸直放下"); }
+          }else{
+            g.upFrames=0;
+            if(now-g.downSince>5000) g.state="rest";
+          }
+          $("mMain").textContent=g.reps;
+          $("mMid").textContent=g.repsL+"／"+g.repsR;
+          $("mSide").textContent=g.state==="effort"?"伸腳中":"雙腳抬起";
+        }else{ /* legraise */
+          var avgA=(aL+aR)/2;
+          if(g.state==="rest"){
+            if(avgA<-0.14&&now-g.lastRepAt>700){
+              g.downFrames++;
+              if(g.downFrames>=2){
+                g.state="effort"; g.downFrames=0; g.upFrames=0;
+                g.downSince=now; g.reps++; g.lastRepAt=now;
+                hudNum.textContent=g.reps; speak(String(g.reps));
+                setCue("第 "+g.reps+" 次，慢慢放下不落地");
+              }
+            }else g.downFrames=0;
+          }else if(avgA>-0.02){
+            g.upFrames++;
+            if(g.upFrames>=2){ g.state="rest"; g.upFrames=0;
+              g.downFrames=0; setCue("放下了，再慢慢抬起"); }
+          }else{
+            g.upFrames=0;
+            if(now-g.downSince>5000) g.state="rest";
+          }
+          $("mMain").textContent=g.reps;
+          $("mMid").textContent=g.state==="effort"?"抬起":"放下";
+          $("mSide").textContent=elapsed>5?Math.round(g.reps/elapsed*60):"–";
+        }
+      }
+    }
+    hudNum.textContent=g.reps;
+    if(elapsed>=dur){ endTest(true); return; }
+    var remain=dur-elapsed;
+    if(remain<5.05&&remain>4.95) speak("剩下五秒");
+  }
+  function finishFitGen(completed,rerender){
+    var g=fitGen, kind=g.kind, name=FITGEN_NAME[kind];
+    if(!rerender){
+      g.elapsed=Math.min(60,(performance.now()-g.t0)/1000);
+      g.completedFlag=completed;
+    }else completed=g.completedFlag;
+    var elapsed=g.elapsed, incomplete=!completed;
+    var ready=hasAgeProfile(), p=ready?profile():null;
+    var timed=!!FITGEN_TIMED[kind];
+    if(timed&&elapsed>=10) completed=true; /* stopping a hold yourself counts */
+    incomplete=!completed;
+    var target={shoulderpress:15,lunge:16,crunch:20,bridge:20,bandrow:20,
+      hip9090:16,sumosquat:16,sidelunge:16,deadbug:16,legraise:12,
+      russiantwist:20,climber:30,frog:30,butterfly:30,pigeon:50,
+      wallsit:30}[kind]||15;
+    var near=Math.round(target*0.65);
+    var score=timed?Math.round(elapsed*10)/10:g.reps;
+    var headline=timed
+      ? name+"停住 "+score.toFixed(1)+" 秒"+
+        (kind==="pigeon"?"（左右各約 "+Math.round(Math.min(30,elapsed))+
+          "／"+Math.round(Math.max(0,elapsed-30))+" 秒）":"")
+      : (completed?"60 秒"+name+" ":"未測滿："+name+" ")+g.reps+" 次"+
+        (["lunge","hip9090","sidelunge","deadbug","russiantwist","climber"]
+          .indexOf(kind)>=0?"（左 "+g.repsL+"、右 "+g.repsR+"）":"");
+    var raw={shoulderpress:"鏡頭以手肘彎曲再推直計次；重量鏡頭量不到，想記組數與公斤數請用健身模式。",
+      lunge:"鏡頭以單腳膝蓋彎曲下沉再站直計次，左右分開數；步幅大小鏡頭量不準。",
+      crunch:"側身對鏡頭計次，肩胛離地捲起算一次，幅度比仰臥起坐小。",
+      bridge:"側身對鏡頭計次，骨盆抬到肩、髖、膝接近一直線算一次，最高髖角度約 "+
+        (g.maxAngle?Math.round(g.maxAngle)+"°":"未量到")+"（估計）。",
+      bandrow:"側身對鏡頭以手肘拉回計次；彈力帶阻力鏡頭量不到，重量由你填、未自動量測。",
+      frog:"鏡頭計時，髖外展角度以大腿夾角估計（正面投影，約 "+
+        Math.round(g.maxAngle)+"°），是估計值。練活動度，不會局部瘦身。",
+      butterfly:"鏡頭計時，膝離地以相對腳掌高度估計，是估計值；膝蓋越低代表髖越開。",
+      pigeon:"鏡頭計時左右各 30 秒，前腳髖角度為估計值。",
+      wallsit:"鏡頭計時，膝角度約 "+
+        (g.minAngle<180?Math.round(g.minAngle)+"°":"未量到")+
+        "（估計）；站直持續 3 秒自動結束。",
+      hip9090:"鏡頭以雙膝倒向左右計次，幅度大小量不準。",
+      sumosquat:"鏡頭以膝蓋彎曲再站直計次，最深膝角度約 "+
+        (g.minAngle<180?Math.round(g.minAngle)+"°":"未量到")+"（估計）。",
+      sidelunge:"鏡頭以跨步下沉再站直計次，左右分開數；步幅量不準。",
+      deadbug:"側身對鏡頭以一腳伸直放下計次，左右分開數；腰有沒有貼地鏡頭看不準，自己留意。",
+      legraise:"側身對鏡頭以雙腳抬起計次；腰痛就縮小幅度。",
+      russiantwist:"鏡頭以轉身到左右計次；腰椎負荷較大，腰不舒服就停。",
+      climber:"側身對鏡頭以收膝計次，左右分開數；腰塌不塌自己留意。"}[kind];
+    var advice={shoulderpress:"3 組 × 8–12 次，腰不要後仰；能輕鬆推完就加重一點，肩膀痛就停。",
+      lunge:"每腳 3 組 × 8 次，前膝朝腳尖；弱邊多練一組，膝蓋痛縮小步幅。",
+      crunch:"3 組 × 15 次，肩胛離地就好、脖子不要拉；腰痛改做臀橋。",
+      bridge:"3 組 × 12 次，抬起停 1 秒；輕鬆後可單腳版，腰痛縮小幅度。",
+      bandrow:"3 組 × 12 次，肩胛夾緊、慢慢放回；站遠一點增加阻力，肩膀痛就停。",
+      frog:"停 30–60 秒 × 2–3 組，有伸展感就好；髖活動度慢慢開，不要硬壓。",
+      butterfly:"停 30–60 秒 × 2–3 組，膝蓋自然往下沉；不要用手壓。",
+      pigeon:"左右各 30 秒 × 2 組，骨盆放正呼吸；膝痛改躺姿抱膝。",
+      wallsit:"3 組 × 目標秒數，膝蓋痛就站高一點；能撐 60 秒再下滑更低。",
+      hip9090:"3 組 × 左右各 8 次，慢慢倒、不要用腰甩。",
+      sumosquat:"3 組 × 12 次，膝蓋朝腳尖；輕鬆後可抱啞鈴加重。",
+      sidelunge:"每邊 3 組 × 8 次，弱邊多一組；膝痛縮小步幅。",
+      deadbug:"3 組 × 左右各 8 次，腰全程貼地；動作慢比次數多重要。",
+      legraise:"3 組 × 10 次，慢慢放下；腰痛改死蟲式。",
+      russiantwist:"3 組 × 左右各 10 次，轉幅小、不要甩；腰不舒服就停，改死蟲式。",
+      climber:"3 組 × 30 秒，腰不要塌；喘就放慢節奏。"}[kind];
+    var verdict,vClass;
+    if(score>=target){ verdict="達到練習目標"; vClass="high"; }
+    else if(score>=near){ verdict="接近練習目標"; vClass="near"; }
+    else { verdict="還在起步階段"; vClass="low"; }
+    hudNum.textContent=timed?Math.floor(elapsed):g.reps;
+    hudClock.textContent=timed?elapsed.toFixed(1)
+      :completed?"0.0":Math.max(0,60-elapsed).toFixed(1);
+    var state=incomplete?"incomplete":score===0?"zero":"ok";
+    var trend=incomplete
+      ? "未測滿的結果會列入紀錄並標示，但不進個人趨勢。"
+      : score===0 ? "這次沒有量到完整動作，不進個人趨勢。"
+      : trendOnce(g,function(){
+          return trendText(kind,score,timed?"秒":"次",null,true,
+            timed?1:null); });
+    cameraResult({kind:"fitgen",holder:g,completed:completed,state:state,
+      durLabel:timed?"計時停住":"60 秒",
+      headline:headline,raw:raw+(incomplete?"這次提早停止，未測滿。":""),
+      verdict:verdict,vClass:vClass,advice:advice,trend:trend,
+      speakText:timed?"完成，"+name+"停住"+Math.round(elapsed)+"秒"
+        :incomplete?"已停止，未測滿，"+name+g.reps+"次"
+        :"完成，"+name+g.reps+"次",
+      cueText:incomplete?"未測滿，這次不判定；準備好再測滿"
+        :"完成！看看結果，測完回清單選下一項",
+      save:(completed||score>0)?{what:name+(timed?" 計時":completed?" 60 秒":"（未測滿）"),
+        val:timed?score.toFixed(1)+" 秒"
+          :g.reps+" 次"+(["lunge","hip9090","sidelunge","deadbug",
+            "russiantwist","climber"].indexOf(kind)>=0
+            ?"（左 "+g.repsL+"・右 "+g.repsR+"）":""),
+        itemId:kind,num:score,side:null,
+        comparable:completed&&score>0,source:"camera"}:null},rerender);
+  }
+
   /* ---------- manual records: band training & walking plan ----------
      Resistance and all-day walking cannot be sensed; these are honest
      self-reports, labelled 手動記錄 everywhere they appear. */
@@ -9673,6 +10524,54 @@
    ["neckrot","頸部活動",["活動度／耐力"],"ready","轉頭看後方、過馬路左右看，頸部活動度直接關係安全。",
     "全身入鏡面向鏡頭站好，聽語音慢慢向左轉頭停 8 秒、再向右轉頭停 8 秒，肩膀保持不動，鏡頭估計角度。",
     "慢慢轉、不要繞圈甩頭；頭暈、頸部痛或手麻就停下坐好。","左右轉頭最大角度估計（鼻子相對肩線位置）、左右差與分邊趨勢；對照依分軌練習目標（非年齡常模）。"],
+   ["shoulderpress","啞鈴肩推",["肌力"],"ready","練肩膀與手臂推的力氣，把東西舉過頭比較穩。",
+    "雙手拿啞鈴或水瓶站在鏡頭前，啞鈴停在肩膀高度，60 秒內往上推到手臂伸直、再慢慢放回肩膀，鏡頭計次。",
+    "腰不要後仰借力；肩膀痛就停下、換輕一點。兒童不做重量訓練。","60 秒次數、最彎手肘角度；重量鏡頭量不到，健身模式由你填公斤數。對照依分軌練習目標（非年齡常模）。"],
+   ["lunge","弓箭步",["肌力"],"ready","練單腳推蹬與平衡，上下樓梯、跨步都用得到。",
+    "全身入鏡，左右腳交替向前跨一步、身體下沉、再推回站直，60 秒鏡頭計次並分左右。",
+    "前膝朝腳尖、不要內夾；膝蓋痛就縮小步幅與深度，旁邊有可扶物。","60 秒總次數、左右各次數、最深膝角度；對照依分軌練習目標（非年齡常模）。"],
+   ["crunch","捲腹",["肌力"],"ready","練腹肌，比仰臥起坐幅度小、對腰比較友善。",
+    "側身對鏡頭躺在墊子上，膝蓋彎曲腳掌踩地，60 秒內肩胛離地捲起上半身、再慢慢躺回，鏡頭計次。",
+    "雙手輕觸耳邊或抱胸、不要拉脖子；腰痛就停。","60 秒次數；對照依分軌練習目標（非年齡常模）。"],
+   ["bridge","臀橋",["肌力"],"ready","練臀部與大腿後側，起身、走路推蹬的來源，躺著就能練。",
+    "側身對鏡頭躺在墊子上，膝蓋彎曲腳掌踩地，60 秒內臀部用力抬起骨盆成一直線、停一下、慢慢放下，鏡頭計次。",
+    "不要用腰硬挺；腰痛就縮小幅度或停下。","60 秒次數、最高髖角度估計；對照依分軌練習目標（非年齡常模）。"],
+   ["bandrow","彈力帶划船",["肌力"],"ready","練背部拉的力氣，改善駝背、提東西比較穩。",
+    "彈力帶固定在前方低處，側身對鏡頭雙手握帶、髖部微彎背打直，60 秒內手肘往後拉、肩胛夾緊、再慢慢放回，鏡頭計次。",
+    "帶子阻力鏡頭量不到，重量由你填並標示未量測；帶子老化要換，肩膀痛就停。","60 秒次數、最彎手肘角度；阻力為手動填寫，未自動量測。對照依分軌練習目標（非年齡常模）。"],
+   ["frog","青蛙趴（開胯）",["活動度／耐力"],"ready","打開髖關節活動度，久坐後髖部比較不緊。練的是活動度與肌肉，不會局部瘦身。",
+    "四足跪姿面對鏡頭，膝蓋慢慢打開、腳掌朝外，髖部往後坐到有伸展感停住計時，鏡頭估計髖外展角度。",
+    "膝蓋墊軟墊；膝或髖痛就縮小角度或停下，不要硬壓。","停住秒數、髖外展角度估計（大腿夾角，正面投影）；對照依分軌練習目標（非年齡常模）。"],
+   ["hip9090","90/90 髖旋轉",["活動度／耐力"],"ready","練髖內外旋轉，轉身、跨步比較順。",
+    "坐地面對鏡頭，雙膝彎曲成 90/90，60 秒左右交替把雙膝倒向另一邊，鏡頭計次。",
+    "髖或膝痛就縮小幅度、手撐地輔助；不要用腰甩。","60 秒左右轉換次數；對照依分軌練習目標（非年齡常模）。"],
+   ["butterfly","蝴蝶式（開胯）",["活動度／耐力"],"ready","溫和打開髖與大腿內側，坐著就能練。",
+    "坐地面對鏡頭，腳掌相對、膝蓋往兩邊放下，背打直停住計時，鏡頭估計膝離地高度。",
+    "不要用手硬壓膝蓋；髖痛就墊高臀部或停下。","停住秒數、膝離地估計（相對腳掌高度）；對照依分軌練習目標（非年齡常模）。"],
+   ["pigeon","鴿子式伸展",["活動度／耐力"],"ready","伸展臀部與髖外側，久坐臀部緊繃時放鬆。",
+    "側身對鏡頭，一腳在前彎曲、另一腳往後伸直，骨盆放正左右各停 30 秒，鏡頭計時並估計前腳髖角度。",
+    "膝蓋痛改躺姿抱膝版；髖痛就縮小幅度，不要硬壓。","左右各停秒數、前腳髖角度估計；對照依分軌練習目標（非年齡常模）。"],
+   ["wallsit","靠牆靜蹲",["肌力"],"ready","練大腿耐力，不用器材、膝蓋負荷比深蹲溫和。",
+    "背靠牆雙腳往前，全身入鏡慢慢下滑到大腿接近水平停住計時，鏡頭估計膝角度，站直自動結束。",
+    "膝蓋痛就站高一點、縮短時間；頭暈就扶牆站起休息。","蹲住秒數、膝角度估計；對照依分軌練習目標（非年齡常模）。"],
+   ["sumosquat","相撲深蹲",["肌力"],"ready","寬站距蹲，練大腿與臀部，髖活動度一起練。",
+    "雙腳站寬腳尖朝外，全身入鏡 60 秒慢慢蹲下再站直，鏡頭計次並量深度。",
+    "膝蓋朝腳尖、不要內夾；膝痛縮小深度。","60 秒次數、最深膝角度估計；對照依分軌練習目標（非年齡常模）。"],
+   ["sidelunge","側弓箭步",["肌力"],"ready","練側向跨步的腿力與髖活動度，日常側移比較穩。",
+    "全身入鏡，60 秒左右交替向側邊跨步下沉、另一腳伸直，再推回站直，鏡頭計次分左右。",
+    "跨出腳膝蓋朝腳尖；膝痛縮小步幅，旁邊有可扶物。","60 秒總次數、左右各次數、最深膝角度估計；對照依分軌練習目標（非年齡常模）。"],
+   ["deadbug","死蟲式",["肌力"],"ready","練核心穩定、腰貼地控制，對腰比較友善的腹部訓練。",
+    "側身對鏡頭躺下，雙手朝天雙腳抬起彎曲，60 秒左右交替伸直一腳放下再收回，鏡頭計次。",
+    "腰不要拱起離地；腰痛就縮小幅度、手腳只動一邊。","60 秒總次數、左右各次數；對照依分軌練習目標（非年齡常模）。"],
+   ["legraise","仰臥抬腿",["肌力"],"ready","練腹部與髖屈肌，抬腿控制力。",
+    "側身對鏡頭躺下，雙腳伸直 60 秒慢慢抬起再慢慢放下，鏡頭計次。",
+    "腰痛就縮小幅度或改死蟲式；不要用甩的。","60 秒次數；對照依分軌練習目標（非年齡常模）。"],
+   ["russiantwist","俄羅斯轉體",["肌力"],"ready","練軀幹旋轉肌群，轉身拿東西比較有力。",
+    "坐地面對鏡頭，膝蓋彎曲身體微後傾，60 秒左右交替轉身，鏡頭計次分左右。",
+    "腰椎負荷較大：腰不舒服就停，轉幅小、不要甩；高齡與腰痛者先諮詢醫師或治療師。","60 秒總次數、左右各次數；對照依分軌練習目標（非年齡常模）。"],
+   ["climber","登山者",["肌力"],"ready","核心加心肺的全身動作，節奏快、消耗高。",
+    "側身對鏡頭手撐地成棒式，60 秒左右膝交替往胸口收，鏡頭計次分左右。",
+    "腰不要塌、肩膀手腕痛就停；喘到說不出話就休息，高齡不建議。","60 秒總次數、左右各次數；對照依分軌練習目標（非年齡常模）。"],
    ["grip","握力記錄",["評估","肌力"],"manual","握力是肌少症篩檢指標：手勁弱，全身肌力通常也跟著弱。",
     "用握力器左右手各量一次，公斤數手動填入；只量一隻手也可以，沒有握力器可跳過不填。",
     "手臂垂在身側、手肘伸直再握；手痛就不要硬握。","左右手握力公斤數（手動填入）與分邊趨勢；對照 AWGS 2019 肌少症篩檢切點（男 <28 公斤、女 <18 公斤），篩檢參考非診斷。"]
@@ -9684,19 +10583,19 @@
      rehab set until the user sets an age. */
   var VIS={
     child:{rec:["longjump","hop","agility","situp","sitreach","leg","marching","tandem","weightshift","mobility","stretch","walkplan"],
-      other:["chair","fourstage","pushup","plank","deepsquat","verticaljump","gaitspeed","walking","turning","heelraise","toeraise","sideleg","backleg","kneeext","wallsquat","sidewalk","tandemwalk","shouldermob","wallpush","curl","trunkrot","neckrot"]},
-    teen:{rec:["longjump","situp","sitreach","pushup","deepsquat","plank","shuttle","verticaljump","hop","agility","leg","gaitspeed","marching","mobility","stretch"],
-      other:["chair","fourstage","tug","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","tandemwalk","sidewalk","obstacle","turnreach","walking","turning","carry","stairs","walkplan","pullup","shouldermob","wallpush","curl","trunkrot","neckrot","grip"]},
-    young:{rec:["pushup","deepsquat","plank","pullup","verticaljump","longjump","shuttle","situp","sitreach","agility","hop","leg","gaitspeed","walking","mobility","stretch","chair"],
-      other:["fourstage","tug","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","tandemwalk","sidewalk","obstacle","turnreach","turning","carry","stairs","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip"]},
-    prevent:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","wallsquat","weightshift","tandem","leg","walking","turning","carry","sidewalk","mobility","stretch","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip"],
-      other:["stepup","obstacle","tandemwalk","turnreach","stairs","transfer","band","deepsquat","plank","pushup","situp","sitreach","agility","shuttle","longjump","hop","verticaljump","pullup"]},
-    rehab:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","leg","tandemwalk","sidewalk","obstacle","turnreach","walking","turning","carry","stairs","transfer","mobility","stretch","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip"],
-      other:["deepsquat","plank","pushup","situp","sitreach","agility"]},
-    plus:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","wallsquat","band","weightshift","tandem","leg","tandemwalk","sidewalk","turnreach","walking","turning","carry","mobility","stretch","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip"],
-      other:["stepup","obstacle","stairs","transfer","sitreach"]},
-    unset:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","leg","tandemwalk","sidewalk","obstacle","turnreach","walking","turning","carry","stairs","transfer","mobility","stretch","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip"],
-      other:["deepsquat","plank","pushup","situp","sitreach","agility"]}
+      other:["chair","fourstage","pushup","plank","deepsquat","verticaljump","gaitspeed","walking","turning","heelraise","toeraise","sideleg","backleg","kneeext","wallsquat","sidewalk","tandemwalk","shouldermob","wallpush","curl","trunkrot","neckrot","frog","hip9090","butterfly","pigeon","wallsit","sumosquat","sidelunge","deadbug","legraise","russiantwist","climber"]},
+    teen:{rec:["longjump","situp","sitreach","pushup","deepsquat","plank","shuttle","verticaljump","hop","agility","leg","gaitspeed","marching","mobility","stretch","sumosquat","sidelunge","deadbug","legraise","climber","wallsit"],
+      other:["chair","fourstage","tug","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","tandemwalk","sidewalk","obstacle","turnreach","walking","turning","carry","stairs","walkplan","pullup","shouldermob","wallpush","curl","trunkrot","neckrot","grip","shoulderpress","lunge","crunch","bridge","bandrow","frog","hip9090","butterfly","pigeon","russiantwist"]},
+    young:{rec:["pushup","deepsquat","plank","pullup","verticaljump","longjump","shuttle","situp","sitreach","agility","hop","leg","gaitspeed","walking","mobility","stretch","chair","shoulderpress","lunge","crunch","bridge","bandrow","sumosquat","sidelunge","deadbug","legraise","russiantwist","climber","wallsit","hip9090"],
+      other:["fourstage","tug","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","tandemwalk","sidewalk","obstacle","turnreach","turning","carry","stairs","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip","frog","butterfly","pigeon"]},
+    prevent:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","wallsquat","weightshift","tandem","leg","walking","turning","carry","sidewalk","mobility","stretch","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip","frog","hip9090","butterfly","pigeon","wallsit","sumosquat","deadbug","legraise"],
+      other:["stepup","obstacle","tandemwalk","turnreach","stairs","transfer","band","deepsquat","plank","pushup","situp","sitreach","agility","shuttle","longjump","hop","verticaljump","pullup","shoulderpress","lunge","crunch","bridge","bandrow","sidelunge","russiantwist","climber"]},
+    rehab:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","leg","tandemwalk","sidewalk","obstacle","turnreach","walking","turning","carry","stairs","transfer","mobility","stretch","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip","frog","hip9090","butterfly","pigeon","deadbug"],
+      other:["deepsquat","plank","pushup","situp","sitreach","agility","bridge","bandrow","wallsit","sumosquat","legraise","sidelunge"]},
+    plus:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","wallsquat","band","weightshift","tandem","leg","tandemwalk","sidewalk","turnreach","walking","turning","carry","mobility","stretch","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip","butterfly","hip9090","deadbug"],
+      other:["stepup","obstacle","stairs","transfer","sitreach","bridge","frog","pigeon","wallsit","sumosquat","legraise","sidelunge"]},
+    unset:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","leg","tandemwalk","sidewalk","obstacle","turnreach","walking","turning","carry","stairs","transfer","mobility","stretch","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip","frog","hip9090","butterfly","pigeon","deadbug"],
+      other:["deepsquat","plank","pushup","situp","sitreach","agility","bridge","bandrow","wallsit","sumosquat","legraise","sidelunge"]}
   };
   var HIGH_RISK=["stepup","obstacle","stairs","transfer"];
   var companionUnlocked={};
@@ -9736,7 +10635,16 @@
     shuttle:"手機放口袋・10 公尺 × 4 趟",
     shouldermob:"鏡頭・4 動作各 8 秒",wallpush:"鏡頭側面・30 秒",
     curl:"鏡頭・左右各 30 秒",trunkrot:"鏡頭坐姿・左右各 8 秒",
-    neckrot:"鏡頭・左右各 8 秒",grip:"手動記錄・握力公斤"};
+    neckrot:"鏡頭・左右各 8 秒",grip:"手動記錄・握力公斤",
+    shoulderpress:"鏡頭・60 秒肩推",lunge:"鏡頭・60 秒左右交替",
+    crunch:"鏡頭側面・60 秒",bridge:"鏡頭側面・60 秒",
+    bandrow:"鏡頭側面・60 秒划船",
+    frog:"鏡頭・計時停住",hip9090:"鏡頭・60 秒左右交替",
+    butterfly:"鏡頭・計時停住",pigeon:"鏡頭側面・左右各 30 秒",
+    wallsit:"鏡頭・計時蹲住",sumosquat:"鏡頭・60 秒寬站蹲",
+    sidelunge:"鏡頭・60 秒左右交替",deadbug:"鏡頭側面・60 秒",
+    legraise:"鏡頭側面・60 秒",russiantwist:"鏡頭・60 秒左右交替",
+    climber:"鏡頭側面・60 秒收膝"};
   function itemById(id){ for(var i=0;i<ITEMS.length;i++) if(ITEMS[i][0]===id) return ITEMS[i]; return null; }
   function catCount(c){
     var others=ITEMS.filter(function(it){ return itemVis(it[0])==="other"; });
@@ -9839,7 +10747,9 @@
   }
   function openItem(id){
     var it=itemById(id); if(!it) return;
-    if(itemVis(id)==="hidden") return; /* not suitable for this age */
+    var fitSet=typeof fitSession!=="undefined" && fitSession &&
+      fitSession.awaitingCamera && fitSession.exId===id;
+    if(itemVis(id)==="hidden" && !fitSet) return; /* not suitable for this age */
     cancelActiveTest();
     stopSource();
     activeItem=id;
@@ -9904,6 +10814,18 @@
         : id==="trunkrot" ? "坐穩、骨盆和腳保持不動，不要用手推椅子硬轉；腰痛就停下縮小幅度。"
         : id==="neckrot" ? "慢慢轉頭、不要繞圈甩頭，肩膀保持不動；頭暈、頸部痛或手麻就停下坐好。"
         : id==="grip" ? "手臂垂在身側、手肘伸直再握；手痛就不要硬握。沒有握力器可以跳過這一項。"
+        : id==="shoulderpress" ? "腰不要後仰借力，推直不鎖死手肘；肩膀痛就停下、換輕一點，兒童不做重量訓練。"
+        : id==="lunge" ? "前膝朝腳尖、不要內夾，身體直直下沉；膝蓋痛就縮小步幅與深度，扶著做也可以。"
+        : id==="crunch" ? "不要拉脖子，肩胛離地就好；腰痛就停下，改做臀橋或棒式。"
+        : id==="bridge" ? "臀部用力、不要用腰硬挺，抬到肩髖膝成一直線就好；腰痛就縮小幅度或停下。"
+        : id==="bandrow" ? "帶子固定點要穩固、老化有裂痕就換掉；背打直不要聳肩，肩膀痛就停下。"
+        : id==="frog"||id==="butterfly"||id==="pigeon" ? "做到有伸展感就好，不要硬壓；膝或髖痛就縮小角度或停下，兒童請家長陪同。"
+        : id==="hip9090" ? "手可以撐地輔助，不要用腰甩；髖或膝痛就縮小幅度。"
+        : id==="wallsit" ? "膝蓋痛就站高一點、縮短時間；頭暈就扶牆站起休息。"
+        : id==="sumosquat"||id==="sidelunge" ? "膝蓋朝腳尖、不要內夾；膝痛縮小幅度或步幅，旁邊有可扶物。"
+        : id==="deadbug"||id==="legraise" ? "腰不要拱起離地；腰痛就縮小幅度，改只動一邊或停下。"
+        : id==="russiantwist" ? "腰椎負荷較大：腰不舒服就停，轉幅小一點、不要甩；高齡與腰痛者先諮詢醫師或治療師。"
+        : id==="climber" ? "腰不要塌；肩膀或手腕痛、喘到說不出話就停下休息，高齡不建議這一項。"
         : id==="walkplan" ? "選平坦熟悉路線，穿防滑鞋；天熱、胸悶或頭暈就停下休息，改室內走。"
         : (it[3]==="phone")
         ? "走道先淨空，第一次最好有人陪；頭暈、胸悶或走不穩就扶牆停下坐好，不要邊走邊看手機。"
@@ -9926,22 +10848,48 @@
         verticaljump:"verticaljump",pullup:"pullup",
         shuttle:"shuttle",shouldermob:"shouldermob",wallpush:"wallpush",
         curl:"curl",trunkrot:"trunkrot",neckrot:"neckrot",
-        grip:"grip"}[id] || "chair");
+        grip:"grip",shoulderpress:"shoulderpress",lunge:"lunge",
+        crunch:"crunch",bridge:"bridge",bandrow:"bandrow",
+        frog:"frog",hip9090:"hip9090",butterfly:"butterfly",
+        pigeon:"pigeon",wallsit:"wallsit",sumosquat:"sumosquat",
+        sidelunge:"sidelunge",deadbug:"deadbug",legraise:"legraise",
+        russiantwist:"russiantwist",climber:"climber"}[id] || "chair");
       if(isLocked(id))
         $("btnSyncStart").textContent="確認有人陪，解鎖這一項";
     }
     renderItemHistory();
+    var fb=$("fitBanner");
+    if(fitSet){
+      fb.hidden=false;
+      fb.textContent="健身訓練・"+fitSession.name+" 第 "+
+        (fitSession.sets.length+1)+"／"+fitSession.targetSets+" 組"+
+        (fitSession.weight>0?"・"+fitSession.weight+" 公斤":"・徒手")+
+        "。鏡頭自動計次，做完這一組按「停下來」；"+
+        (fitSession.tempo?"節奏提示開：三聲低音慢慢放、一聲高音推起。":"");
+    }else fb.hidden=true;
     $("viewCatalog").hidden=true;
+    $("viewFitness").hidden=true;
     $("viewDetail").hidden=false;
     $("viewDetail").scrollIntoView();
     sizeCanvas();
     refreshStatus();
   }
   function showCatalog(){
+    /* leaving a fitness camera set mid-way: back to the session,
+       the unfinished set is not counted */
+    if(typeof fitSession!=="undefined" && fitSession &&
+       fitSession.awaitingCamera){
+      cancelActiveTest(); stopSource(); stopFitTempo();
+      phase="idle"; fitSession.awaitingCamera=false;
+      showFitness("這一組沒有計次，回到訓練。準備好再按開始這一組。");
+      return;
+    }
     cancelActiveTest();
     stopSource();          /* camera off while choosing the next item */
     phase="idle";
+    $("fitBanner").hidden=true;
     $("viewDetail").hidden=true;
+    $("viewFitness").hidden=true;
     $("viewCatalog").hidden=false;
     $("introHeader").hidden=false;
     $("bottomBar").hidden=true;
@@ -10052,6 +11000,7 @@
         else if(phase==="running" && mode==="stretch" && stretchTest) analyzeStretch(now);
         else if(phase==="running" && GEN_MODES.indexOf(mode)>=0 && gen) analyzeGen(now);
         else if(phase==="running" && UPPER_MODES.indexOf(mode)>=0 && upper) analyzeUpper(now);
+        else if(phase==="running" && FITGEN_MODES.indexOf(mode)>=0 && fitGen) analyzeFitGen(now);
       }
       refreshStatus();
     }
@@ -10220,13 +11169,54 @@
         }).join("")+
         '</tbody></table>';
     });
+    if(fitRecords.length){
+      var fMonday=fitWeekStart().getTime();
+      var fCur=fitAggregate(fMonday,fMonday+7*864e5);
+      var fPrev=fitAggregate(fMonday-7*864e5,fMonday);
+      html+='<h2>健身訓練摘要</h2><p class="report-latest">本週訓練 '+
+        fCur.days+' 天、'+fCur.sets+' 組、總訓練量 '+fitFmt(fCur.volume)+
+        ' 公斤・次（上週 '+fitFmt(fPrev.volume)+'）；各肌群組數：腿 '+
+        fCur.muscle["腿"]+'、推 '+fCur.muscle["推"]+'、拉 '+fCur.muscle["拉"]+
+        '、核心 '+fCur.muscle["核心"]+'、髖 '+fCur.muscle["髖"]+
+        '。訓練量＝每組次數×重量加總，徒手組重量 0 以組數計；與自己上週比，不做同齡常模判定。</p>'+
+        '<table><thead><tr><th>日期時間</th><th>訓練</th><th>內容</th></tr></thead><tbody>'+
+        fitRecords.slice(0,20).map(function(r){
+          var ex2=fitExById(r.exId);
+          return '<tr><td class="when">'+escapeHtml(formatRecordWhen(r))+'</td>'+
+            '<td>'+escapeHtml(r.name)+'</td><td>'+
+            r.sets.map(function(x){ return escapeHtml(fitSetText(ex2,x)); }).join("、")+
+            '｜總訓練量 '+fitFmt(fitVolume(r.sets))+' 公斤・次'+
+            (r.rpe?'｜RPE '+r.rpe:'')+'</td></tr>';
+        }).join("")+'</tbody></table>';
+    }
+    if(weightLog.length && weightVisible()){
+      var wAvg=weightAvg(0,7), wPrev=weightAvg(7,14);
+      var wStart=weightLog[weightLog.length-1];
+      var wMonday=fitWeekStart().getTime();
+      var wAct=activityEstimate(wMonday,wMonday+7*864e5);
+      html+='<h2>體重與活動摘要</h2><p class="report-latest">'+
+        '體重 7 天平均 '+(wAvg!=null?wAvg.toFixed(1):"–")+' 公斤'+
+        (wPrev!=null?'（前 7 天平均 '+wPrev.toFixed(1)+' 公斤）':'')+
+        '；起始 '+wStart.kg+' 公斤（'+escapeHtml(formatRecordWhen(wStart))+'）'+
+        (weightGoal!=null?'；目標 '+weightGoal+' 公斤':'')+
+        '。本週活動約 '+wAct.minutes+' 分鐘'+
+        (wAct.kcal!=null?'、消耗估計約 '+wAct.kcal+' 大卡':'')+
+        '（MET×體重×時間估計值，非實測）。合理減重速率約每週 0.5–1% 體重；'+
+        '掉太快、或高齡減重，請諮詢醫師評估肌少症風險，蛋白質與肌力訓練並重。</p>'+
+        '<table><thead><tr><th>日期時間</th><th>體重</th><th>腰圍</th></tr></thead><tbody>'+
+        weightLog.slice(0,14).map(function(w){
+          return '<tr><td class="when">'+escapeHtml(formatRecordWhen(w))+'</td>'+
+            '<td>'+w.kg+' 公斤</td><td>'+(w.waist?w.waist+' 公分':'—')+'</td></tr>';
+        }).join("")+'</tbody></table>';
+    }
     html+='<p class="report-disclaimer">本報告為居家自我量測紀錄，不是醫療診斷；疼痛、頭暈或胸悶請停止並就醫諮詢。</p>'+
       '<p class="report-foot">紀錄保存在使用者手機本機，由使用者自行匯出分享；未測滿、手扶或條件不符的紀錄不做同齡判定，也不進個人趨勢。</p>';
     $("reportSheet").innerHTML=html;
   }
   $("btnExport").addEventListener("click",function(){
     if(!records.length && !screening &&
-       !Object.keys(checkins).length){
+       !Object.keys(checkins).length && !fitRecords.length &&
+       !weightLog.length){
       showExportHint("還沒有紀錄，先完成一次量測或安全篩檢，再回來匯出報告。");
       return;
     }
@@ -10242,11 +11232,12 @@
     $("reportOverlay").hidden=true;
     document.body.classList.remove("printing-report");
     document.body.style.overflow="";
-    $("btnExport").focus();
+    (appMode==="fitness"?$("btnFitExport"):$("btnExport")).focus();
   });
   $("btnClearRecords").addEventListener("click",function(){
     if(!records.length && !hasAgeProfile() && !$("selSex").value &&
-       !screening && !Object.keys(checkins).length){
+       !screening && !Object.keys(checkins).length &&
+       !fitRecords.length && !weightLog.length){
       showExportHint("目前沒有紀錄、年齡設定和篩檢／打卡資料，不用清除。");
       return;
     }
@@ -10261,6 +11252,8 @@
   $("btnClearYes").addEventListener("click",function(){
     records=[]; lastRecordTs=0; lastResultKind=null; lastTrend=null;
     companionUnlocked={};
+    fitRecords=[]; fitDraft=null; fitPlan=[]; fitSession=null;
+    weightLog=[]; weightGoal=null;
     screening=null; checkins={}; walkGoal=20; walkLog={};
     manualDraft={}; lastManualResult=null;
     $("selBirthYear").value=""; $("selBirthMonth").value="";
@@ -10270,14 +11263,796 @@
     renderSession(); renderItemHistory();
     renderReady(); renderChips(); renderItems();
     renderScreeningHome(); renderToday();
-    showExportHint("已清除全部紀錄、年齡設定、篩檢答案、練習打卡和步行目標。");
+    if(typeof renderFitness==="function") renderFitness();
+    showExportHint("已清除全部紀錄（含健身訓練與體重）、年齡設定、篩檢答案、練習打卡和步行目標。");
     $("btnClearRecords").focus();
+  });
+
+
+  /* ---------- fitness mode ----------
+     Same camera counters as rehab, different question: not "how do
+     I compare with my age group" but "did I beat last time". A
+     session is sets x reps x weight with a rest countdown between
+     sets; reps come from the camera (the detail stage, intercepted
+     in endTest so no rehab record is written) or typed by hand.
+     Volume = sum(reps x weight); bodyweight sets count as sets and
+     reps with volume 0, stated as such. Weight tracking (adults
+     only) and MET activity estimates live here too. */
+  var FIT_EX=[
+    {id:"deepsquat",name:"深蹲",muscle:"腿",method:"both"},
+    {id:"lunge",name:"弓箭步",muscle:"腿",method:"both"},
+    {id:"heelraise",name:"扶椅提踵",muscle:"腿",method:"both"},
+    {id:"bridge",name:"臀橋",muscle:"腿",method:"both"},
+    {id:"pushup",name:"伏地挺身",muscle:"推",method:"both"},
+    {id:"wallpush",name:"牆壁伏地挺身",muscle:"推",method:"both"},
+    {id:"shoulderpress",name:"啞鈴肩推",muscle:"推",method:"both"},
+    {id:"pullup",name:"引體向上",muscle:"拉",method:"manual"},
+    {id:"curl",name:"手臂彎舉",muscle:"拉",method:"both"},
+    {id:"bandrow",name:"彈力帶划船",muscle:"拉",method:"both"},
+    {id:"situp",name:"仰臥起坐",muscle:"核心",method:"both"},
+    {id:"crunch",name:"捲腹",muscle:"核心",method:"both"},
+    {id:"plank",name:"棒式",muscle:"核心",method:"both",timed:true},
+    {id:"frog",name:"青蛙趴（開胯）",muscle:"髖",method:"both",timed:true},
+    {id:"hip9090",name:"90/90 髖旋轉",muscle:"髖",method:"both"},
+    {id:"butterfly",name:"蝴蝶式（開胯）",muscle:"髖",method:"both",timed:true},
+    {id:"pigeon",name:"鴿子式伸展",muscle:"髖",method:"both",timed:true},
+    {id:"wallsit",name:"靠牆靜蹲",muscle:"腿",method:"both",timed:true},
+    {id:"sumosquat",name:"相撲深蹲",muscle:"腿",method:"both"},
+    {id:"sidelunge",name:"側弓箭步",muscle:"腿",method:"both"},
+    {id:"deadbug",name:"死蟲式",muscle:"核心",method:"both"},
+    {id:"legraise",name:"仰臥抬腿",muscle:"核心",method:"both"},
+    {id:"russiantwist",name:"俄羅斯轉體",muscle:"核心",method:"both"},
+    {id:"climber",name:"登山者",muscle:"核心",method:"both"}
+  ];
+  function fitExById(id){
+    for(var i=0;i<FIT_EX.length;i++) if(FIT_EX[i].id===id) return FIT_EX[i];
+    return null;
+  }
+  /* age matrix for fitness: children bodyweight play only with a
+     guardian, teens bodyweight-first, adults everything, older
+     adults light/bodyweight subset with safety reminders */
+  function fitVisibleEx(){
+    var trk=currentTrack();
+    var ids=null;
+    if(trk==="child") ids=["wallpush","deepsquat","bridge","heelraise","plank",
+      "frog","butterfly","hip9090","deadbug","sumosquat","climber"];
+    else if(trk==="plus") ids=["wallpush","curl","heelraise","bridge","bandrow",
+      "butterfly","hip9090","deadbug","frog"];
+    else if(trk==="rehab"||!trk)
+      ids=["wallpush","curl","heelraise","bridge","deepsquat","bandrow","plank",
+        "frog","hip9090","butterfly","pigeon","deadbug","wallsit","sumosquat",
+        "legraise","sidelunge"];
+    if(!ids) return FIT_EX.slice();
+    return FIT_EX.filter(function(ex){ return ids.indexOf(ex.id)>=0; });
+  }
+  function fitWeightLocked(){ return currentTrack()==="child"; }
+  var fitSession=null;   /* active session or null */
+  var fitSetupEx=null;   /* exercise open in the setup card */
+  var fitRestIv=null, fitTempoIv=null;
+
+  function fitVolume(sets){
+    return sets.reduce(function(a,x){
+      return a+(x.reps||0)*(x.weight||0); },0);
+  }
+  function fitFmt(n){
+    return (Math.round(n*10)/10).toLocaleString("zh-TW");
+  }
+  function fitWeekStart(d){
+    d=d||new Date();
+    var dow=(d.getDay()+6)%7;
+    return new Date(d.getFullYear(),d.getMonth(),d.getDate()-dow);
+  }
+  function fitAggregate(fromTs,toTs){
+    var days={},sets=0,volume=0,reps=0,
+      muscle={"腿":0,"推":0,"拉":0,"核心":0,"髖":0};
+    fitRecords.forEach(function(r){
+      if(r.ts<fromTs||r.ts>=toTs) return;
+      days[todayKey(new Date(r.ts))]=1;
+      sets+=r.sets.length;
+      volume+=fitVolume(r.sets);
+      reps+=r.sets.reduce(function(a,x){return a+(x.reps||0);},0);
+      if(muscle[r.muscle]!=null) muscle[r.muscle]+=r.sets.length;
+    });
+    return {days:Object.keys(days).length,sets:sets,volume:volume,
+      reps:reps,muscle:muscle};
+  }
+  function fitPB(exId){
+    var bestW=0,bestReps=0,last=null;
+    fitRecords.forEach(function(r){
+      if(r.exId!==exId) return;
+      if(!last) last=r;
+      r.sets.forEach(function(x){
+        if((x.weight||0)>bestW) bestW=x.weight;
+        var v=x.secs||x.reps||0;
+        if(v>bestReps) bestReps=v;
+      });
+    });
+    return {bestW:bestW,bestReps:bestReps,last:last};
+  }
+  function fitLastText(ex){
+    var pb=fitPB(ex.id);
+    if(!pb.last) return "還沒練過，從輕的開始";
+    var r=pb.last;
+    var sets=r.sets.map(function(x){
+      return ex.timed?Math.round(x.secs||0)+" 秒":(x.reps||0)+" 次";
+    }).join("、");
+    return "上次 "+formatRecordWhen(r)+"："+sets+
+      (r.weight>0?"・"+r.weight+" 公斤":"・徒手")+
+      "｜個人最佳 "+(pb.bestW>0?pb.bestW+" 公斤・":"")+
+      (ex.timed?"撐 "+Math.round(pb.bestReps)+" 秒":"單組 "+pb.bestReps+" 次");
+  }
+  function fitGoalText(ex){
+    var pb=fitPB(ex.id);
+    if(!pb.last) return "";
+    if(ex.timed) return "今天目標：比上次多撐 5 秒，或多一組";
+    return pb.last.weight>0
+      ? "今天目標：同重量比上次多一下，或重一點點"
+      : "今天目標：比上次多一下，或加一點重量";
+  }
+
+  /* ---------- weight tracking + MET activity estimate ---------- */
+  function weightVisible(){
+    var trk=currentTrack();
+    return trk==="young"||trk==="prevent"||trk==="rehab"||trk==="plus";
+  }
+  function weightAvg(daysAgoFrom,daysAgoTo){
+    /* mean of entries in [now-daysAgoTo, now-daysAgoFrom) */
+    var now=Date.now(), from=now-daysAgoTo*864e5,
+      to=now-daysAgoFrom*864e5+(daysAgoFrom===0?60000:0); /* include just-logged */
+    var xs=weightLog.filter(function(w){ return w.ts>=from&&w.ts<to; });
+    if(!xs.length) return null;
+    return xs.reduce(function(a,w){return a+w.kg;},0)/xs.length;
+  }
+  function latestWeightKg(){
+    var avg=weightAvg(0,7);
+    if(avg!=null) return avg;
+    return weightLog.length?weightLog[0].kg:null;
+  }
+  /* MET estimate: kcal = MET x kg x hours. Sources are the records
+     already kept: walking-plan minutes (3.5 MET), pocket walking
+     tests (1 min, 3.5), marching in place (30s, 5), shuttle runs
+     (recorded seconds, 8), fitness sessions (about 2 min per set
+     including rest, 4-6 by RPE). Always labelled an estimate. */
+  function activityEstimate(fromTs,toTs){
+    var minutes=0,kcalPerKg=0; /* kcalPerKg = sum(MET x hours) */
+    Object.keys(walkLog).forEach(function(k){
+      var d=new Date(k+"T12:00:00");
+      if(d.getTime()>=fromTs&&d.getTime()<toTs&&walkLog[k]>0){
+        minutes+=walkLog[k]; kcalPerKg+=3.5*walkLog[k]/60;
+      }
+    });
+    records.forEach(function(r){
+      if(!r.ts||r.ts<fromTs||r.ts>=toTs) return;
+      if(r.itemId==="walking"){ minutes+=1; kcalPerKg+=3.5/60; }
+      else if(r.itemId==="marching"){ minutes+=0.5; kcalPerKg+=5*0.5/60; }
+      else if(r.itemId==="shuttle"&&r.num>0){
+        minutes+=r.num/60; kcalPerKg+=8*(r.num/3600);
+      }
+    });
+    fitRecords.forEach(function(r){
+      if(r.ts<fromTs||r.ts>=toTs) return;
+      var met=!r.rpe?5:r.rpe<=4?4:r.rpe<=7?5:6;
+      var mins=r.sets.length*2;
+      minutes+=mins; kcalPerKg+=met*mins/60;
+    });
+    var kg=latestWeightKg();
+    return {minutes:Math.round(minutes),
+      kcal:kg!=null?Math.round(kcalPerKg*kg):null,kg:kg};
+  }
+  function renderWeightCard(){
+    var card=$("fitWeightCard"), trk=currentTrack();
+    if(trk==="child"||trk==="teen"){ card.hidden=true; return; }
+    card.hidden=false;
+    if(!trk){
+      card.innerHTML="<h2>體重與活動趨勢</h2>"+
+        '<p class="empty">先在上方設定年齡，這裡才會顯示體重追蹤與活動消耗估計（兒童與青少年不顯示體重追蹤）。</p>';
+      return;
+    }
+    var avg7=weightAvg(0,7), avgPrev=weightAvg(7,14);
+    var start=weightLog.length?weightLog[weightLog.length-1]:null;
+    var monday=fitWeekStart().getTime();
+    var weekAct=activityEstimate(monday,monday+7*864e5);
+    var today0=new Date(); today0.setHours(0,0,0,0);
+    var todayAct=activityEstimate(today0.getTime(),today0.getTime()+864e5);
+    var weekFit=fitAggregate(monday,monday+7*864e5);
+    var html="<h2>體重與活動趨勢</h2>";
+    if(trk==="rehab"||trk==="plus")
+      html+='<p class="today-warn">高齡減重要注意肌少症風險：體重掉太快可能連肌肉一起掉。減重請先讓醫師評估，蛋白質吃夠、肌力訓練並重，不要只看體重數字。</p>';
+    if(avg7==null){
+      html+='<p class="empty">還沒有體重紀錄。填一次體重，這裡會用 7 天平均看趨勢，不被單日波動騙；活動消耗也會用體重估計大卡。</p>';
+    }else{
+      html+='<div class="fit-stats">'+
+        '<div class="fit-stat"><div class="v">'+avg7.toFixed(1)+'</div><div class="k">體重 7 天平均（公斤）</div></div>'+
+        '<div class="fit-stat"><div class="v">'+
+          (avgPrev!=null?((avg7-avgPrev)>=0?"+":"")+(avg7-avgPrev).toFixed(1):"–")+
+          '</div><div class="k">與前 7 天平均差（公斤）</div></div>'+
+        '<div class="fit-stat"><div class="v">'+weekAct.minutes+'</div><div class="k">本週活動分鐘</div></div>'+
+        "</div>";
+      var lines=[];
+      if(start) lines.push("起始 "+start.kg+" 公斤（"+
+        formatRecordWhen(start)+"），目前 7 天平均"+
+        (avg7-start.kg<=0?"少了 ":"多了 ")+
+        Math.abs(avg7-start.kg).toFixed(1)+" 公斤");
+      if(weightGoal!=null)
+        lines.push("目標 "+weightGoal+" 公斤，還差 "+
+          Math.abs(avg7-weightGoal).toFixed(1)+" 公斤"+
+          (avg7<=weightGoal?"（已達到目標，維持就好）":""));
+      if(avgPrev!=null&&avgPrev>0){
+        var pct=(avgPrev-avg7)/avgPrev*100; /* weekly loss % */
+        if(pct>1) lines.push("這週掉約 "+pct.toFixed(1)+
+          "% 體重，超過每週 0.5–1% 的合理速率：掉太快容易掉肌肉與營養不良，建議諮詢醫師，不要再加速");
+        else if(pct>=0.3) lines.push("這週約掉 "+pct.toFixed(1)+
+          "% 體重，在每週 0.5–1% 的合理速率附近，穩穩來就好");
+        else if(pct<-0.3) lines.push("這週體重略升，先看活動分鐘與訓練天數有沒有跟上，不用急著少吃");
+        else lines.push("這週體重大致持平；合理速率約每週掉 0.5–1% 體重，持平也可能是水分波動，看 7 天平均就好");
+      }
+      lines.push("今日活動約 "+todayAct.minutes+" 分鐘"+
+        (todayAct.kcal!=null?"、消耗估計約 "+todayAct.kcal+" 大卡":"")+
+        "；本週活動 "+weekAct.minutes+" 分鐘"+
+        (weekAct.kcal!=null?"、消耗估計約 "+weekAct.kcal+" 大卡":"")+
+        "、訓練 "+weekFit.days+" 天。消耗用 MET×體重×時間估計（步行 3.5、訓練 4–6、折返跑 8 MET），是估計值，不是實測。");
+      html+='<p class="fit-vs">'+lines.map(escapeHtml).join("<br>")+"</p>";
+    }
+    html+='<div class="fit-form">'+
+      '<div class="field"><label for="fitKg">今天體重（公斤）</label>'+
+      '<input id="fitKg" type="number" inputmode="decimal" min="20" max="400" step="0.1" placeholder="例如 68.5"></div>'+
+      '<div class="field"><label for="fitWaist">腰圍（公分，選填）</label>'+
+      '<input id="fitWaist" type="number" inputmode="decimal" min="30" max="250" step="0.5" placeholder="例如 84"></div>'+
+      '<div class="field"><label for="fitGoal">目標體重（公斤，選填）</label>'+
+      '<input id="fitGoal" type="number" inputmode="decimal" min="20" max="400" step="0.1" value="'+
+        (weightGoal!=null?weightGoal:"")+'" placeholder="不設也可以"></div>'+
+      "</div>"+
+      '<div class="fit-actions"><button type="button" class="btn btn-primary" id="btnFitWeight">記錄體重</button>'+
+      '<button type="button" class="btn btn-ghost" id="btnFitGoal">儲存目標</button></div>'+
+      '<p class="export-hint" id="fitWeightHint" role="status" hidden></p>';
+    if(weightLog.length){
+      html+='<p class="fit-sub">最近紀錄</p><ul class="fit-hist">'+
+        weightLog.slice(0,7).map(function(w,i){
+          return '<li><div class="top"><span class="what">'+w.kg+' 公斤</span>'+
+            (w.waist?'<span class="when">腰圍 '+w.waist+' 公分</span>':"")+
+            '<span class="when">'+escapeHtml(formatRecordWhen(w))+'</span>'+
+            '<button type="button" class="fit-del" data-wdel="'+i+'">刪除</button></div></li>';
+        }).join("")+"</ul>";
+    }
+    html+='<p class="note">體重只存在這支手機。這裡是趨勢提醒，不是醫療減重處方；想用藥物或極低熱量飲食，請先諮詢醫師。</p>';
+    card.innerHTML=html;
+    $("btnFitWeight").addEventListener("click",function(){
+      var kg=parseFloat($("fitKg").value), waist=parseFloat($("fitWaist").value);
+      var hint=$("fitWeightHint");
+      if(!(kg>=20&&kg<=400)){
+        hint.hidden=false; hint.textContent="請填體重公斤數（20–400）。"; return;
+      }
+      weightLog.unshift({ts:Date.now(),kg:Math.round(kg*10)/10,
+        waist:(waist>=30&&waist<=250)?Math.round(waist*10)/10:null});
+      if(weightLog.length>1000) weightLog.length=1000;
+      saveState(); renderWeightCard();
+    });
+    $("btnFitGoal").addEventListener("click",function(){
+      var g=parseFloat($("fitGoal").value), hint=$("fitWeightHint");
+      if($("fitGoal").value==="" ){ weightGoal=null; }
+      else if(g>=20&&g<=400){ weightGoal=Math.round(g*10)/10; }
+      else { hint.hidden=false; hint.textContent="目標體重請填 20–400 公斤，或清空不設。"; return; }
+      saveState(); renderWeightCard();
+    });
+    card.querySelectorAll("[data-wdel]").forEach(function(b){
+      b.addEventListener("click",function(){
+        weightLog.splice(+b.getAttribute("data-wdel"),1);
+        saveState(); renderWeightCard();
+      });
+    });
+  }
+
+  /* ---------- fitness home rendering ---------- */
+  function renderFitness(){
+    var trk=currentTrack();
+    var note=$("fitAgeNote");
+    if(trk==="child"){
+      note.hidden=false;
+      note.textContent="兒童健身：家長全程陪同，只做徒手動作、不加重，玩中練身體控制；孩子說痛、頭暈或不舒服就停下。";
+    }else if(trk==="teen"){
+      note.hidden=false;
+      note.textContent="青少年以徒手為主：動作正確優先於重量；要加重量請用輕的，並有家長或教練在旁看姿勢。";
+    }else if(trk==="rehab"||trk==="plus"){
+      note.hidden=false;
+      note.textContent="高齡健身：輕重量或徒手、扶穩再做，累了就休息；疼痛、頭暈或胸悶立刻停下。";
+    }else if(!trk){
+      note.hidden=false;
+      note.textContent="尚未設定年齡，先顯示保守版動作；在上方設定年齡後，會依年齡開放適合的動作與重量。";
+    }else note.hidden=true;
+    renderFitToday(); renderFitWeek(); renderWeightCard();
+    renderFitLib(); renderFitSession(); renderFitHistory();
+  }
+  function renderFitToday(){
+    var box=$("fitToday"), html="";
+    if(fitDraft && !fitSession){
+      var ex=fitExById(fitDraft.exId);
+      if(ex) html+='<p class="fit-vs">上次未完成的訓練：<strong>'+
+        escapeHtml(ex.name)+"</strong>，已做 "+fitDraft.sets.length+"／"+
+        fitDraft.targetSets+" 組"+
+        (fitDraft.weight>0?"・"+fitDraft.weight+" 公斤":"・徒手")+"。</p>"+
+        '<div class="fit-actions"><button type="button" class="btn btn-primary" id="btnFitResume">延續這次訓練</button>'+
+        '<button type="button" class="btn btn-ghost" id="btnFitDropDraft">放棄未完成</button></div>';
+    }
+    var today0=new Date(); today0.setHours(0,0,0,0);
+    var doneToday=fitRecords.filter(function(r){ return r.ts>=today0.getTime(); });
+    if(doneToday.length)
+      html+='<p class="fit-vs">今天已完成：'+doneToday.map(function(r){
+        return escapeHtml(r.name)+" "+r.sets.length+" 組"; }).join("、")+"。</p>";
+    if(fitPlan.length){
+      html+='<p class="fit-vs">今日清單：'+fitPlan.map(function(id){
+        var e=fitExById(id); return e?escapeHtml(e.name):""; })
+        .filter(Boolean).join("、")+'。點下方動作庫的動作開始練。</p>';
+    }
+    if(!html)
+      html='<p class="empty">還沒安排今天的訓練。從下方動作庫選一個動作，或先點選今日清單。</p>';
+    box.innerHTML=html;
+    var resume=$("btnFitResume");
+    if(resume) resume.addEventListener("click",function(){
+      unlockVoice();
+      fitSession={exId:fitDraft.exId,name:fitExById(fitDraft.exId).name,
+        muscle:fitExById(fitDraft.exId).muscle,weight:fitDraft.weight,
+        targetSets:fitDraft.targetSets,rest:fitDraft.rest,
+        tempo:!!fitDraft.tempo,method:fitDraft.method,
+        sets:fitDraft.sets.slice(),phase:"ready",awaitingCamera:false};
+      renderFitness();
+      $("fitSessionCard").scrollIntoView();
+    });
+    var drop=$("btnFitDropDraft");
+    if(drop) drop.addEventListener("click",function(){
+      fitDraft=null; saveState(); renderFitness();
+    });
+    var plan=$("fitPlan"); plan.innerHTML="";
+    fitVisibleEx().forEach(function(ex){
+      var b=document.createElement("button");
+      b.type="button"; b.textContent=ex.name;
+      b.setAttribute("aria-pressed", fitPlan.indexOf(ex.id)>=0);
+      b.addEventListener("click",function(){
+        var i=fitPlan.indexOf(ex.id);
+        if(i>=0) fitPlan.splice(i,1); else fitPlan.push(ex.id);
+        saveState(); renderFitToday();
+      });
+      plan.appendChild(b);
+    });
+  }
+  function renderFitWeek(){
+    var monday=fitWeekStart(), m=monday.getTime();
+    var cur=fitAggregate(m,m+7*864e5), prev=fitAggregate(m-7*864e5,m);
+    var maxMuscle=Math.max(1,cur.muscle["腿"],cur.muscle["推"],
+      cur.muscle["拉"],cur.muscle["核心"],cur.muscle["髖"]);
+    var weeks=[];
+    for(var i=3;i>=0;i--){
+      var from=m-i*7*864e5;
+      weeks.push({label:i===0?"本週":i+" 週前",
+        agg:fitAggregate(from,from+7*864e5)});
+    }
+    var maxVol=Math.max(1,Math.max.apply(null,weeks.map(function(w){
+      return w.agg.volume; })));
+    var vs;
+    if(cur.volume===0&&prev.volume===0)
+      vs=cur.sets||prev.sets
+        ? "徒手訓練量看組數：本週 "+cur.sets+" 組，上週 "+prev.sets+" 組。"
+        : "這兩週還沒有訓練紀錄，完成一次訓練後這裡會跟上週比。";
+    else{
+      var diff=cur.volume-prev.volume;
+      vs="總訓練量與上週比："+(diff>=0?"多了 ":"少了 ")+
+        fitFmt(Math.abs(diff))+" 公斤・次（上週 "+fitFmt(prev.volume)+"）。";
+    }
+    $("fitWeek").innerHTML=
+      '<div class="fit-stats">'+
+      '<div class="fit-stat"><div class="v">'+cur.days+'</div><div class="k">本週訓練天數</div></div>'+
+      '<div class="fit-stat"><div class="v">'+cur.sets+'</div><div class="k">總組數</div></div>'+
+      '<div class="fit-stat"><div class="v">'+fitFmt(cur.volume)+'</div><div class="k">總訓練量（公斤・次）</div></div>'+
+      "</div>"+
+      '<p class="fit-vs">'+escapeHtml(vs)+"</p>"+
+      '<p class="fit-sub">各肌群組數</p><div class="fit-bars">'+
+      ["腿","推","拉","核心","髖"].map(function(k){
+        return '<div class="fit-bar-row"><span>'+k+'</span>'+
+          '<div class="fit-bar"><div style="width:'+
+          Math.round(cur.muscle[k]/maxMuscle*100)+'%"></div></div>'+
+          '<span class="n">'+cur.muscle[k]+' 組</span></div>';
+      }).join("")+"</div>"+
+      '<p class="fit-sub">近 4 週訓練量</p><div class="fit-bars">'+
+      weeks.map(function(w){
+        return '<div class="fit-bar-row"><span>'+w.label+'</span>'+
+          '<div class="fit-bar"><div style="width:'+
+          Math.round(w.agg.volume/maxVol*100)+'%"></div></div>'+
+          '<span class="n">'+fitFmt(w.agg.volume)+'</span></div>';
+      }).join("")+"</div>"+
+      '<p class="note">訓練量＝每組次數×重量加總；徒手組重量 0，不進訓練量，用組數與次數看。</p>';
+  }
+  function renderFitLib(){
+    var list=$("fitLib"); list.innerHTML="";
+    var exs=fitVisibleEx();
+    $("fitLibLabel").textContent="動作庫（"+exs.length+" 個）";
+    exs.forEach(function(ex){
+      var b=document.createElement("button");
+      b.type="button"; b.className="item-row";
+      b.setAttribute("aria-pressed", fitSetupEx===ex.id);
+      b.innerHTML='<span class="row-main"><span class="name"></span>'+
+        '<span class="meta"></span></span><span class="arrow" aria-hidden="true">›</span>';
+      b.querySelector(".name").textContent=ex.name;
+      b.querySelector(".meta").textContent=ex.muscle+"・"+
+        (ex.method==="manual"?"手動填次數":"鏡頭計次或手動")+"・"+
+        fitLastText(ex)+(fitGoalText(ex)?"｜"+fitGoalText(ex):"");
+      b.addEventListener("click",function(){ openFitSetup(ex.id); });
+      list.appendChild(b);
+    });
+  }
+  function openFitSetup(exId){
+    var ex=fitExById(exId); if(!ex) return;
+    fitSetupEx=exId;
+    var pb=fitPB(exId), trk=currentTrack();
+    var defWeight=fitWeightLocked()?0:(pb.last?pb.last.weight:0);
+    var card=$("fitSetupCard");
+    card.hidden=false;
+    card.innerHTML="<h2>"+escapeHtml(ex.name)+"・訓練設定</h2>"+
+      '<p class="fit-vs">'+escapeHtml(fitLastText(ex))+
+      (fitGoalText(ex)?"<br>"+escapeHtml(fitGoalText(ex)):"")+"</p>"+
+      '<div class="fit-form">'+
+      '<div class="field"><label for="fitWeight">重量（公斤，徒手填 0）</label>'+
+      '<input id="fitWeight" type="number" inputmode="decimal" min="0" max="300" step="0.5" value="'+
+        defWeight+'"'+(fitWeightLocked()?" disabled":"")+">"+
+      (fitWeightLocked()?'<span class="note">兒童只做徒手，不加重。</span>'
+        :trk==="teen"?'<span class="note">青少年徒手為主，要加請用輕重量。</span>'
+        :trk==="rehab"||trk==="plus"?'<span class="note">輕重量或徒手，扶穩再做。</span>':"")+
+      "</div>"+
+      '<div class="field"><label for="fitSets">目標組數</label>'+
+      '<select id="fitSets">'+[1,2,3,4,5,6].map(function(n){
+        return '<option value="'+n+'"'+(n===3?" selected":"")+">"+n+" 組</option>";
+      }).join("")+"</select></div>"+
+      '<div class="field"><label for="fitRest">組間休息（秒）</label>'+
+      '<select id="fitRest">'+[30,45,60,90,120,180].map(function(n){
+        return '<option value="'+n+'"'+(n===fitPrefs.rest?" selected":"")+">"+n+" 秒</option>";
+      }).join("")+"</select></div>"+
+      '<div class="field"><label for="fitMethod">計次方式</label>'+
+      '<select id="fitMethod">'+
+      (ex.method==="manual"
+        ? '<option value="manual">手動填次數（鏡頭數不到）</option>'
+        : '<option value="camera">鏡頭自動計次</option>'+
+          '<option value="manual">手動填'+(ex.timed?"秒數":"次數")+"</option>")+
+      "</select></div>"+
+      "</div>"+
+      '<div class="toggles"><label class="toggle"><input type="checkbox" id="fitTempo"'+
+      (fitPrefs.tempo?" checked":"")+"> 節奏提示（離心 3 秒／向心 1 秒嗶聲）</label></div>"+
+      '<div class="fit-actions"><button type="button" class="btn btn-primary" id="btnFitStart">開始訓練</button></div>'+
+      '<p class="note">鏡頭計次每組最長 60 秒（棒式撐到姿勢垮掉或自己停）；做完一組按「停下來」，次數會帶回來休息倒數。</p>';
+    renderFitLib();
+    card.scrollIntoView();
+    $("btnFitStart").addEventListener("click",function(){
+      unlockVoice();
+      var weight=fitWeightLocked()?0:parseFloat($("fitWeight").value);
+      if(!(weight>=0&&weight<=300)) weight=0;
+      fitPrefs.rest=+$("fitRest").value;
+      fitPrefs.tempo=$("fitTempo").checked;
+      fitSession={exId:ex.id,name:ex.name,muscle:ex.muscle,
+        weight:Math.round(weight*10)/10,targetSets:+$("fitSets").value,
+        rest:fitPrefs.rest,tempo:fitPrefs.tempo,
+        method:$("fitMethod").value,sets:[],phase:"ready",
+        awaitingCamera:false};
+      saveFitDraft(); saveState();
+      card.hidden=true; fitSetupEx=null;
+      renderFitness();
+      $("fitSessionCard").scrollIntoView();
+    });
+  }
+  function saveFitDraft(){
+    if(!fitSession){ fitDraft=null; return; }
+    fitDraft={exId:fitSession.exId,weight:fitSession.weight,
+      targetSets:fitSession.targetSets,rest:fitSession.rest,
+      tempo:fitSession.tempo,method:fitSession.method,
+      sets:fitSession.sets};
+  }
+  function fitSetText(ex,x){
+    return (ex&&ex.timed?Math.round(x.secs||0)+" 秒":(x.reps||0)+" 次")+
+      (x.weight>0?" × "+x.weight+" 公斤":" × 徒手")+
+      (x.method==="camera"?"（鏡頭計次）":"（手動）");
+  }
+  function renderFitSession(){
+    var card=$("fitSessionCard");
+    if(!fitSession){ card.hidden=true; card.innerHTML=""; return; }
+    var ex=fitExById(fitSession.exId);
+    card.hidden=false;
+    var html="<h2>"+escapeHtml(fitSession.name)+"・第 "+
+      Math.min(fitSession.sets.length+1,fitSession.targetSets)+"／"+
+      fitSession.targetSets+" 組</h2>"+
+      '<p class="fit-vs">'+(fitSession.weight>0?fitSession.weight+" 公斤":"徒手")+
+      "・組間休息 "+fitSession.rest+" 秒"+
+      (fitSession.tempo?"・節奏提示開":"")+"</p>";
+    if(fitSession.sets.length)
+      html+='<ul class="fit-setlist">'+fitSession.sets.map(function(x,i){
+        return "<li>第 "+(i+1)+" 組："+escapeHtml(fitSetText(ex,x))+"</li>";
+      }).join("")+"</ul>";
+    if(fitSession.phase==="rest"){
+      html+='<div class="fit-rest"><div class="lab">休息，下一組準備</div>'+
+        '<div class="big" id="fitRestNum">'+fitSession.rest+'</div>'+
+        '<div class="lab">秒後開始下一組（語音會提醒）</div></div>'+
+        fixLastSetHtml(ex)+
+        '<div class="fit-actions">'+
+        '<button type="button" class="btn btn-primary" id="btnFitSkipRest">休息好了，開始下一組</button>'+
+        '<button type="button" class="btn btn-ghost" id="btnFitMoreRest">多休息 30 秒</button></div>';
+    }else if(fitSession.phase==="done"){
+      var vol=fitVolume(fitSession.sets);
+      html+='<p class="fit-vs">全部組數完成。總訓練量 <strong>'+
+        fitFmt(vol)+' 公斤・次</strong>'+
+        (vol===0?"（徒手，以組數與次數計）":"")+"。</p>"+
+        fixLastSetHtml(ex)+
+        '<div class="fit-form"><div class="field">'+
+        '<label for="fitRpe">自覺強度 RPE（1–10，選填）</label>'+
+        '<select id="fitRpe"><option value="">不填</option>'+
+        [1,2,3,4,5,6,7,8,9,10].map(function(n){
+          return '<option value="'+n+'">'+n+
+            (n<=3?"（輕鬆）":n<=6?"（有點累）":n<=8?"（很累）":"（接近極限）")+
+            "</option>"; }).join("")+"</select></div></div>"+
+        '<div class="fit-actions">'+
+        '<button type="button" class="btn btn-primary" id="btnFitSave">儲存訓練紀錄</button>'+
+        '<button type="button" class="btn btn-ghost" id="btnFitExtraSet">再加一組</button></div>';
+    }else{ /* ready */
+      if(fitSession.method==="camera"){
+        html+='<div class="fit-actions">'+
+          '<button type="button" class="btn btn-primary" id="btnFitCamSet">開始這一組（鏡頭計次）</button></div>'+
+          '<p class="note">進鏡頭畫面後按「開啟鏡頭開始」，全身入鏡站穩會自動倒數；做完這一組按「停下來」。</p>';
+      }else{
+        html+='<div class="fit-form"><div class="field">'+
+          '<label for="fitManualReps">這一組'+(ex&&ex.timed?"撐了幾秒":"做了幾次")+"</label>"+
+          '<input id="fitManualReps" type="number" inputmode="numeric" min="0" max="1000" step="1" placeholder="例如 '+(ex&&ex.timed?"40":"12")+'"></div></div>'+
+          '<div class="fit-actions">'+
+          '<button type="button" class="btn btn-primary" id="btnFitManualSet">完成這一組</button></div>';
+      }
+    }
+    html+='<div class="fit-actions">'+
+      '<button type="button" class="btn btn-ghost" id="btnFitAbandon">結束訓練（不儲存）</button></div>';
+    card.innerHTML=html;
+    wireFitSession(ex);
+  }
+  function fixLastSetHtml(ex){
+    if(!fitSession.sets.length) return "";
+    var last=fitSession.sets[fitSession.sets.length-1];
+    var v=ex&&ex.timed?Math.round(last.secs||0):(last.reps||0);
+    return '<div class="fit-form"><div class="field">'+
+      '<label for="fitFixReps">上一組'+(ex&&ex.timed?"秒數":"次數")+
+      "（鏡頭數錯可修正）</label>"+
+      '<input id="fitFixReps" type="number" inputmode="numeric" min="0" max="1000" step="1" value="'+v+'"></div></div>';
+  }
+  function applyFixLastSet(ex){
+    var input=$("fitFixReps");
+    if(!input||!fitSession.sets.length) return;
+    var v=parseInt(input.value,10);
+    if(!(v>=0&&v<=1000)) return;
+    var last=fitSession.sets[fitSession.sets.length-1];
+    if(ex&&ex.timed){ last.secs=v; last.reps=0; } else last.reps=v;
+    saveFitDraft(); saveState();
+  }
+  function wireFitSession(ex){
+    var fix=$("fitFixReps");
+    if(fix) fix.addEventListener("change",function(){ applyFixLastSet(ex); });
+    var cam=$("btnFitCamSet");
+    if(cam) cam.addEventListener("click",function(){
+      unlockVoice();
+      fitSession.awaitingCamera=true;
+      openItem(fitSession.exId);
+    });
+    var man=$("btnFitManualSet");
+    if(man) man.addEventListener("click",function(){
+      unlockVoice();
+      var v=parseInt($("fitManualReps").value,10);
+      if(!(v>=0&&v<=1000)){ $("fitManualReps").focus(); return; }
+      addFitSet(ex&&ex.timed?{reps:0,secs:v}:{reps:v,secs:0},"manual");
+    });
+    var skip=$("btnFitSkipRest");
+    if(skip) skip.addEventListener("click",function(){
+      unlockVoice(); applyFixLastSet(ex); endFitRest(false);
+    });
+    var more=$("btnFitMoreRest");
+    if(more) more.addEventListener("click",function(){
+      fitSession.restEndsAt+=30000;
+    });
+    var save=$("btnFitSave");
+    if(save) save.addEventListener("click",function(){
+      unlockVoice(); applyFixLastSet(ex); saveFitRecord();
+    });
+    var extra=$("btnFitExtraSet");
+    if(extra) extra.addEventListener("click",function(){
+      applyFixLastSet(ex);
+      fitSession.targetSets=fitSession.sets.length+1;
+      fitSession.phase="ready"; saveFitDraft(); saveState();
+      renderFitSession();
+    });
+    var abandon=$("btnFitAbandon");
+    if(abandon) abandon.addEventListener("click",function(){
+      stopFitRest();
+      fitSession=null; fitDraft=null; saveState();
+      renderFitness();
+    });
+  }
+  function addFitSet(vals,method){
+    fitSession.sets.push({reps:vals.reps||0,secs:vals.secs||0,
+      weight:fitSession.weight,method:method});
+    saveFitDraft(); saveState();
+    if(fitSession.sets.length>=fitSession.targetSets){
+      fitSession.phase="done";
+      speak("全部組數完成，記得儲存訓練紀錄");
+      renderFitness();
+    }else{
+      fitSession.phase="rest";
+      renderFitness();
+      startFitRest();
+    }
+    $("fitSessionCard").scrollIntoView();
+  }
+  function startFitRest(){
+    stopFitRest();
+    fitSession.restEndsAt=Date.now()+fitSession.rest*1000;
+    fitSession.restWarned=false;
+    speak("這一組完成，休息"+fitSession.rest+"秒");
+    fitRestIv=setInterval(function(){
+      if(!fitSession||fitSession.phase!=="rest"){ stopFitRest(); return; }
+      var remain=Math.ceil((fitSession.restEndsAt-Date.now())/1000);
+      var num=$("fitRestNum");
+      if(num) num.textContent=Math.max(0,remain);
+      if(remain===10&&!fitSession.restWarned){
+        fitSession.restWarned=true; speak("休息十秒，準備下一組");
+      }
+      if(remain<=3&&remain>0) beep(660,120,0);
+      if(remain<=0) endFitRest(true);
+    },250);
+  }
+  function stopFitRest(){
+    if(fitRestIv){ clearInterval(fitRestIv); fitRestIv=null; }
+  }
+  function endFitRest(announce){
+    stopFitRest();
+    if(!fitSession) return;
+    var ex=fitExById(fitSession.exId);
+    applyFixLastSet(ex);
+    fitSession.phase="ready";
+    if(announce){ beep(990,200,0); speak("休息結束，下一組準備"); }
+    renderFitness();
+    $("fitSessionCard").scrollIntoView();
+  }
+  /* camera set finished (intercepted in endTest): read the count
+     from whichever analyzer was running, write no rehab record */
+  function finishFitCameraSet(){
+    var ex=fitExById(fitSession.exId);
+    var reps=0,secs=0;
+    if(ex&&ex.timed){
+      var tState=FITGEN_MODES.indexOf(mode)>=0?fitGen:gen;
+      secs=tState?Math.round(Math.min(180,
+        (performance.now()-tState.t0)/1000)*10)/10:0;
+    }else if(FITGEN_MODES.indexOf(mode)>=0) reps=fitGen?fitGen.reps:0;
+    else if(GEN_MODES.indexOf(mode)>=0) reps=gen?gen.reps:0;
+    else if(UPPER_MODES.indexOf(mode)>=0) reps=upper?upper.reps:0;
+    else if(mode==="heel") reps=heel?heel.reps:0;
+    stopSource(); phase="idle";
+    $("fitBanner").hidden=true;
+    showFitness(null,true);
+    addFitSet({reps:reps,secs:secs},"camera");
+  }
+  function saveFitRecord(){
+    var rpe=parseInt(($("fitRpe")||{}).value,10);
+    var rec={id:Date.now()+"-"+Math.random().toString(36).slice(2,7),
+      ts:Date.now(),exId:fitSession.exId,name:fitSession.name,
+      muscle:fitSession.muscle,weight:fitSession.weight,
+      sets:fitSession.sets,volume:fitVolume(fitSession.sets),
+      rpe:(rpe>=1&&rpe<=10)?rpe:null};
+    var pbBefore=fitPB(rec.exId);
+    fitRecords.unshift(rec);
+    if(fitRecords.length>500) fitRecords.length=500;
+    fitSession=null; fitDraft=null; saveState();
+    var bestReps=Math.max.apply(null,rec.sets.map(function(x){
+      return x.secs||x.reps||0; }).concat([0]));
+    var isPB=rec.weight>pbBefore.bestW||bestReps>pbBefore.bestReps;
+    showFitness("已儲存："+rec.name+" "+rec.sets.length+" 組，總訓練量 "+
+      fitFmt(rec.volume)+" 公斤・次"+
+      (rec.rpe?"，RPE "+rec.rpe:"")+
+      (isPB&&pbBefore.last?"。個人最佳更新！":"。"));
+  }
+  function renderFitHistory(){
+    var box=$("fitHistory");
+    if(!fitRecords.length){
+      box.innerHTML='<p class="empty">還沒有訓練紀錄。完成一次訓練並儲存後，會出現在這裡，也能看每週訓練量。</p>';
+      return;
+    }
+    box.innerHTML='<ul class="fit-hist">'+fitRecords.slice(0,30).map(function(r){
+      var ex=fitExById(r.exId);
+      return '<li><div class="top"><span class="what">'+escapeHtml(r.name)+
+        '</span><span class="when">'+escapeHtml(formatRecordWhen(r))+'</span>'+
+        '<button type="button" class="fit-del" data-fdel="'+escapeHtml(r.id)+'">刪除</button></div>'+
+        '<div class="detail">'+r.sets.map(function(x){
+          return escapeHtml(fitSetText(ex,x)); }).join("、")+
+        "｜總訓練量 "+fitFmt(fitVolume(r.sets))+" 公斤・次"+
+        (r.rpe?"｜RPE "+r.rpe:"")+"</div></li>";
+    }).join("")+"</ul>"+
+    (fitRecords.length>30?'<p class="note">只顯示最近 30 筆，統計包含全部紀錄。</p>':"");
+    box.querySelectorAll("[data-fdel]").forEach(function(b){
+      b.addEventListener("click",function(){
+        var id=b.getAttribute("data-fdel");
+        fitRecords=fitRecords.filter(function(r){ return r.id!==id; });
+        saveState(); renderFitness();
+      });
+    });
+  }
+  /* tempo: 3 low beeps (eccentric) + 1 high beep (concentric), 4s cycle */
+  function startFitTempo(){
+    stopFitTempo();
+    var beat=0;
+    beep(520,110,0);
+    fitTempoIv=setInterval(function(){
+      beat=(beat+1)%4;
+      beep(beat===3?920:520,110,0);
+    },1000);
+  }
+  function stopFitTempo(){
+    if(fitTempoIv){ clearInterval(fitTempoIv); fitTempoIv=null; }
+  }
+
+  /* ---------- mode switching ---------- */
+  function showFitness(msg,keepScroll){
+    cancelActiveTest(); stopSource(); phase="idle";
+    $("fitBanner").hidden=true;
+    $("viewDetail").hidden=true;
+    $("viewCatalog").hidden=true;
+    $("viewFitness").hidden=false;
+    $("introHeader").hidden=false;
+    $("bottomBar").hidden=true;
+    document.body.classList.remove("has-bottom-bar");
+    var m=$("fitMsg");
+    if(msg){ m.hidden=false; m.textContent=msg; } else m.hidden=true;
+    renderFitness();
+    if(!keepScroll) window.scrollTo(0,0);
+  }
+  function applyAppMode(m){
+    appMode=m; saveState();
+    $("modeRehab").setAttribute("aria-pressed", m==="rehab");
+    $("modeFitness").setAttribute("aria-pressed", m==="fitness");
+    if(m==="fitness"){
+      $("introTitle").textContent="健身訓練";
+      $("introSub").innerHTML="記組數、次數與重量，跟上次的自己比；"+
+        "鏡頭自動計次或手動填，組間休息語音提醒。";
+      showFitness();
+    }else{
+      $("introTitle").textContent="選本次要測的項目";
+      $("introSub").innerHTML="依年齡推薦適合項目，不適合的隱藏；原地動作"+
+        "<strong>用鏡頭</strong>、走動項目<strong>手機放口袋</strong>、"+
+        "量不到的<strong>手動記錄</strong>。";
+      stopFitRest();
+      showCatalog();
+    }
+  }
+  $("modeRehab").addEventListener("click",function(){
+    unlockVoice(); if(appMode!=="rehab") applyAppMode("rehab");
+  });
+  $("modeFitness").addEventListener("click",function(){
+    unlockVoice(); if(appMode!=="fitness") applyAppMode("fitness");
+  });
+  $("btnFitExport").addEventListener("click",function(){
+    if(!fitRecords.length&&!weightLog.length&&!records.length){
+      var h=$("fitExportHint");
+      h.hidden=false;
+      h.textContent="還沒有訓練或體重紀錄，先完成一次訓練再匯出。";
+      return;
+    }
+    buildReport();
+    $("reportOverlay").hidden=false;
+    document.body.classList.add("printing-report");
+    document.body.style.overflow="hidden";
+    $("reportOverlay").scrollTop=0;
+    try{ $("btnReportBack").focus({preventScroll:true}); }catch(e){}
   });
 
   renderChips(); renderReady(); renderItems(); renderSession();
   todayReady=true;
   renderScreeningHome(); renderToday();
   setMode("chair");
+  /* restore the mode the user left in; rehab records and fitness
+     records are separate logs either way */
+  $("modeRehab").setAttribute("aria-pressed", appMode==="rehab");
+  $("modeFitness").setAttribute("aria-pressed", appMode==="fitness");
+  if(appMode==="fitness"){
+    $("introTitle").textContent="健身訓練";
+    $("introSub").innerHTML="記組數、次數與重量，跟上次的自己比；"+
+      "鏡頭自動計次或手動填，組間休息語音提醒。";
+    showFitness();
+  }
   rafId=requestAnimationFrame(loop);
 })();
 </script>
