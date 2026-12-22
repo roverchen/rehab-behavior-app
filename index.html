@@ -543,8 +543,6 @@
   .btn-checkin{flex:none;align-self:center;border:2.5px solid var(--teal-2);background:var(--panel);
     color:var(--teal);border-radius:999px;padding:8px 16px;font-size:16px;font-weight:900;min-height:52px}
   .btn-checkin[aria-pressed="true"]{background:var(--green-soft);border-color:var(--green);color:var(--green)}
-  .retest-line{background:var(--teal-soft);border-radius:14px;padding:12px 16px;
-    font-size:16.5px;font-weight:700;margin:12px 0 0}
   .pwa-hint{display:flex;align-items:center;gap:10px;margin-top:16px;background:var(--teal-soft);
     border-radius:16px;padding:12px 16px;font-size:16px;font-weight:700}
   .pwa-hint p{margin:0;flex:1}
@@ -624,7 +622,7 @@
       </div>
     </div>
     <div class="profile-summary" id="profileSummary" role="status" hidden></div>
-    <p class="note" id="ageNote">只填出生年月即可，不用完整生日；不填性別顯示男女範圍，年齡只用來對照，不混成總分。</p>
+    <p class="note" id="ageNote">只填出生年月即可，不用完整生日；不填性別顯示男女範圍。</p>
     </div>
   </section>
 
@@ -643,8 +641,6 @@
         </div>
         <p class="today-warn" id="todayWarn" hidden></p>
         <ul class="practice-list" id="practiceList"></ul>
-        <p class="retest-line" id="retestLine" hidden></p>
-        <p class="note" id="todayNote">依你最近的量測挑比較弱的項目給一般練習建議，點項目進去就能跟著做；做完按「打卡」。這不是個人化醫療處方，疼痛、頭暈或胸悶就停下休息。</p>
       </section>
       <p class="today-warn" id="guardianBanner" hidden>兒童項目請家長全程在旁邊陪同：先確認地面淨空、防滑，跳躍落地膝蓋微彎；孩子說痛、頭暈或不舒服就停下。兒童的紀錄只存在這支手機，需要家長同意後再使用。</p>
       <h2 class="section-label" id="readyLabel">為你推薦</h2>
@@ -652,10 +648,10 @@
       <p class="sensor-note" id="cameraNote">原地做的動作，手機放桌上拍全身。</p>
       <div class="ready-list" id="readyList"></div>
       <h3 class="sensor-label" id="phoneLabel">手機放口袋量測（10 項）</h3>
-      <p class="sensor-note" id="phoneNote">起身、走路、轉身這類會走出鏡頭畫面的項目，改用手機內建的加速度與陀螺儀感測器，不用開鏡頭、不用另外買穿戴裝置。感測器量不到的部分，測完會請你手動確認，紀錄會標示。</p>
+      <p class="sensor-note" id="phoneNote">手機放口袋即可，不用開鏡頭；量不到的部分測完手動確認。</p>
       <div class="ready-list" id="phoneList"></div>
       <h3 class="sensor-label" id="manualLabel">手動記錄（2 項）</h3>
-      <p class="sensor-note" id="manualNote">阻力大小、全天步行時間這類鏡頭和感測器都量不到的，由你選填或打卡，紀錄明示「手動記錄」，不假裝自動量測。</p>
+      <p class="sensor-note" id="manualNote">由你選填或打卡，紀錄會標示「手動記錄」。</p>
       <div class="ready-list" id="manualList"></div>
       <button type="button" class="others-toggle" id="othersToggle" aria-expanded="false" aria-controls="othersBody">
         <span>其他項目</span>
@@ -665,13 +661,13 @@
       <div class="others-body" id="othersBody" hidden>
         <div class="chips" id="catChips" role="group" aria-label="分類"></div>
         <div class="item-grid" id="itemGrid"></div>
-        <p class="all-open" id="othersNote">適合但非主推的項目收在這裡，想測還是找得到；不適合這個年齡的項目不會出現。</p>
+        <p class="all-open" id="othersNote" hidden></p>
       </div>
       <section class="card session-card" id="sessionCard" aria-label="我的紀錄">
         <h2>我的紀錄</h2>
         <p class="empty" id="recordsEmpty">還沒有紀錄。完成一次量測後，結果會保存在這支手機裡，關閉頁面再打開還在。</p>
         <ul class="history" id="sessionHistory"></ul>
-        <p class="note" id="recordsNote">紀錄和出生年月只存在這支手機裡，不會上傳；個人趨勢跟上一次正式量測比，跨天也算。紀錄會標示量測方式：「示範＋鏡頭」「手機感測」「手動記錄」，或感測加手動確認。</p>
+        <p class="note" id="recordsNote">紀錄只存在這支手機，不會上傳。</p>
         <p class="note storage-warn" id="storageWarn" hidden>這支手機的瀏覽器目前不允許保存（例如無痕模式）：紀錄和年齡設定只會保留到關閉這個頁面為止，關掉就清除。想跨天保存，請用一般模式開啟。</p>
         <div class="records-actions">
           <button type="button" class="btn btn-export" id="btnExport">匯出報告（PDF）</button>
@@ -1692,8 +1688,8 @@
     saveState(); /* birth year/month, age band, sex persist on this phone */
     var summary=$("profileSummary");
     $("ageNote").textContent = ageMode==="range"
-      ? "選區間即可；不填性別顯示男女範圍，年齡只用來對照，不混成總分。"
-      : "只填出生年月即可，不用完整生日；不填性別顯示男女範圍，年齡只用來對照，不混成總分。";
+      ? "選區間即可；不填性別顯示男女範圍。"
+      : "只填出生年月即可，不用完整生日；不填性別顯示男女範圍。";
     if(!hasAgeProfile()){
       $("ageSummaryValue").textContent="尚未設定";
       $("ageSummarySub").textContent=
@@ -8032,7 +8028,7 @@
       concl.parentNode.querySelectorAll("br")[1].hidden=!r.conclusion;
     });
   }
-  var RECORDS_NOTE="紀錄、出生年月、安全篩檢答案和練習打卡只存在這支手機裡，不會上傳；個人趨勢跟上一次正式量測比，跨天也算。紀錄會標示量測方式：「示範＋鏡頭」「手機感測」「手動記錄」，或感測加手動確認。";
+  var RECORDS_NOTE="紀錄只存在這支手機，不會上傳。";
   function renderSession(){
     $("recordsEmpty").hidden = records.length>0;
     var list=records.slice(0,12); /* home shows the latest; report has all */
@@ -8040,7 +8036,7 @@
     ul.innerHTML=list.map(historyRowHtml).join("");
     fillHistoryText(ul, list);
     $("recordsNote").textContent = records.length>12
-      ? "共 "+records.length+" 筆紀錄，這裡顯示最近 12 筆，完整紀錄在匯出報告裡。紀錄只存在這支手機，不會上傳。"
+      ? "共 "+records.length+" 筆，這裡顯示最近 12 筆，完整紀錄在匯出報告裡。"
       : RECORDS_NOTE;
     showStorageWarn();
   }
@@ -8477,8 +8473,6 @@
       warn.hidden=false; warn.className="today-warn";
       warn.textContent="兒童練習請家長全程陪同，地面淨空防滑；孩子說痛、頭暈或不舒服就停下休息。";
     }else warn.hidden=true;
-    var tn=$("todayNote");
-    if(tn) tn.textContent="依你最近的量測挑比較弱的項目給一般練習建議，點項目進去就能跟著做；做完按「打卡」。這不是個人化醫療處方，疼痛、頭暈或胸悶就停下休息。";
     var todayDone=checkins[todayKey()]||[];
     list.innerHTML="";
     pickPractice().forEach(function(pick){
@@ -8511,26 +8505,6 @@
       li.appendChild(go); li.appendChild(chk);
       list.appendChild(li);
     });
-    /* 4-week retest reminder for the three sentinel items */
-    var sentinels=currentTrack()==="child" ? ["longjump","hop","leg"]
-      : currentTrack()==="teen" ? ["longjump","situp","sitreach"]
-      : currentTrack()==="young" ? ["pushup","deepsquat","plank"]
-      : ["chair","marching","tug"], oldest=null, missing=false;
-    var sentinelNames=sentinels.map(function(id){
-      var it=itemById(id); return it?it[1]:""; }).join("、");
-    sentinels.forEach(function(id){
-      var r=latestComparable(id);
-      if(!r) missing=true;
-      else if(oldest===null||r.ts<oldest) oldest=r.ts;
-    });
-    var line=$("retestLine");
-    if(missing){
-      line.hidden=false;
-      line.textContent="複測基準："+sentinelNames+" 是這一軌的哨兵三項，還沒測齊；測齊後每 4 週複測一次看趨勢。";
-    }else if(oldest&&Date.now()-oldest>28*86400000){
-      line.hidden=false;
-      line.textContent="哨兵三項（"+sentinelNames+"）距上次複測已超過 4 週，建議這幾天複測一次，跟上次比趨勢。";
-    }else line.hidden=true;
     renderPwaHint();
   }
   function renderPwaHint(){
@@ -8793,9 +8767,10 @@
       grid.appendChild(b);
     });
     var note=$("othersNote");
-    if(note) note.textContent=visTrack()==="plus"
-      ? "高風險四項（踏階、跨越小障礙、上下樓梯、床椅轉移）要先確認有人陪才能解鎖開始；跳躍、引體向上、折返跑等不適合的項目不會出現。"
-      : "適合但非主推的項目收在這裡，想測還是找得到；不適合這個年齡的項目不會出現。";
+    if(note){
+      note.hidden=visTrack()!=="plus";
+      note.textContent="高風險四項（踏階、跨越小障礙、上下樓梯、床椅轉移）要先確認有人陪才能解鎖開始。";
+    }
   }
 
   /* ---------- item detail view ---------- */
