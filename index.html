@@ -483,6 +483,18 @@
   .collapse-body h3{margin:0 0 8px;font-size:18px;font-weight:900}
   .collapse-h{margin:16px 0 2px;font-size:15px;font-weight:900;color:var(--teal);letter-spacing:.04em}
   .collapse-p{margin:0;font-size:16.5px}
+  /* demo video: button only until tapped — no YouTube connection
+     (no iframe, no thumbnail) before the user asks to play */
+  .btn-demo{display:flex;align-items:center;gap:10px;width:100%;margin-top:8px;
+    border:2.5px solid var(--teal-2);background:var(--teal-soft);color:var(--teal);
+    border-radius:16px;padding:14px 18px;font-size:18px;font-weight:900;
+    min-height:58px;text-align:left;cursor:pointer}
+  .btn-demo:active{background:var(--panel)}
+  .demo-src{margin:8px 0 0;color:var(--muted);font-size:14.5px;line-height:1.5}
+  .demo-frame{margin-top:8px;border-radius:16px;overflow:hidden;background:#000;
+    aspect-ratio:16/9}
+  .demo-frame.shorts{aspect-ratio:9/16;max-width:320px;margin-left:auto;margin-right:auto}
+  .demo-frame iframe{display:block;width:100%;height:100%;border:0}
   /* primary action fixed in the thumb zone, result gets dual buttons */
   .bottom-bar{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--panel);
     border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(11,60,72,.12)}
@@ -1249,6 +1261,10 @@
             <div class="safety" id="safetyBox">
               <strong>安全第一：</strong><span id="safetyText"></span>
             </div>
+            <div id="demoVideo" hidden>
+              <h4 class="collapse-h">動作示範</h4>
+              <div id="demoVideoBody"></div>
+            </div>
             <h4 class="collapse-h">分析指標</h4>
             <p class="collapse-p" id="detailMetrics"></p>
             <div class="toggles">
@@ -1321,7 +1337,7 @@
       <div class="privacy-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 2.6v5.2c0 4.6-3 8-7 9.7-4-1.7-7-5.1-7-9.7V5.6z"/><path d="M9 11.6l2.1 2.1L15.4 9.4"/></svg></div>
       <div>
         <h3>影像不會被錄下來</h3>
-        <p>所有處理都在這支手機本機完成。影像不錄影、不儲存、不上傳，測完關閉頁面，影像什麼都不留。</p>
+        <p>所有處理都在這支手機本機完成。影像不錄影、不儲存、不上傳，測完關閉頁面，影像什麼都不留。例外只有動作示範影片：點播放才會連到 YouTube，觀看紀錄由 Google 處理；不點就不連。</p>
       </div>
     </section>
     <section class="privacy-point">
@@ -10748,6 +10764,55 @@
     fillHistoryText(box, mine);
     syncBelow();
   }
+  /* ---------- demo videos （動作示範） ----------
+     itemId -> {ytId, title, source, shorts?}; add batches here as
+     reliable demos (PT/MD/official channels) are vetted. Items without
+     an entry show no button and no empty slot. The iframe is created
+     only on tap, so nothing connects to YouTube before that; leaving
+     the item removes it again. Fitness mode opens the same item ids,
+     so the same demo is shared. */
+  var DEMO_VIDEOS={
+    heelraise:{ytId:"IsPn_DYOyQ4",shorts:true,
+      title:"提踵示範：腳跟沉到底的下半段練法",
+      source:"護理師×教練 Eddie（YouTube Shorts）"},
+    chair:{ytId:"qkV0UvjXgcs",
+      title:"30 秒椅子起立示範",
+      source:"天下雜誌（物理治療師 Katrina Carter）"},
+    leg:{ytId:"1mKGxta6oPo",
+      title:"平衡三招（含金雞獨立）",
+      source:"物理治療師張偉鴻"},
+    tug:{ytId:"tNay64Mab78",
+      title:"起身行走 TUG 示範",
+      source:"天下雜誌"}
+  };
+  function renderDemoVideo(id){
+    var box=$("demoVideo"), body=$("demoVideoBody");
+    body.innerHTML="";               /* also stops any playing embed */
+    var v=id?DEMO_VIDEOS[id]:null;
+    box.hidden=!v;
+    if(!v) return;
+    var btn=document.createElement("button");
+    btn.type="button"; btn.className="btn-demo";
+    btn.textContent="▶ 看動作示範";
+    var src=document.createElement("p");
+    src.className="demo-src";
+    src.textContent="來源："+v.source+"・點播放會連到 YouTube";
+    btn.addEventListener("click",function(){
+      var frame=document.createElement("div");
+      frame.className="demo-frame"+(v.shorts?" shorts":"");
+      var ifr=document.createElement("iframe");
+      ifr.src="https://www.youtube-nocookie.com/embed/"+v.ytId+
+        "?autoplay=1&rel=0";
+      ifr.title=v.title;
+      ifr.setAttribute("allow",
+        "accelerometer; autoplay; encrypted-media; picture-in-picture");
+      ifr.setAttribute("allowfullscreen","");
+      frame.appendChild(ifr);
+      body.replaceChild(frame,btn);
+    });
+    body.appendChild(btn);
+    body.appendChild(src);
+  }
   function openItem(id){
     var it=itemById(id); if(!it) return;
     var fitSet=typeof fitSession!=="undefined" && fitSession &&
@@ -10773,6 +10838,7 @@
     $("detailCard").hidden=ready;
     $("howtoBody").hidden=true;
     $("howtoToggle").setAttribute("aria-expanded","false");
+    renderDemoVideo(id);
     /* ready items: purpose sits under the title once, steps/safety/
        metrics fold into the panel; other items get the full explanation */
     var fields = ready ? []
@@ -10889,6 +10955,7 @@
     }
     cancelActiveTest();
     stopSource();          /* camera off while choosing the next item */
+    renderDemoVideo(null); /* drop the embed so playback stops */
     phase="idle";
     $("fitBanner").hidden=true;
     $("viewDetail").hidden=true;
@@ -11991,6 +12058,7 @@
   /* ---------- mode switching ---------- */
   function showFitness(msg,keepScroll){
     cancelActiveTest(); stopSource(); phase="idle";
+    renderDemoVideo(null); /* drop the embed so playback stops */
     $("fitBanner").hidden=true;
     $("viewDetail").hidden=true;
     $("viewCatalog").hidden=true;
