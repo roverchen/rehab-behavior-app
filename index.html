@@ -814,8 +814,8 @@
             </ol>
             <ol class="howto" id="howtoLeg" hidden>
               <li>站在椅子或桌子旁邊，手可以輕扶，但不要撐著身體。</li>
-              <li>抬起一隻腳，眼睛看前方固定一點。</li>
-              <li>腳一落地計時就停。左右腳各測一次。</li>
+              <li>抬起一隻腳，眼睛看前方固定一點，抬離地面就好，不用抬很高。</li>
+              <li>腳落地約 1 秒計時才停，短暫晃動站回姿勢就好。左右腳各測一次。</li>
             </ol>
             <ol class="howto" id="howtoHeel" hidden>
               <li>站在椅子或桌子旁邊，手輕扶保持平衡，不要把重量壓在手上。</li>
@@ -830,8 +830,8 @@
             </ol>
             <ol class="howto" id="howtoTandem" hidden>
               <li>站在椅子或桌子旁邊，手隨時能扶。</li>
-              <li>把一腳放在另一腳正前方，前腳跟貼著後腳尖。</li>
-              <li>站穩後計時開始，腳一分開或跨步計時就停。左右腳在前各測一次。</li>
+              <li>把一腳放在另一腳正前方，前腳跟貼著後腳尖，兩腳靠近中線站成一直線。</li>
+              <li>站穩後計時開始，腳分開或跨步計時就停；還沒站進去時畫面和語音會提示怎麼調整，計時中短暫晃動站回姿勢就好。左右腳在前各測一次。</li>
             </ol>
             <ol class="howto" id="howtoKnee" hidden>
               <li>找一張穩固、沒有輪子的椅子，靠牆放好。</li>
@@ -861,7 +861,8 @@
             <ol class="howto" id="howtoFour" hidden>
               <li>站在椅子或桌子旁邊，手隨時能扶，腳邊淨空。</li>
               <li>依語音依序站四種姿勢：雙腳併攏 → 半前後腳（一腳往前半步）→ 前後腳（前腳跟貼後腳尖）→ 單腳站。</li>
-              <li>每一階站穩後自動計時 10 秒，站滿語音會叫你換下一階；腳一分開或落地就停在該階，不用硬撐。</li>
+              <li>每一階站穩後自動計時 10 秒，站滿語音會叫你換下一階；腳分開或落地就停在該階，不用硬撐。</li>
+              <li>正面鏡頭看前後腳本來就不明顯，判定已放寬並會先記住你雙腳併攏的位置：站進姿勢附近就會開始計時，還沒站進去時畫面和語音會提示怎麼調整（例如前腳再往前一點、兩腳靠近中線）。計時中短暫晃動不會馬上結束，站回姿勢就好。</li>
             </ol>
             <ol class="howto" id="howtoTug" hidden>
               <li>穩固椅子靠牆放好，從椅子往前量 3 公尺做記號，走道淨空。</li>
@@ -1255,7 +1256,8 @@
     repTimes:[], lastRepAt:0, riseStart:0, t0:0 }; }
   /* leg test */
   var leg = null;
-  function freshLeg(){ return { side:null, t0:0, seconds:0, hipXs:[], downSince:0 }; }
+  function freshLeg(){ return { side:null, t0:0, seconds:0, hipXs:[], downSince:0,
+    holdSince:0, waitStart:0, hintAt:0, cueLost:false }; }
   /* heel raise: 30s reps + lift height; side leg raise: 30s reps on one
      side + max abduction angle; tandem stance: timed like single-leg;
      seated knee extension: 30s alternating reps per side + max angle */
@@ -1281,7 +1283,7 @@
   function freshSide(){ return { reps:0, state:"down", side:null, peak:0,
     angles:[], maxAngle:0, repTimes:[], lastRepAt:0, t0:0 }; }
   function freshTandem(){ return { front:null, t0:0, seconds:0, hipXs:[],
-    downSince:0, holdSince:0, waitStart:0 }; }
+    downSince:0, holdSince:0, waitStart:0, ref:null, hintAt:0, cueLost:false }; }
   function freshKnee(){ return { repsL:0, repsR:0, stateL:"bent", stateR:"bent",
     maxL:0, maxR:0, repTimes:[], lastRepAt:0, t0:0 }; }
   /* toe raise: 30s reps + lift vs a flat-foot baseline taken at start;
@@ -1304,7 +1306,8 @@
   var four=null;
   function freshFour(){ return { stage:1, t0:0, holdSince:0, waitStart:0,
     downSince:0, hipXs:[], results:[], timing:false, manualFlag:false,
-    completedFlag:false }; }
+    completedFlag:false, base:null, ref:null, hintAt:0, cueLost:false,
+    baseSamples:{dx:[],dy:[],dz:[],dzW:[]} }; }
   /* back leg raise: side-on to camera, 30s per side in one session;
      step-up / obstacle: 30s counted high steps; mobility: 8 guided
      joint movements; stretch: 3 guided holds with pose-seen ratio */
@@ -3242,12 +3245,12 @@
       setCue("開始！原地交替抬腿踏步");
       speak("開始");
     }else if(mode==="fourstage"){
-      four=freshFour(); four.waitStart=now;
+      four=freshFour(); four.waitStart=now; four.hintAt=now;
       phase="waiting";
       setCue("第 1 階：雙腳併攏站穩，計時就會開始");
       speak("第一階，雙腳併攏站穩");
     }else if(mode==="tandem"){
-      tandem=freshTandem(); tandem.waitStart=now;
+      tandem=freshTandem(); tandem.waitStart=now; tandem.hintAt=now;
       phase="waiting";
       setCue("前腳跟貼著後腳尖站穩，計時就會開始");
       speak("前後腳站穩");
@@ -3305,7 +3308,7 @@
         verticaljump:"開始！下蹲擺臂向上跳，落地膝蓋微彎"}[mode];
       setCue(genCue); speak("開始");
     }else{
-      leg=freshLeg(); leg.waitStart=now;
+      leg=freshLeg(); leg.waitStart=now; leg.hintAt=now;
       phase="waiting";
       setCue("抬起一隻腳，計時就會開始");
       speak("抬起一隻腳");
@@ -3558,14 +3561,81 @@
     renderItemHistory(); renderSession();
   }
 
+  /* ---------- foot geometry: tandem / four-stage / single-leg ----------
+     Frontal camera: a front-back foot offset projects to a tiny ankle
+     dy that shrinks with distance and phone height, so fixed narrow
+     dy windows miss real semi-tandem/tandem stances (reported:
+     four-stage could never get past stage 1). The signals are
+     therefore relative: dy/dz thresholds scale with leg length (the
+     person's distance), landmark z depth and world-landmark depth
+     difference act as second signals (front/back feet differ in z
+     even when dy projects to almost nothing), and the four-stage
+     test calibrates the person's feet-together baseline during
+     stage 1 and judges later stages by the change from it. */
+  var SEMI_STAGGER={relDy:.007,relDz:.020,relDzW:.055,
+    absDy:.013,absDz:.035,absDzW:.070};
+  var TANDEM_STAGGER={relDy:.015,relDz:.050,relDzW:.150,
+    absDy:.028,absDz:.070,absDzW:.170};
+  function footGeom(){
+    var la=pt(27), ra=pt(28), lt=pt(31), rt=pt(32), hip=mid(pt(23),pt(24));
+    var hipW=Math.abs(pt(23).x-pt(24).x);
+    var legLen=Math.max(.18,((la.y-hip.y)+(ra.y-hip.y))/2);
+    var footLen=Math.max(.015,(Math.hypot(lt.x-la.x,lt.y-la.y)+
+      Math.hypot(rt.x-ra.x,rt.y-ra.y))/2);
+    var dz=(la.z!=null&&ra.z!=null)?Math.abs(la.z-ra.z):0;
+    var dzW=0;
+    if(worldLandmarks&&worldLandmarks[27]&&worldLandmarks[28])
+      dzW=Math.abs((worldLandmarks[27].z||0)-(worldLandmarks[28].z||0));
+    return { dx:Math.abs(la.x-ra.x), dy:Math.abs(la.y-ra.y), dz:dz, dzW:dzW,
+      hipW:hipW, legLen:legLen, footLen:footLen,
+      scale:Math.max(.65,Math.min(1.35,legLen/.45)),
+      front:la.y>ra.y?"左腳在前":"右腳在前" };
+  }
+  /* staggered front-back? With a feet-together baseline the change
+     from it decides (a naturally biased dy cannot fake or block a
+     stage); without one, wider absolute floors apply. loose<1 is the
+     timing hysteresis: holding a pose is judged more leniently than
+     entering it, so landmark jitter cannot kill a stance. No upper
+     bound: standing more staggered than asked still counts for the
+     stage being timed, it never skips ahead. */
+  function staggerHit(g,base,cfg,loose){
+    var k=loose||1;
+    if(base) return (g.dy-base.dy)>=cfg.relDy*g.scale*k ||
+      (g.dz-base.dz)>=cfg.relDz*g.scale*k ||
+      (g.dzW-base.dzW)>=cfg.relDzW*k;
+    return g.dy>=cfg.absDy*g.scale*k || g.dz>=cfg.absDz*g.scale*k ||
+      g.dzW>=cfg.absDzW*k;
+  }
+  function dxLimit(g,abs,hipMul){ return Math.max(abs*g.scale,g.hipW*hipMul); }
+  /* pose-loss tolerance while timing: brief landmark jitter losing
+     the pose must not end the stance (1000ms grace, cue says stand
+     back into it); only a clear break — feet stepped wide apart —
+     ends it quickly. Seconds are counted to when the pose was lost,
+     so the grace never inflates the result. */
+  function poseLossEnds(st,poseNow,clearBreak,now){
+    if(poseNow){ st.downSince=0; return false; }
+    if(!st.downSince) st.downSince=now;
+    return now-st.downSince>(clearBreak?350:1000);
+  }
+
   /* ---------- single-leg analysis ---------- */
-  function liftedSide(){
+  function liftedSide(timing){
     var la=pt(27), ra=pt(28), hip=mid(pt(23),pt(24));
     var legLen=Math.max(.2, Math.abs(la.y-hip.y));
-    var diff=la.y-ra.y; /* positive: right foot higher (smaller y) */
-    var need=Math.max(.045, legLen*.12);
-    if(diff>need) return "right";   /* standing on left */
-    if(-diff>need) return "left";   /* standing on right */
+    /* relaxed from max(.045, legLen*.12): a small honest lift counts,
+       helped by the lifted knee rising too; timing is looser still.
+       A tandem stance also has one ankle lower, but its feet differ
+       strongly in depth — that is staggered, not lifted, unless the
+       ankle gap is far beyond any tandem projection. */
+    var need=Math.max(.035, legLen*.09)*(timing?0.72:1);
+    var g=footGeom(), dzEff=Math.max(g.dz,g.dzW*0.45);
+    function check(diff,kneeDiff){ /* diff>0: the other foot is higher */
+      if(diff<=need*.6) return false;
+      if(dzEff>.055 && diff<.095) return false;
+      return diff>need || kneeDiff>need*.45;
+    }
+    if(check(la.y-ra.y, pt(25).y-pt(26).y)) return "right";
+    if(check(ra.y-la.y, pt(26).y-pt(25).y)) return "left";
     return null;
   }
   function swayLabel(xs){
@@ -3574,15 +3644,23 @@
     return range<0.02 ? "很穩" : range<0.045 ? "輕微晃" : "晃較大";
   }
   function analyzeLeg(now){
-    var lifted=liftedSide();
+    var lifted=liftedSide(phase==="running");
     if(phase==="waiting"){
       hudClock.textContent="0.0"; hudNum.textContent="0";
+      if(now-(leg.waitStart||now)>60000){ endTest(true); return; }
       if(lifted){
         leg.side = lifted==="right" ? "左腳" : "右腳";
-        leg.t0=now; leg.hipXs=[]; leg.downSince=0;
-        phase="running";
-        setCue("計時中，眼睛看前方，呼吸放鬆");
-        speak("開始計時");
+        if(!leg.holdSince){ leg.holdSince=now; setCue("站穩一下，馬上開始計時"); }
+        else if(now-leg.holdSince>=400){
+          leg.t0=now; leg.hipXs=[]; leg.downSince=0; leg.cueLost=false;
+          phase="running";
+          setCue("計時中，眼睛看前方，呼吸放鬆");
+          speak("開始計時");
+        }
+      }else{
+        leg.holdSince=0;
+        setCue("抬起一隻腳，計時就會開始");
+        if(now-leg.hintAt>=5000){ leg.hintAt=now; speak("把一隻腳抬離地面，手輕扶"); }
       }
       return;
     }
@@ -3597,10 +3675,13 @@
     $("mMid").textContent=swayLabel(leg.hipXs);
     $("mSide").textContent=leg.side;
     if(secs>=30){ setCue("30 秒到了，腳可以放下了"); endTest(true); return; }
-    if(!lifted){
-      if(!leg.downSince) leg.downSince=now;
-      else if(now-leg.downSince>450){ endTest(true); }
-    }else leg.downSince=0;
+    var g=footGeom();
+    if(poseLossEnds(leg,!!lifted,g.dx>dxLimit(g,.16,1.9),now)){
+      leg.seconds=Math.max(0,(leg.downSince-leg.t0)/1000);
+      endTest(true); return;
+    }
+    if(!lifted){ leg.cueLost=true; setCue("站回姿勢，扶穩，腳抬起來",true); }
+    else if(leg.cueLost){ leg.cueLost=false; setCue("計時中，眼睛看前方，呼吸放鬆"); }
   }
   function finishLeg(completed, rerender){
     var secs=leg.seconds||0, ready=hasAgeProfile();
@@ -4044,31 +4125,49 @@
   }
 
   /* ---------- tandem stance analysis (timed, like single-leg) ---------- */
-  function tandemPose(){
-    /* feet in a line: ankles close sideways, clearly apart front-back
-       (the front foot is nearer the camera, so lower in the image) */
-    var la=pt(27), ra=pt(28);
-    var dx=Math.abs(la.x-ra.x), dy=Math.abs(la.y-ra.y);
-    if(dx<0.075 && dy>0.035)
-      return la.y>ra.y ? "左腳在前" : "右腳在前";
+  function tandemPose(timing){
+    /* feet in a line: ankles close sideways, apart front-back by dy
+       OR depth (z / world z), thresholds calibrated to leg length —
+       the old dx<0.075 && dy>0.035 window missed real stances when
+       the phone was high or far. While timing, the stance-start
+       reference adds hysteresis: still holding roughly half the
+       stagger that started the clock still counts as holding. */
+    var g=footGeom();
+    if(liftedSide(timing)) return null;
+    if(g.dx<dxLimit(g,.10,1.2) &&
+       staggerHit(g,null,TANDEM_STAGGER,timing?0.62:1))
+      return g.front;
+    if(timing && tandem.ref && g.dx<dxLimit(g,.12,1.45) &&
+       (g.dy>=tandem.ref.dy*.45 || g.dz>=tandem.ref.dz*.45 ||
+        g.dzW>=tandem.ref.dzW*.45))
+      return g.front;
     return null;
   }
+  function tandemHint(){
+    var g=footGeom();
+    if(liftedSide()) return "抬起的腳先放下，雙腳踩地";
+    if(g.dx>=dxLimit(g,.10,1.2)) return "兩腳再靠近中線一點，站成一直線";
+    return "前腳再往前一點，前腳跟貼著後腳尖";
+  }
   function analyzeTandem(now){
-    var poseNow=tandemPose();
+    var poseNow=tandemPose(phase==="running");
     if(phase==="waiting"){
       hudClock.textContent="0.0"; hudNum.textContent="0";
+      if(now-(tandem.waitStart||now)>60000){ endTest(true); return; }
       if(poseNow){
         if(!tandem.holdSince){ tandem.holdSince=now; setCue("站穩一下，馬上開始計時"); }
         else if(now-tandem.holdSince>=600){
-          tandem.front=poseNow; tandem.t0=now;
-          tandem.hipXs=[]; tandem.downSince=0;
+          tandem.front=poseNow; tandem.t0=now; tandem.ref=footGeom();
+          tandem.hipXs=[]; tandem.downSince=0; tandem.cueLost=false;
           phase="running";
           setCue("計時中，眼睛看前方，手輕扶就好");
           speak("開始計時");
         }
       }else{
         tandem.holdSince=0;
-        setCue("前腳跟貼著後腳尖，兩腳成一直線站穩");
+        var hint=tandemHint();
+        setCue(hint+"，站穩計時就會開始");
+        if(now-tandem.hintAt>=5000){ tandem.hintAt=now; speak(hint); }
       }
       return;
     }
@@ -4083,10 +4182,14 @@
     $("mMid").textContent=swayLabel(tandem.hipXs);
     $("mSide").textContent=tandem.front||"–";
     if(secs>=30){ setCue("30 秒到了，腳可以分開了"); endTest(true); return; }
-    if(!poseNow){
-      if(!tandem.downSince) tandem.downSince=now;
-      else if(now-tandem.downSince>450){ endTest(true); }
-    }else tandem.downSince=0;
+    var g=footGeom();
+    var clearBreak=g.dx>dxLimit(g,.16,1.9)||!!liftedSide(true);
+    if(poseLossEnds(tandem,!!poseNow,clearBreak,now)){
+      tandem.seconds=Math.max(0,(tandem.downSince-tandem.t0)/1000);
+      endTest(true); return;
+    }
+    if(!poseNow){ tandem.cueLost=true; setCue("站回姿勢，扶穩，前腳跟貼著後腳尖",true); }
+    else if(tandem.cueLost){ tandem.cueLost=false; setCue("計時中，眼睛看前方，手輕扶就好"); }
   }
   function finishTandem(completed, rerender){
     var secs=tandem.seconds||0, ready=hasAgeProfile();
@@ -4166,47 +4269,98 @@
 
   /* ---------- four-stage balance (CDC STEADI, camera) ----------
      Stage poses from ankle geometry: 1 feet together, 2 semi-tandem
-     (one foot half a step ahead), 3 tandem (heel to toe, same check
-     as the tandem item), 4 single leg (same lifted-foot check).
-     Each stage: wait for the pose, hold 600ms, time 10s; losing the
-     pose for >450ms ends the test at that stage, passing speaks the
-     next stage. Waiting >60s to get into a stage also ends it with
-     the stages already passed, so nobody is left standing forever. */
+     (one foot half a step ahead), 3 tandem (heel to toe), 4 single
+     leg. Stage 1 doubles as calibration: the feet-together dx/dy/dz
+     medians become the personal baseline, and stages 2-3 are judged
+     by the stagger change from it (dy or depth), scaled by leg
+     length — the old fixed windows (stage 2 dy 0.02-0.05, stage 3
+     dx<0.075 && dy>0.04) could not be entered at all from a frontal
+     camera at some distances/heights. Each stage: wait for the pose
+     (with a specific correction hint on screen, spoken every ~5s),
+     hold 600ms, time 10s; losing the pose for >1000ms ends the test
+     at that stage (a clear step apart ends it in 350ms), passing
+     speaks the next stage. Waiting >60s to get into a stage also
+     ends it with the stages already passed. */
   var FOUR_NAMES=["雙腳併攏","半前後腳","前後腳（腳跟碰腳尖）","單腳站"];
   var FOUR_CUES=["雙腳併攏站穩","一腳往前半步，半前後腳站穩",
     "前腳跟貼著後腳尖站穩","抬起一隻腳站穩"];
-  function fourPose(stage){
-    var la=pt(27), ra=pt(28);
-    var dx=Math.abs(la.x-ra.x), dy=Math.abs(la.y-ra.y);
-    var hipW=Math.abs(pt(23).x-pt(24).x);
-    if(stage===1) return dx<Math.max(0.08,hipW*1.0) && dy<0.025 && !liftedSide();
-    if(stage===2) return dx<0.10 && dy>=0.02 && dy<=0.05 && !liftedSide();
-    /* stage 3 is stricter than the tandem item's own check so slipping
-       back to semi-tandem does not still count as heel-to-toe */
-    if(stage===3) return dx<0.075 && dy>0.04 && !liftedSide();
-    return !!liftedSide();
+  function fourPose(stage,timing){
+    var g=footGeom(), loose=timing?0.62:1;
+    if(stage===4) return !!liftedSide(timing);
+    if(liftedSide(timing)) return false;
+    if(stage===1) return g.dx<dxLimit(g,.085,1.05) &&
+      g.dy<.035*g.scale && g.dz<.075*g.scale;
+    if(stage===2){
+      if(g.dx<dxLimit(g,.115,1.35) &&
+         staggerHit(g,four.base,SEMI_STAGGER,loose)) return true;
+    }else{
+      if(g.dx<dxLimit(g,.10,1.2) &&
+         staggerHit(g,four.base,TANDEM_STAGGER,loose)) return true;
+    }
+    /* timing hysteresis vs the stance-start reference, same as tandem */
+    if(timing && four.ref && g.dx<dxLimit(g,.12,1.45) &&
+       (g.dy>=four.ref.dy*.45 || g.dz>=four.ref.dz*.45 ||
+        g.dzW>=four.ref.dzW*.45)) return true;
+    return false;
+  }
+  /* specific correction for the current geometry, not just the
+     stage name repeated: which way to move the feet */
+  function fourHint(stage){
+    var g=footGeom();
+    if(stage<4 && liftedSide()) return "抬起的腳先放下，雙腳踩地站穩";
+    if(stage===1){
+      if(g.dx>=dxLimit(g,.085,1.05)) return "雙腳再靠近一點，兩腳併攏站穩";
+      return "兩腳站齊，不要一前一後";
+    }
+    if(stage===2){
+      if(g.dx>=dxLimit(g,.115,1.35)) return "兩腳再靠近中線一點";
+      return "前腳再往前一點，往前半步站穩";
+    }
+    if(stage===3){
+      if(g.dx>=dxLimit(g,.10,1.2)) return "兩腳再靠近中線一點，站成一直線";
+      return "前腳再往前一點，前腳跟貼著後腳尖";
+    }
+    return "把一隻腳抬離地面，另一腳站穩，手輕扶";
+  }
+  function fourSampleBase(){
+    var g=footGeom(), s=four.baseSamples;
+    s.dx.push(g.dx); s.dy.push(g.dy); s.dz.push(g.dz); s.dzW.push(g.dzW);
+    if(s.dy.length>600){ s.dx.shift(); s.dy.shift(); s.dz.shift(); s.dzW.shift(); }
+  }
+  function fourFinalizeBase(){
+    var s=four.baseSamples;
+    if(s.dy.length<3) return;
+    function med(xs){
+      var a=xs.slice().sort(function(x,y){return x-y;}), m=a.length>>1;
+      return a.length%2?a[m]:(a[m-1]+a[m])/2;
+    }
+    four.base={dx:med(s.dx),dy:med(s.dy),dz:med(s.dz),dzW:med(s.dzW)};
   }
   function fourPassedCount(){
     return four.results.filter(function(r){ return r.passed; }).length;
   }
   function analyzeFour(now){
-    var stage=four.stage, poseNow=fourPose(stage);
+    var stage=four.stage, poseNow=fourPose(stage,phase==="running");
     $("mMain").textContent="第 "+stage+" 階";
     $("mSide").textContent=fourPassedCount()+" 階";
     if(phase==="waiting"){
       hudClock.textContent="0.0"; hudNum.textContent=stage;
       if(now-four.waitStart>60000){ endTest(true); return; }
       if(poseNow){
+        if(stage===1) fourSampleBase();
         if(!four.holdSince){ four.holdSince=now; setCue("站穩一下，馬上開始計時"); }
         else if(now-four.holdSince>=600){
           four.t0=now; four.hipXs=[]; four.downSince=0; four.timing=true;
+          four.ref=footGeom(); four.cueLost=false;
           phase="running";
           setCue("第 "+stage+" 階計時中，站滿 10 秒");
           speak("開始計時");
         }
       }else{
         four.holdSince=0;
-        setCue("第 "+stage+" 階："+FOUR_CUES[stage-1]+"，計時就會開始");
+        var hint=fourHint(stage);
+        setCue("第 "+stage+" 階："+hint+"，計時就會開始");
+        if(now-four.hintAt>=5000){ four.hintAt=now; speak(hint); }
       }
       return;
     }
@@ -4217,26 +4371,35 @@
     four.hipXs.push(hip.x);
     if(four.hipXs.length>900) four.hipXs.shift();
     $("mMid").textContent=swayLabel(four.hipXs);
+    if(stage===1 && poseNow) fourSampleBase();
     if(secs>=10){
       four.timing=false;
+      if(stage===1) fourFinalizeBase();
       four.results.push({stage:stage,secs:10,passed:true,
         sway:swayLabel(four.hipXs)});
       if(stage>=4){ endTest(true); return; }
       four.stage=stage+1; four.holdSince=0; four.waitStart=now;
-      four.downSince=0; phase="waiting";
+      four.downSince=0; four.ref=null; four.hintAt=now; phase="waiting";
       setCue("第 "+stage+" 階站滿！換第 "+four.stage+" 階："+FOUR_CUES[four.stage-1]);
       speak("第"+stage+"階完成。換第"+four.stage+"階，"+FOUR_CUES[four.stage-1]);
       return;
     }
-    if(!poseNow){
-      if(!four.downSince) four.downSince=now;
-      else if(now-four.downSince>450){
-        four.timing=false;
-        four.results.push({stage:stage,secs:Math.max(0,secs-0.45),
-          passed:false,sway:swayLabel(four.hipXs)});
-        endTest(true);
-      }
-    }else four.downSince=0;
+    var g=footGeom();
+    var clearBreak=stage<4
+      ? (g.dx>dxLimit(g,.16,1.9)||!!liftedSide(true))
+      : g.dx>dxLimit(g,.15,1.8);
+    if(poseLossEnds(four,poseNow,clearBreak,now)){
+      four.timing=false;
+      four.results.push({stage:stage,
+        secs:Math.max(0,Math.min(10,(four.downSince-four.t0)/1000)),
+        passed:false,sway:swayLabel(four.hipXs)});
+      endTest(true); return;
+    }
+    if(!poseNow){ four.cueLost=true; setCue("站回姿勢，扶穩",true); }
+    else if(four.cueLost){
+      four.cueLost=false;
+      setCue("第 "+stage+" 階計時中，站滿 10 秒");
+    }
   }
   function finishFour(completed, rerender){
     /* natural finish (failed a stage / passed all / waited too long)
