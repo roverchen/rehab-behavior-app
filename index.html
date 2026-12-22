@@ -268,6 +268,75 @@
   .stage.sync .hud .big,.stage.sync .hud .clock{min-width:118px;padding:6px 14px 12px}
   .stage.sync .hud .big .num,.stage.sync .hud .clock .t{font-size:46px}
   .stage.sync .cue{left:8px;right:8px;bottom:14px;font-size:20px;padding:10px 12px}
+  /* ---------- fullscreen camera stage ----------
+     While the camera is live (framing, countdown, measuring) the stage
+     takes the whole window: the image fills the width without cropping
+     (object-fit:contain, black bars top/bottom in portrait, left/right
+     in landscape), the one number sits in the top bar, the one cue and
+     the thumb-zone buttons in the bottom bar, the demo in the corner,
+     離開 top-right. Everything else on the page is hidden until the
+     test ends or the person leaves; the how-to is read before the
+     camera opens, the result in the normal layout after. Overlays
+     align to a centered column so wide screens keep them near the
+     image instead of in the far corners. */
+  body.cam-full{overflow:hidden;--fs-col:min(92vw,760px)}
+  body.cam-full .wrap{visibility:hidden}
+  body.cam-full .stage-card,body.cam-full .bottom-bar{visibility:visible}
+  body.cam-full .stage-card{position:fixed;inset:0;z-index:60;border:0;
+    border-radius:0;box-shadow:none;background:#000}
+  body.cam-full .stage{width:100%;height:100vh;height:100dvh;
+    max-height:none;aspect-ratio:auto;background:#000}
+  body.cam-full .stage video{object-fit:contain}
+  body.cam-full .hud{left:calc(50% - var(--fs-col)/2);
+    top:calc(10px + env(safe-area-inset-top,0px))}
+  body.cam-full .stage.sync .hud .big,body.cam-full .stage.sync .hud .clock{min-width:132px;
+    padding:8px 18px 14px;background:rgba(8,30,36,.78);
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  body.cam-full .stage.sync .hud .big .num,body.cam-full .stage.sync .hud .clock .t{font-size:56px}
+  body.cam-full .stage.sync .demo-bg{left:calc(50% - var(--fs-col)/2);
+    top:calc(132px + env(safe-area-inset-top,0px));
+    width:min(24vw,124px);max-width:124px}
+  /* cue stays translucent enough that feet behind it still show:
+     framing is judged by the feet, the prompt must not hide them */
+  body.cam-full .stage.sync .cue{left:50%;right:auto;transform:translateX(-50%);
+    width:var(--fs-col);font-size:22px;padding:12px 16px;
+    background:rgba(8,30,36,.82);
+    bottom:calc(112px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  body.cam-full .stage.sync .cue.warn{background:rgba(120,53,8,.88)}
+  body.cam-full .countdown .cd-label{max-width:var(--fs-col);
+    margin-left:auto;margin-right:auto;border-radius:20px}
+  body.cam-full .stage.sync .auto-progress{left:50%;right:auto;transform:translateX(-50%);
+    width:var(--fs-col);
+    bottom:calc(98px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  body.cam-full .bottom-bar{z-index:70;background:transparent;
+    border-top:0;box-shadow:none}
+  body.cam-full .bottom-inner{max-width:calc(var(--fs-col) + 36px)}
+  body.cam-full .btn-ghost{background:rgba(8,30,36,.72);color:#fff;
+    border-color:rgba(255,255,255,.6)}
+  .stage-exit{display:none}
+  body.cam-full .stage-exit{display:inline-flex;align-items:center;gap:6px;
+    position:absolute;z-index:7;
+    top:calc(10px + env(safe-area-inset-top,0px));
+    right:calc(50% - var(--fs-col)/2);
+    min-height:48px;padding:8px 18px;border-radius:999px;
+    border:1.5px solid rgba(255,255,255,.55);background:rgba(8,30,36,.72);
+    color:#fff;font-size:17px;font-weight:900;
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  body.cam-full .stage-exit:active{background:rgba(8,30,36,.92)}
+  /* landscape phone: image fills the height, overlays shrink to fit */
+  @media (orientation:landscape) and (max-height:500px){
+    body.cam-full .stage.sync .hud .big,body.cam-full .stage.sync .hud .clock{min-width:108px;
+      padding:4px 14px 10px}
+    body.cam-full .stage.sync .hud .big .num,body.cam-full .stage.sync .hud .clock .t{font-size:40px}
+    body.cam-full .stage.sync .demo-bg{
+      top:calc(104px + env(safe-area-inset-top,0px));width:min(20vw,104px)}
+    body.cam-full .stage.sync .cue{font-size:19px;padding:8px 14px;
+      bottom:calc(92px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    body.cam-full .stage.sync .auto-progress{
+      bottom:calc(80px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    body.cam-full .bottom-inner{padding-top:8px}
+    body.cam-full .bottom-bar .btn{min-height:56px}
+  }
   .frame-guide{
     position:absolute;inset:4% 9%;z-index:3;border:3px dashed rgba(255,255,255,.55);
     border-radius:18px;pointer-events:none;transition:border-color .3s;
@@ -766,6 +835,7 @@
           </div>
           <div class="phone-phases" id="phonePhases" aria-hidden="true"></div>
           <div class="cue" id="cue" role="status">準備好了就按開始</div>
+          <button class="stage-exit" id="btnStageExit" type="button" aria-label="離開量測，回清單">✕ 離開</button>
           <div class="countdown" id="countdown" aria-hidden="true"><div><div id="countdownNum">3</div><div class="cd-label" id="countdownLabel"></div></div></div>
           <div class="auto-progress" id="autoProgress" aria-hidden="true"><div id="autoProgressBar"></div></div>
           <div class="stage-empty" id="stageEmpty">
@@ -2363,27 +2433,56 @@
       ctx.strokeStyle="rgba(8,30,36,.6)"; ctx.lineWidth=2; ctx.stroke();
     });
   }
-  /* where the camera image actually lands under object-fit:cover,
-     so the real skeleton overlays the body instead of the stage box */
-  function coverRect(){
+  /* where the camera image actually lands on the stage, so the real
+     skeleton overlays the body instead of the stage box: fullscreen
+     is object-fit:contain (whole image, black bars — the letterbox
+     offset is part of the rect), the in-page result view is cover */
+  function videoRect(){
     var W=canvas.width, H=canvas.height, vw=video.videoWidth, vh=video.videoHeight;
     if(!vw||!vh) return {x:0,y:0,w:W,h:H};
-    var sc=Math.max(W/vw,H/vh), dw=vw*sc, dh=vh*sc;
+    var sc=camFull ? Math.min(W/vw,H/vh) : Math.max(W/vw,H/vh);
+    var dw=vw*sc, dh=vh*sc;
     return {x:(W-dw)/2, y:(H-dh)/2, w:dw, h:dh};
   }
-  /* sync demo window: matches the .stage.sync .demo-bg corner box
-     (kept small so it never covers the person or the one HUD number) */
-  function pipRect(){
+  /* the framing guide hugs the actual image rect in fullscreen
+     (inset 9% / 4% of the image, same as its in-page CSS), so the
+     dashed box never promises frame the black bars do not have */
+  var guideKey="";
+  function layoutFrameGuide(){
+    if(!camFull){ guideKey=""; return; }
+    var vw=video.videoWidth, vh=video.videoHeight;
+    if(!vw||!vh) return;
     var r=stage.getBoundingClientRect();
-    var sx=canvas.width/(r.width||canvas.width);
-    var w=Math.min(r.width*0.26,150)*sx;
-    return {x:12*sx, y:112*sx, w:w, h:w*3.4/3};
+    if(!r.width||!r.height) return;
+    var sc=Math.min(r.width/vw,r.height/vh), dw=vw*sc, dh=vh*sc;
+    var x=(r.width-dw)/2+dw*0.09, y=(r.height-dh)/2+dh*0.04;
+    var w=dw*0.82, h=dh*0.92;
+    var key=[x,y,w,h].map(function(v){return Math.round(v);}).join(",");
+    if(key===guideKey) return;
+    guideKey=key;
+    var fg=$("frameGuide");
+    fg.style.left=x+"px"; fg.style.top=y+"px";
+    fg.style.width=w+"px"; fg.style.height=h+"px";
+    fg.style.right="auto"; fg.style.bottom="auto";
+  }
+  /* sync demo window: measured from the .demo-bg element itself, so
+     the demo skeleton aligns with its corner box in every layout
+     (in-page, fullscreen portrait, fullscreen landscape) */
+  function pipRect(){
+    var demo=stage.querySelector(".demo-bg");
+    var r=stage.getBoundingClientRect();
+    var d=demo?demo.getBoundingClientRect():null;
+    if(!d||!r.width||!r.height||!d.width) return {x:0,y:0,w:0,h:0};
+    var sx=canvas.width/r.width, sy=canvas.height/r.height;
+    return {x:(d.left-r.left)*sx, y:(d.top-r.top)*sy,
+            w:d.width*sx, h:d.height*sy};
   }
   function drawSkeleton(){
     var w=canvas.width, h=canvas.height;
     ctx.clearRect(0,0,w,h);
     if(source==="sync"){
-      drawOne(landmarks,coverRect(),true);  /* real person, main stage */
+      layoutFrameGuide();
+      drawOne(landmarks,videoRect(),true);  /* real person, main stage */
       drawOne(demoLm,pipRect(),false);      /* demo model, corner window */
     }
   }
@@ -2391,7 +2490,14 @@
     var r=stage.getBoundingClientRect();
     if(r.width>0){ canvas.width=Math.round(r.width*2); canvas.height=Math.round(r.height*2); }
   }
-  window.addEventListener("resize",sizeCanvas);
+  /* rotation and iOS toolbar collapse both change the stage box:
+     re-size the canvas and re-hug the guide to the image */
+  function onViewportResize(){ sizeCanvas(); layoutFrameGuide(); }
+  window.addEventListener("resize",onViewportResize);
+  window.addEventListener("orientationchange",onViewportResize);
+  if(window.visualViewport)
+    window.visualViewport.addEventListener("resize",onViewportResize);
+  video.addEventListener("resize",onViewportResize);
 
   /* ---------- status lights + single-person auto start ---------- */
   function showAutoProgress(frac){
@@ -2441,6 +2547,7 @@
     return false;
   }
   function refreshStatus(){
+    syncCamFull();
     updateHudBar();
     if(isManualMode()){
       $("btnSyncStart").hidden = phase==="done";
@@ -2774,6 +2881,36 @@
   }
 
   /* ---------- camera + MediaPipe ---------- */
+  /* fullscreen while the camera is live and the test has not ended:
+     framing, countdown and measuring get the whole window; a finished
+     test returns to the normal layout so the result reads there, and
+     再測一次／auto re-arm re-enters on the next countdown. Phone-sensor
+     and manual items never enter (no camera image to fill). */
+  var camFull=false;
+  function syncCamFull(){
+    var want=source==="sync" && phase!=="done" && !$("viewDetail").hidden;
+    if(want===camFull) return;
+    camFull=want;
+    document.body.classList.toggle("cam-full",want);
+    if(!want){
+      var fg=$("frameGuide");
+      fg.style.left=fg.style.top=fg.style.width=fg.style.height="";
+      fg.style.right=fg.style.bottom="";
+      guideKey="";
+    }
+    sizeCanvas();
+    requestAnimationFrame(function(){
+      sizeCanvas(); layoutFrameGuide();
+      /* just finished with the camera still on: land on the result */
+      if(!want && phase==="done" && source==="sync"){
+        var r=$("result");
+        if(r && r.classList.contains("show")){
+          var ry=r.getBoundingClientRect().top+window.scrollY-16;
+          window.scrollTo(0,Math.max(0,ry));
+        }
+      }
+    });
+  }
   function applySourceUI(){
     stage.classList.toggle("sync", source==="sync");
     stage.classList.toggle("stage-live", source!=="none");
@@ -8948,6 +9085,9 @@
   $("btnBackTop").addEventListener("click",showCatalog);
   $("btnBackBottom").addEventListener("click",showCatalog);
   $("btnBackBar").addEventListener("click",showCatalog);
+  /* fullscreen 離開: same exit as 回清單 — cancels any running test
+     without a partial record and turns the camera off */
+  $("btnStageExit").addEventListener("click",showCatalog);
   function wireToggle(btnId, bodyId){
     $(btnId).addEventListener("click",function(){
       var body=$(bodyId), open=body.hidden;
