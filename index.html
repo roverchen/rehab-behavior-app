@@ -73,30 +73,21 @@
   }
   .profile-summary{background:var(--teal-soft);border-radius:14px;padding:10px 16px;font-size:16.5px;margin-top:12px}
   .profile-summary strong{font-size:18px}
-  .profile-summary.missing{background:var(--amber-soft)}
-  .profile-summary.missing strong{color:var(--amber)}
   .age-bar{scroll-margin-top:16px}
-  /* age track banner: which of 中年預防 / 高齡復健 this person is on */
-  .track-banner{border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
-    background:var(--teal-soft);padding:16px 20px;margin-bottom:14px}
-  .track-banner.plus{background:var(--amber-soft)}
-  .track-banner.unset{background:var(--panel)}
-  .track-banner .track-name{font-size:22px;font-weight:900;color:var(--teal)}
-  .track-banner.plus .track-name{color:var(--amber)}
-  .track-banner .track-line{display:block;font-size:16.5px;font-weight:700;color:var(--ink);margin-top:2px}
-  .track-banner .track-sub{display:block;font-size:15px;color:var(--muted);font-weight:700;margin-top:2px}
   .age-bar.flash{animation:ageFlash 1.6s ease}
   @keyframes ageFlash{
     0%,60%{box-shadow:0 0 0 5px var(--amber),var(--shadow)}
     100%{box-shadow:var(--shadow)}
   }
   .age-bar .note{margin-top:8px}
-  /* age settings collapse to one row: they never block the test,
-     so they do not get the first screen */
-  .age-toggle{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;
-    padding:14px 20px;min-height:60px;text-align:left;color:var(--ink)}
+  /* age state lives in this one collapsed row (track + age, plus one
+     sub-line: the unset hint or the track's one-line positioning);
+     the inputs fold away until asked */
+  .age-toggle{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;width:100%;
+    background:none;border:0;padding:14px 20px;min-height:60px;text-align:left;color:var(--ink)}
   .age-toggle-label{font-size:18px;font-weight:900;white-space:nowrap}
-  .age-toggle-value{flex:1;color:var(--muted);font-size:16.5px;font-weight:700}
+  .age-toggle-value{flex:1;color:var(--teal);font-size:16.5px;font-weight:900;white-space:nowrap}
+  .age-toggle-sub{flex-basis:100%;color:var(--muted);font-size:15px;font-weight:700;line-height:1.5}
   .chev{font-size:26px;line-height:1;color:var(--teal);font-weight:900;transition:transform .2s}
   [aria-expanded="true"]>.chev{transform:rotate(90deg)}
   .age-body{padding:0 20px 18px}
@@ -583,21 +574,19 @@
 <div class="wrap">
   <header class="intro" id="introHeader">
     <h1>選本次要測的項目</h1>
-    <p>全年齡共用同一套量測，依年齡自動分軌、推薦適合的項目，不適合的直接隱藏：<strong>6–12 歲兒童</strong>（家長陪同）、<strong>13–17 歲青少年</strong>、<strong>18–39 歲年輕成人</strong>、<strong>40–64 歲中年預防</strong>、<strong>65–79 歲高齡復健</strong>、<strong>80 歲以上加強扶持</strong>。原地動作<strong>用鏡頭</strong>跟著示範做；走動的項目<strong>把手機放口袋</strong>用感測器量；感測器量不到的，<strong>手動記錄</strong>並誠實標示。</p>
+    <p>依年齡推薦適合項目，不適合的隱藏；原地動作<strong>用鏡頭</strong>、走動項目<strong>手機放口袋</strong>、量不到的<strong>手動記錄</strong>。</p>
   </header>
 
-  <section class="track-banner unset" id="trackBanner" aria-label="目前分軌" role="status"></section>
-
-  <!-- ===== age: one compact block, applies to every item ===== -->
+  <!-- ===== age: the one place age/track state is stated ===== -->
   <section class="card age-bar" id="ageBar" aria-label="年齡與同齡對照">
     <button type="button" class="age-toggle" id="ageToggle" aria-expanded="false" aria-controls="ageBody">
       <span class="age-toggle-label">年齡分軌與同齡對照</span>
       <span class="age-toggle-value" id="ageSummaryValue">尚未設定</span>
       <span class="chev" aria-hidden="true">›</span>
+      <span class="age-toggle-sub" id="ageSummarySub">設定後依年齡推薦項目，結果出現同齡對照；未設定先顯示保守版</span>
     </button>
     <div class="age-body" id="ageBody" hidden>
     <div class="age-row">
-      <h2>你的年齡</h2>
       <div class="seg" role="group" aria-label="年齡輸入方式">
         <button type="button" id="segBirth" aria-pressed="true">填出生年月</button>
         <button type="button" id="segRange" aria-pressed="false">選年齡區間</button>
@@ -634,8 +623,8 @@
         </select>
       </div>
     </div>
-    <div class="profile-summary" id="profileSummary" role="status"></div>
-    <p class="note">只填出生年月即可，不用完整生日，系統會自動分軌：6–12 歲「兒童」、13–17 歲「青少年」、18–39 歲「年輕成人」、40–64 歲「中年預防」、65–79 歲「高齡復健」、80 歲以上「加強扶持」，並依年齡推薦項目、不適合的隱藏。常模依年齡組換來源（兒童青少年：教育部體適能；伏地挺身：ACSM／CSEP；中年：Barros-Poblete 2025／Rikli &amp; Jones 1999；高齡：CDC STEADI；單腳站：Springer 2007），不填性別顯示男女範圍；年齡只用來對照，不混成總分。</p>
+    <div class="profile-summary" id="profileSummary" role="status" hidden></div>
+    <p class="note" id="ageNote">只填出生年月即可，不用完整生日；不填性別顯示男女範圍，年齡只用來對照，不混成總分。</p>
     </div>
   </section>
 
@@ -655,19 +644,18 @@
         <p class="today-warn" id="todayWarn" hidden></p>
         <ul class="practice-list" id="practiceList"></ul>
         <p class="retest-line" id="retestLine" hidden></p>
-        <p class="note" id="todayNote">依你最近的量測挑比較弱的項目給一般練習建議，劑量依分軌調整，點項目進去就能跟著做；做完按「打卡」。這不是個人化醫療處方，疼痛、頭暈或胸悶就停下休息。</p>
+        <p class="note" id="todayNote">依你最近的量測挑比較弱的項目給一般練習建議，點項目進去就能跟著做；做完按「打卡」。這不是個人化醫療處方，疼痛、頭暈或胸悶就停下休息。</p>
       </section>
       <p class="today-warn" id="guardianBanner" hidden>兒童項目請家長全程在旁邊陪同：先確認地面淨空、防滑，跳躍落地膝蓋微彎；孩子說痛、頭暈或不舒服就停下。兒童的紀錄只存在這支手機，需要家長同意後再使用。</p>
       <h2 class="section-label" id="readyLabel">為你推薦</h2>
-      <p class="sensor-note" id="readyNote"></p>
       <h3 class="sensor-label" id="cameraLabel">鏡頭量測（16 項）</h3>
-      <p class="sensor-note">原地做的動作，手機放桌上拍全身。</p>
+      <p class="sensor-note" id="cameraNote">原地做的動作，手機放桌上拍全身。</p>
       <div class="ready-list" id="readyList"></div>
       <h3 class="sensor-label" id="phoneLabel">手機放口袋量測（10 項）</h3>
-      <p class="sensor-note">起身、走路、轉身這類會走出鏡頭畫面的項目，改用手機內建的加速度與陀螺儀感測器，不用開鏡頭、不用另外買穿戴裝置。感測器量不到的部分，測完會請你手動確認，紀錄會標示。</p>
+      <p class="sensor-note" id="phoneNote">起身、走路、轉身這類會走出鏡頭畫面的項目，改用手機內建的加速度與陀螺儀感測器，不用開鏡頭、不用另外買穿戴裝置。感測器量不到的部分，測完會請你手動確認，紀錄會標示。</p>
       <div class="ready-list" id="phoneList"></div>
       <h3 class="sensor-label" id="manualLabel">手動記錄（2 項）</h3>
-      <p class="sensor-note">阻力大小、全天步行時間這類鏡頭和感測器都量不到的，由你選填或打卡，紀錄明示「手動記錄」，不假裝自動量測。</p>
+      <p class="sensor-note" id="manualNote">阻力大小、全天步行時間這類鏡頭和感測器都量不到的，由你選填或打卡，紀錄明示「手動記錄」，不假裝自動量測。</p>
       <div class="ready-list" id="manualList"></div>
       <button type="button" class="others-toggle" id="othersToggle" aria-expanded="false" aria-controls="othersBody">
         <span>其他項目</span>
@@ -1695,54 +1683,40 @@
       try{ target.focus({preventScroll:true}); }catch(e){ target.focus(); }
     }, reduced?60:500);
   }
-  function renderTrackBanner(){
-    var el=$("trackBanner"); if(!el) return;
-    if(!hasAgeProfile()){
-      el.className="track-banner unset";
-      el.innerHTML='<span class="track-name">尚未分軌</span>'+
-        '<span class="track-line">設定出生年月後自動分軌：6–12 歲「兒童」、13–17 歲「青少年」、18–39 歲「年輕成人」、40–64 歲「中年預防」、65–79 歲「高齡復健」、80 歲以上「加強扶持」。</span>'+
-        '<span class="track-sub">未設定前先顯示扶持保守版項目與劑量，同齡對照不顯示，不用預設年齡猜；設定後依年齡推薦、不適合的隱藏。</span>';
-      return;
-    }
-    var p=profile();
-    el.className="track-banner"+(p.isPlus?" plus":"");
-    el.innerHTML='<span class="track-name"></span>'+
-      '<span class="track-line"></span><span class="track-sub"></span>';
-    el.querySelector(".track-name").textContent=
-      "目前分軌："+p.trackLabel+"（"+p.bandLabel+"）";
-    el.querySelector(".track-line").textContent=p.trackLine;
-    el.querySelector(".track-sub").textContent=
-      "量測引擎全年齡共用；推薦項目、常模、練習目標與劑量依分軌調整，不適合的項目直接隱藏。改年齡會自動換軌。"+
-      (p.isChild?"兒童項目請家長全程陪同。":"");
-  }
+  /* age/track state is stated once, in the collapsed age row:
+     value = track + age (or 尚未設定), sub-line = the unset hint or
+     the track's one-line positioning. The expanded area adds only
+     the inputs, one status line (comparison group + threshold/norm
+     source in brief), and one short note. */
   function renderProfile(){
     saveState(); /* birth year/month, age band, sex persist on this phone */
-    renderTrackBanner();
     var summary=$("profileSummary");
+    $("ageNote").textContent = ageMode==="range"
+      ? "選區間即可；不填性別顯示男女範圍，年齡只用來對照，不混成總分。"
+      : "只填出生年月即可，不用完整生日；不填性別顯示男女範圍，年齡只用來對照，不混成總分。";
     if(!hasAgeProfile()){
       $("ageSummaryValue").textContent="尚未設定";
-      summary.classList.add("missing");
-      summary.innerHTML =
-        "<strong>尚未設定"+(ageMode==="range"?"年齡區間":"出生年月")+"</strong>，還沒分軌、同齡對照還不能顯示。"+
-        "填好出生年和月（或選好年齡區間），會自動分軌並依年齡推薦項目，測驗結果也會出現同齡對照；"+
-        "在那之前不會用預設年齡猜。";
+      $("ageSummarySub").textContent=
+        "設定後依年齡推薦項目，結果出現同齡對照；未設定先顯示保守版";
+      summary.hidden=true;
+      summary.innerHTML="";
     }else{
-      summary.classList.remove("missing");
       var p=profile(), th=threshold(), sex=$("selSex").value;
-      $("ageSummaryValue").textContent =
-        p.trackLabel+" · "+(ageMode==="range" ? p.ageLabel
-          : p.ageLabel+" · "+p.bandLabel);
+      $("ageSummaryValue").textContent = p.trackLabel+" · "+
+        (ageMode==="range" ? p.ageLabel : p.age+" 歲");
+      /* child trackLine's 家長陪同 is already the guardianBanner's job */
+      $("ageSummarySub").textContent = p.isChild
+        ? p.trackLine.replace(/^家長陪同一起動：/,"")
+        : p.trackLine;
       var sexLabel = sex==="f"?"女性":sex==="m"?"男性":"性別未填";
+      summary.hidden=false;
       summary.innerHTML =
-        "<strong>"+p.ageLabel+"，"+p.trackLabel+"</strong>，以 "+p.bandLabel+"、"+sexLabel+" 對照。"+
+        "以 "+p.bandLabel+"、"+sexLabel+" 對照；"+
         (p.band<40
-          ? "首頁已依年齡推薦項目、不適合的隱藏；常模來源："+
-            (p.isYoung?"伏地挺身 ACSM／CSEP，其餘為練習目標。"
-                      :"教育部體適能 PR50（12 歲起），其餘為練習目標。")+
-            (p.isChild?"兒童請家長全程陪同。":"")
+          ? "常模："+(p.isYoung?"伏地挺身 ACSM／CSEP，其餘為練習目標。"
+                              :"教育部體適能 PR50（12 歲起），其餘為練習目標。")
           : "30 秒椅子起身"+(th.kind==="range"?"同齡中間 50% 範圍":"同齡門檻")+
-            "：<strong>"+th.text+"</strong>（"+th.src+"）"+
-            (th.borrow?"（"+th.borrow+"）":""))+
+            "：<strong>"+th.text+"</strong>。")+
         (p.clamped?"（"+p.outLabel+"，低於 6 歲分軌起點，借用 "+p.bandLabel+" 對照，僅供參考）":"");
     }
     if(todayReady){ renderToday(); renderReady(); renderChips(); renderItems(); }
@@ -8504,9 +8478,7 @@
       warn.textContent="兒童練習請家長全程陪同，地面淨空防滑；孩子說痛、頭暈或不舒服就停下休息。";
     }else warn.hidden=true;
     var tn=$("todayNote");
-    if(tn) tn.textContent="依你最近的量測挑比較弱的項目給一般練習建議，劑量依分軌調整"+
-      (hasAgeProfile()?"（目前："+profile().trackLabel+"）":"（尚未分軌，先用扶持保守版）")+
-      "，點項目進去就能跟著做；做完按「打卡」。這不是個人化醫療處方，疼痛、頭暈或胸悶就停下休息。";
+    if(tn) tn.textContent="依你最近的量測挑比較弱的項目給一般練習建議，點項目進去就能跟著做；做完按「打卡」。這不是個人化醫療處方，疼痛、頭暈或胸悶就停下休息。";
     var todayDone=checkins[todayKey()]||[];
     list.innerHTML="";
     pickPractice().forEach(function(pick){
@@ -8778,22 +8750,18 @@
     var phone=rec.filter(function(it){ return it[3]==="phone"; });
     var manual=rec.filter(function(it){ return it[3]==="manual"; });
     $("guardianBanner").hidden=trk!=="child";
-    $("readyLabel").textContent=trk
-      ? "為你推薦 "+rec.length+" 項（"+TRACKS[trk].label+"）"
-      : "保守版顯示 "+rec.length+" 項（尚未分軌）";
-    $("readyNote").textContent=trk
-      ? "依你的年齡推薦；適合但非主推的收在下方「其他項目」，不適合這個年齡的不會出現。"
-      : "設定出生年月後，會依年齡推薦適合項目、不適合的隱藏；未設定前先顯示扶持保守版。";
+    /* track/unset state is stated once in the age row above;
+       here only the count, which changes when the track changes */
+    $("readyLabel").textContent="為你推薦 · "+rec.length+" 項";
     $("cameraLabel").textContent="鏡頭量測（"+ready.length+" 項）";
     $("phoneLabel").textContent="手機放口袋量測（"+phone.length+" 項）";
     $("manualLabel").textContent="手動記錄（"+manual.length+" 項）";
-    [["readyList",ready,"cameraLabel"],["phoneList",phone,"phoneLabel"],
-     ["manualList",manual,"manualLabel"]].forEach(function(pair){
+    [["readyList",ready,"cameraLabel","cameraNote"],
+     ["phoneList",phone,"phoneLabel","phoneNote"],
+     ["manualList",manual,"manualLabel","manualNote"]].forEach(function(pair){
       var list=$(pair[0]); list.innerHTML="";
       var show=pair[1].length>0;
-      list.hidden=!show; $(pair[2]).hidden=!show;
-      if(pair[2]==="cameraLabel")
-        document.querySelectorAll(".sensor-note")[1].hidden=!show;
+      list.hidden=!show; $(pair[2]).hidden=!show; $(pair[3]).hidden=!show;
       pair[1].forEach(function(it){
         var b=document.createElement("button");
         b.type="button"; b.className="item-row";
@@ -8806,10 +8774,6 @@
         list.appendChild(b);
       });
     });
-    /* sensor notes under phone/manual labels follow their lists */
-    var notes=document.querySelectorAll("#viewCatalog .sensor-note");
-    if(notes[2]) notes[2].hidden=phone.length===0;
-    if(notes[3]) notes[3].hidden=manual.length===0;
   }
   function renderItems(){
     var grid=$("itemGrid"); grid.innerHTML="";
