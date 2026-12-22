@@ -245,15 +245,14 @@
   .stage{position:relative;background:var(--stage);aspect-ratio:3/3.4;max-height:78vh;width:100%;overflow:hidden}
   @media (max-width:880px){.stage{aspect-ratio:3/3.6;max-height:none}}
   .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-  /* adaptive fit (stageFit() in JS toggles .fit-contain): a stream
-     turned the same way as the stage covers it edge to edge; a
-     stream turned the other way (landscape frame, portrait phone)
-     is contained at maximum size instead — field of view wins over
-     filling the screen, because cover-cropping the sides is what
-     made full-body framing hard to reach. The space the contained
-     image leaves is layout, not black waste: the number, cue and
-     demo window live there. */
-  .stage.fit-contain video{object-fit:contain}
+  /* the camera image always covers the stage turned the way the
+     phone is held: a portrait phone gets a portrait picture filling
+     the screen, never a landscape band. A stream that still arrives
+     landscape is either cover-cropped upright (content already
+     upright in the frame) or rotated 90° on the overlay canvas
+     (.rotate-display hides the raw video element; drawSkeleton
+     redraws it rotated, skeleton and framing in upright coords). */
+  .stage.rotate-display video{opacity:0}
   .stage video{transform:scaleX(-1)}
   .stage canvas{z-index:2}
   .stage .demo-bg{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:none}
@@ -281,11 +280,11 @@
      While the camera is live (framing, countdown, measuring) the stage
      takes the whole window. A portrait stream (asked for first, 9:16)
      covers it edge to edge; if the
-     device still hands back a landscape frame, the image is contained
-     at full width with nothing cropped — the top/bottom space holds
-     the number, demo window, cue and buttons on the stage backdrop
-     instead of black bars. The skeleton mapping and the framing
-     checks follow whichever fit is active (visibleFrame/videoRect).
+     device still hands back a landscape frame, the display layer
+     still presents it portrait (cover-crop when the content is
+     upright in the frame, 90° rotation when it is sideways) — never
+     a landscape band. The skeleton mapping and the framing checks
+     follow the displayed portrait image (visibleFrame/videoRect).
      Everything else on the page is hidden until the test ends or the
      person leaves; the how-to is read before the camera opens, the
      result in the normal layout after. Overlays align to a centered
@@ -300,7 +299,6 @@
     max-height:none;aspect-ratio:auto;
     background:radial-gradient(120% 90% at 50% 0%,#17434e 0%,#0d2b33 62%)}
   body.cam-full .stage video{object-fit:cover}
-  body.cam-full .stage.fit-contain video{object-fit:contain}
   body.cam-full .hud{left:calc(50% - var(--fs-col)/2);
     top:calc(10px + env(safe-area-inset-top,0px))}
   body.cam-full .stage.sync .hud .big,body.cam-full .stage.sync .hud .clock{min-width:132px;
@@ -338,17 +336,17 @@
     color:#fff;font-size:17px;font-weight:900;
     backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
   body.cam-full .stage-exit:active{background:rgba(8,30,36,.92)}
-  /* temporary diagnostic: the stream's actual resolution, small under
-     the exit button, so a wrong-shaped stream (landscape frame on a
-     portrait phone) can be reported exactly; remove once the shape
-     ladder is confirmed on real devices */
+  /* diagnostic: the stream's actual resolution and how it is being
+     displayed (e.g. stream 1280x720 -> display 720x1280 portrait),
+     small under the exit button, so a screenshot confirms it */
   .stream-diag{display:none}
   body.cam-full .stream-diag{display:block;position:absolute;z-index:7;
     top:calc(66px + env(safe-area-inset-top,0px));
     right:calc(50% - var(--fs-col)/2);
     padding:2px 10px;border-radius:999px;background:rgba(8,30,36,.55);
     color:rgba(255,255,255,.85);font-size:12.5px;font-weight:700;
-    font-variant-numeric:tabular-nums;pointer-events:none}
+    font-variant-numeric:tabular-nums;pointer-events:none;
+    white-space:nowrap;max-width:92vw}
   body.cam-full .stream-diag:empty{display:none}
   /* landscape phone: image fills the height, overlays shrink to fit */
   @media (orientation:landscape) and (max-height:500px){
@@ -1400,6 +1398,18 @@
   var demoLm = null;            // demo model in the corner window, never measured
   var lastSeenAt = 0;
   var stream = null, pose = null, poseBusy = false, rafId = null;
+  /* portrait display guarantee: when the stream's shape disagrees
+     with how the phone is held (landscape 1280x720 on a portrait
+     phone), the picture is still presented portrait — cover-cropped
+     if the content is upright in the frame, rotated 90 degrees if
+     the content itself is sideways (axis evidence from nose vs
+     ankles decides, see handleAxisEvidence). rotateDir +1 rotates
+     the frame clockwise to upright, -1 counter-clockwise. */
+  var displayRotate=false, rotateDir=-1, camEnteredAt=0;
+  var rotateSwitchCount=0, lastRotateSwitchAt=0, rotateTimeoutStage=0;
+  var axisStreakKind="", axisStreakN=0;
+  var poseInputTag={rotate:false,dir:-1}; /* what the in-flight pose.send saw */
+  var poseCanvas=null; /* rotated copy fed to MediaPipe in rotate mode */
   var demoStart = 0;
   /* last finished result, so setting the age afterwards can fill in the
      same-age layer in place instead of forcing a retest */
@@ -2641,35 +2651,155 @@
     idx.forEach(function(i){ s += (landmarks[i].visibility==null?1:landmarks[i].visibility); });
     return s/idx.length;
   }
-  /* adaptive fit, field of view first: a stream turned the same way
-     as the stage (portrait stream, portrait phone) covers it; a
-     stream turned the other way (the landscape frame some phones
-     insist on, portrait stage) is contained at maximum size with
-     nothing cropped. Cover-cropping that landscape frame to fill a
-     tall screen threw away most of its width and made full-body
-     framing hard to reach — the person had to back up much farther
-     for no measuring benefit. One decision, used by the CSS class,
-     the skeleton mapping and the framing checks alike. */
-  function stageFit(){
+  /* ---------- portrait display guarantee ----------
+     The picture is always presented turned the way the phone is
+     held: portrait phone, portrait picture filling the screen
+     (720x1280), never a 1280x720 landscape band. When the stream
+     itself disagrees with the hold, two cases, told apart by where
+     the person's head actually is in the raw frame:
+       content upright in a landscape frame (iOS Safari reporting /
+       delivering the sensor preset) -> cover-crop to portrait;
+       content sideways in the frame -> rotate the display 90
+       degrees, feed MediaPipe a rotated copy, and keep every
+       measurement coordinate in the upright frame.
+     Landmarks, framing checks, skeleton and guide all live in the
+     displayed (upright) coordinate system either way, with the
+     same left/right convention as a native portrait stream:
+     anatomical left at larger x before the selfie mirror, so side
+     labels never flip. */
+  function orientationMatches(w,h,portrait){
+    if(!w||!h) return false;
+    if(w===h) return true;
+    return portrait ? h>w : w>h;
+  }
+  function windowPortrait(){ return window.innerHeight>=window.innerWidth; }
+  /* stream shape disagrees with the hold (square stream never does) */
+  function shapeMismatch(){
     var vw=video.videoWidth, vh=video.videoHeight;
-    var r=stage.getBoundingClientRect();
-    if(!vw||!vh||!r.width||!r.height) return "cover";
-    return (vw>=vh)===(r.width>=r.height) ? "cover" : "contain";
+    if(!vw||!vh||vw===vh) return false;
+    return (vw>vh)===windowPortrait();
   }
-  var fitKey="";
-  function updateFitClass(){
-    var want=source==="sync" && stageFit()==="contain";
-    var key=want?"contain":"cover";
-    if(key===fitKey) return;
-    fitKey=key;
-    stage.classList.toggle("fit-contain",want);
-    guideKey=""; /* the guide re-hugs the new image rect next frame */
+  /* rotation is only ever effective while the shapes disagree:
+     turning the phone to landscape with a landscape stream goes
+     straight back to the plain 16:9 picture, no mis-rotation */
+  function rotating(){ return displayRotate && shapeMismatch(); }
+  /* displayed image size: swapped while rotating */
+  function displaySize(){
+    var vw=video.videoWidth, vh=video.videoHeight;
+    if(!vw||!vh) return null;
+    return rotating() ? {w:vh,h:vw} : {w:vw,h:vh};
   }
-  /* the stream's actual size: the video element's own dimensions once
-     it is attached (that is what is on screen), otherwise the track's
-     reported settings (all there is before attaching, which is when
-     the shape ladder checks whether it got the orientation it asked
-     for). Null when neither is known yet. */
+  /* raw-frame point -> upright point. dir +1: content head points
+     left in the raw frame, rotate clockwise; dir -1: head points
+     right, rotate counter-clockwise. Pure rotation (no reflection),
+     so anatomical left/right and z are preserved. */
+  function uprightPoint(pt,dir){
+    var q={}; for(var k in pt) q[k]=pt[k];
+    if(dir>0){ q.x=1-pt.y; q.y=pt.x; }
+    else{ q.x=pt.y; q.y=1-pt.x; }
+    return q;
+  }
+  function uprightLandmarks(lm,dir){
+    return lm ? lm.map(function(pt){ return uprightPoint(pt,dir); }) : lm;
+  }
+  /* canvas matrix mapping raw video pixels into rect, rotated to
+     upright; mirror=true adds the selfie flip used on screen.
+     Derived from uprightPoint: canvas = rect origin + (mirror ?
+     1-ux : ux, uy) * rect size, with (ux,uy) the upright point. */
+  function rotateMatrix(dir,rect,vw,vh,mirror){
+    var sx=rect.w/vh, sy=rect.h/vw; /* raw y drives canvas x and vice versa */
+    if(dir>0){ /* ux=1-y, uy=x */
+      return mirror ? [0,sy,sx,0,rect.x,rect.y]
+                    : [0,sy,-sx,0,rect.x+rect.w,rect.y];
+    }
+    /* dir<0: ux=y, uy=1-x */
+    return mirror ? [0,-sy,-sx,0,rect.x+rect.w,rect.y+rect.h]
+                  : [0,-sy,sx,0,rect.x,rect.y+rect.h];
+  }
+  /* which way the body axis points in the coordinates MediaPipe
+     just saw: nose relative to the ankle midpoint */
+  function axisEvidence(nose,ankleMid){
+    if(!nose||!ankleMid) return "unclear";
+    var dx=nose.x-ankleMid.x, dy=nose.y-ankleMid.y;
+    if(Math.abs(dy)>=Math.abs(dx)*1.25) return dy<0 ? "up" : "down";
+    if(Math.abs(dx)>=Math.abs(dy)*1.25) return dx<0 ? "head-left" : "head-right";
+    return "unclear";
+  }
+  function resetRotateState(){
+    displayRotate=false; rotateDir=-1;
+    rotateSwitchCount=0; lastRotateSwitchAt=0; rotateTimeoutStage=0;
+    axisStreakKind=""; axisStreakN=0;
+  }
+  function applyRotateSwitch(rotate,dir,now){
+    displayRotate=rotate; if(dir) rotateDir=dir;
+    rotateSwitchCount++; lastRotateSwitchAt=now||performance.now();
+    axisStreakKind=""; axisStreakN=0;
+    stableMs=0; notFullMs=0; fullAnnounced=false; showAutoProgress(null);
+    guideKey="";
+    updateDisplayMode();
+  }
+  /* evidence is in the input coordinates of the frame just measured
+     (tag says whether that input was already rotated). Switch only
+     while framing (phase idle/done), on 5 consistent frames, at
+     most one switch per 1.2s: by countdown the mode has settled
+     and is locked for the test. */
+  function handleAxisEvidence(ev,tag,now){
+    if(!shapeMismatch()) return;
+    if(phase!=="idle"&&phase!=="done") return;
+    var action="";
+    if(!tag.rotate){
+      if(ev==="head-left") action="rotate-cw";
+      else if(ev==="head-right") action="rotate-ccw";
+    }else{
+      if(ev==="down") action="flip";
+      else if(ev==="head-left"||ev==="head-right") action="unrotate";
+    }
+    if(!action){ axisStreakKind=""; axisStreakN=0; return; }
+    if(action===axisStreakKind) axisStreakN++;
+    else{ axisStreakKind=action; axisStreakN=1; }
+    if(axisStreakN<5) return;
+    if(now-lastRotateSwitchAt<1200) return;
+    if(action==="rotate-cw") applyRotateSwitch(true,1,now);
+    else if(action==="rotate-ccw") applyRotateSwitch(true,-1,now);
+    else if(action==="flip") applyRotateSwitch(true,-rotateDir,now);
+    else if(action==="unrotate") applyRotateSwitch(false,0,now);
+  }
+  /* no person detected at all while the shapes disagree: the model
+     may be failing on a sideways frame. After 8s without landmarks
+     try the rotated display (default counter-clockwise, the iOS
+     front-camera direction), then the other direction, then back
+     to plain cover-crop — at most three tries per camera entry,
+     and axis evidence overrides as soon as a body is seen. */
+  function rotateTimeoutFallback(now){
+    if(source!=="sync"||!shapeMismatch()) return;
+    if(phase!=="idle") return;
+    if(rotateTimeoutStage>=3) return;
+    var base=Math.max(camEnteredAt,lastSeenAt,lastRotateSwitchAt);
+    if(now-base<8000) return;
+    rotateTimeoutStage++;
+    if(rotateTimeoutStage===1) applyRotateSwitch(true,-1,now);
+    else if(rotateTimeoutStage===2) applyRotateSwitch(true,1,now);
+    else applyRotateSwitch(false,0,now);
+  }
+  var displayModeKey="";
+  function updateDisplayMode(){
+    var want=source==="sync" && rotating();
+    var key=(want?"rotate"+rotateDir:"normal")+"|"+
+      video.videoWidth+"x"+video.videoHeight+"|"+
+      (windowPortrait()?"p":"l");
+    if(key===displayModeKey) return;
+    displayModeKey=key;
+    stage.classList.toggle("rotate-display",want);
+    guideKey=""; /* the guide re-hugs the displayed image next frame */
+    updateStreamDiag();
+  }
+  /* the stream's actual size: the video element's own dimensions
+     once attached (that is the frame on screen and the frame
+     MediaPipe sees), otherwise the track's reported settings.
+     The two can disagree on iOS Safari, where getSettings() may
+     report the sensor preset (1280x720) while the delivered frame
+     is already turned portrait (720x1280) — the video dimensions
+     are the truth for display and measurement. */
   function streamSize(s){
     if(s && video.srcObject===s && video.videoWidth && video.videoHeight)
       return {w:video.videoWidth,h:video.videoHeight};
@@ -2678,32 +2808,55 @@
     if(set.width && set.height) return {w:set.width,h:set.height};
     return null;
   }
-  /* diagnostic small print under the exit button: actual resolution,
-     refreshed whenever the stream arrives or changes shape */
+  /* diagnostic small print under the exit button: stream size and
+     displayed size/orientation, so a screenshot confirms the
+     portrait picture (e.g. stream 1280x720 -> display 720x1280) */
   function updateStreamDiag(){
     var el=$("streamDiag");
     if(!el) return;
-    var sz=streamSize(stream);
-    el.textContent=sz ? sz.w+"×"+sz.h : "";
-  }
-  /* the part of the camera frame actually on screen, in landmark
-     coordinates. Contain shows the whole stream. Cover crops the
-     sides — or top/bottom — when the shapes differ, and framing is
-     judged against that visible range, not the full stream: feet
-     inside the stream but in the cropped-off part are not in the
-     picture the person sees. */
-  function visibleFrame(){
-    var r=stage.getBoundingClientRect();
+    if(!stream){ el.textContent=""; return; }
     var vw=video.videoWidth, vh=video.videoHeight;
-    if(!vw||!vh||!r.width||!r.height) return {x0:0,x1:1,y0:0,y1:1};
-    if(stageFit()==="contain") return {x0:0,x1:1,y0:0,y1:1};
-    var stageAR=r.width/r.height, videoAR=vw/vh;
-    if(videoAR>stageAR){
-      var w=stageAR/videoAR;
+    if(!vw||!vh){ var sz=streamSize(stream);
+      el.textContent=sz ? sz.w+"×"+sz.h : ""; return; }
+    var portrait=windowPortrait();
+    if(rotating()){
+      el.textContent="串流 "+vw+"×"+vh+" → 顯示 "+vh+"×"+vw+
+        (portrait?" 直立":" 橫式");
+    }else if(shapeMismatch()){
+      var ar=window.innerWidth/Math.max(1,window.innerHeight);
+      if(portrait){
+        var cropW=Math.max(1,Math.min(vw,Math.round(vh*ar)));
+        el.textContent="串流 "+vw+"×"+vh+" → 直立裁切 "+cropW+"×"+vh;
+      }else{
+        var cropH=Math.max(1,Math.min(vh,Math.round(vw/ar)));
+        el.textContent="串流 "+vw+"×"+vh+" → 橫式裁切 "+vw+"×"+cropH;
+      }
+    }else{
+      el.textContent=vw+"×"+vh+(vh>=vw?" 直立":" 橫式");
+    }
+  }
+  /* the part of the displayed image actually on screen, in upright
+     landmark coordinates. Cover crops the sides — or top/bottom —
+     when the shapes differ, and framing is judged against that
+     visible range, not the full frame: feet inside the frame but
+     in the cropped-off part are not in the picture the person
+     sees. dw/dh are the displayed image size (swapped while
+     rotating), stageW/stageH the stage box. */
+  function visibleFrameFor(dw,dh,stageW,stageH){
+    if(!dw||!dh||!stageW||!stageH) return {x0:0,x1:1,y0:0,y1:1};
+    var stageAR=stageW/stageH, imgAR=dw/dh;
+    if(imgAR>stageAR){
+      var w=stageAR/imgAR;
       return {x0:(1-w)/2,x1:(1+w)/2,y0:0,y1:1};
     }
-    var h=videoAR/stageAR;
+    var h=imgAR/stageAR;
     return {x0:0,x1:1,y0:(1-h)/2,y1:(1+h)/2};
+  }
+  function visibleFrame(){
+    var r=stage.getBoundingClientRect();
+    var d=displaySize();
+    if(!d) return {x0:0,x1:1,y0:0,y1:1};
+    return visibleFrameFor(d.w,d.h,r.width,r.height);
   }
   /* head and ankles inside the visible range is enough, with only a
      ~1% margin: demanding more just sends people backing into the
@@ -2821,21 +2974,62 @@
       ctx.strokeStyle="rgba(8,30,36,.6)"; ctx.lineWidth=2; ctx.stroke();
     });
   }
-  /* where the camera image actually lands, in a box of W×H, so the
-     real skeleton overlays the body instead of the stage box: cover
-     scales to the max (rect overflows the stage, sides or top/bottom
-     off-screen exactly like the image), contain scales to the min
-     (whole image inside, centred, nothing cropped). */
+  /* where the displayed camera image actually lands, in a box of
+     W×H, so the real skeleton overlays the body instead of the
+     stage box: cover scales to the max (rect overflows the stage,
+     sides or top/bottom off-screen exactly like the image).
+     dw/dh are the displayed size — swapped while rotating, so the
+     rect is the upright portrait picture either way. */
+  function imageRectFor(dw,dh,W,H){
+    if(!dw||!dh) return {x:0,y:0,w:W,h:H};
+    var sc=Math.max(W/dw,H/dh);
+    var w=dw*sc, h=dh*sc;
+    return {x:(W-w)/2, y:(H-h)/2, w:w, h:h};
+  }
   function imageRectIn(W,H){
+    var d=displaySize();
+    if(!d) return {x:0,y:0,w:W,h:H};
+    return imageRectFor(d.w,d.h,W,H);
+  }
+  /* rotate mode: redraw the raw frame rotated upright (and selfie-
+     mirrored) into the overlay canvas, exactly where videoRect()
+     says the upright picture lands; the skeleton then draws over
+     it in the same upright coordinates */
+  function drawRotatedVideo(rect){
     var vw=video.videoWidth, vh=video.videoHeight;
-    if(!vw||!vh) return {x:0,y:0,w:W,h:H};
-    var sc=(stageFit()==="contain"?Math.min:Math.max)(W/vw,H/vh);
-    var dw=vw*sc, dh=vh*sc;
-    return {x:(W-dw)/2, y:(H-dh)/2, w:dw, h:dh};
+    if(!vw||!vh||video.readyState<2) return;
+    var x=Math.max(0,rect.x), y=Math.max(0,rect.y);
+    var w=Math.min(canvas.width,rect.x+rect.w)-x;
+    var h=Math.min(canvas.height,rect.y+rect.h)-y;
+    if(w<=0||h<=0) return;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip();
+    var m=rotateMatrix(rotateDir,rect,vw,vh,true);
+    ctx.setTransform(m[0],m[1],m[2],m[3],m[4],m[5]);
+    ctx.drawImage(video,0,0,vw,vh);
+    ctx.restore();
+  }
+  /* rotate mode pose input: an unmirrored rotated copy of the frame
+     (720x1280 for a 1280x720 stream), so MediaPipe sees an upright
+     person and returns landmarks already in upright coordinates */
+  function rotatedPoseInput(){
+    var vw=video.videoWidth, vh=video.videoHeight;
+    if(!vw||!vh) return video;
+    if(!poseCanvas) poseCanvas=document.createElement("canvas");
+    var sc=Math.min(1,720/vh,1280/vw);
+    var W=Math.max(2,Math.round(vh*sc)), H=Math.max(2,Math.round(vw*sc));
+    if(poseCanvas.width!==W) poseCanvas.width=W;
+    if(poseCanvas.height!==H) poseCanvas.height=H;
+    var c=poseCanvas.getContext("2d");
+    var m=rotateMatrix(rotateDir,{x:0,y:0,w:W,h:H},vw,vh,false);
+    c.setTransform(m[0],m[1],m[2],m[3],m[4],m[5]);
+    c.drawImage(video,0,0,vw,vh);
+    c.setTransform(1,0,0,1,0,0);
+    return poseCanvas;
   }
   function videoRect(){ return imageRectIn(canvas.width,canvas.height); }
-  /* the framing guide hugs the visible part of the image — the whole
-     contained image, or the on-screen slice of a covered one — inset
+  /* the framing guide hugs the visible part of the displayed
+     image — the on-screen slice of the cover-filled picture — inset
      by only ~1.5%, matching the ~1% margin the framing check asks
      for. (It used to inset the stage 9%/4%, so the box demanded far
      more backing-up than the check itself.) */
@@ -2889,10 +3083,12 @@
     var w=canvas.width, h=canvas.height;
     ctx.clearRect(0,0,w,h);
     if(source==="sync"){
-      updateFitClass(); /* stream shape may arrive/change after entry */
+      updateDisplayMode(); /* stream shape may arrive/change after entry */
       layoutFrameGuide();
-      drawClipped(landmarks,videoRect(),true);  /* real person, main stage */
-      drawClipped(demoLm,pipRect(),false);      /* demo model, corner window */
+      var rect=videoRect();
+      if(rotating()) drawRotatedVideo(rect); /* upright picture under skeleton */
+      drawClipped(landmarks,rect,true);      /* real person, main stage */
+      drawClipped(demoLm,pipRect(),false);   /* demo model, corner window */
     }
   }
   function sizeCanvas(){
@@ -2900,9 +3096,10 @@
     if(r.width>0){ canvas.width=Math.round(r.width*2); canvas.height=Math.round(r.height*2); }
   }
   /* rotation and iOS toolbar collapse both change the stage box:
-     re-size the canvas, re-decide cover/contain for the new shape,
-     and re-hug the guide to the image */
-  function onViewportResize(){ sizeCanvas(); updateFitClass(); layoutFrameGuide(); updateStreamDiag(); }
+     re-size the canvas, re-decide the display mode for the new
+     hold (landscape hold + landscape stream = plain 16:9, never
+     rotated), and re-hug the guide to the image */
+  function onViewportResize(){ sizeCanvas(); updateDisplayMode(); layoutFrameGuide(); updateStreamDiag(); }
   window.addEventListener("resize",onViewportResize);
   window.addEventListener("orientationchange",onViewportResize);
   if(window.visualViewport)
@@ -3472,9 +3669,9 @@
       fg.style.right=fg.style.bottom="";
       guideKey="";
     }
-    sizeCanvas(); updateFitClass();
+    sizeCanvas(); updateDisplayMode();
     requestAnimationFrame(function(){
-      sizeCanvas(); updateFitClass(); layoutFrameGuide();
+      sizeCanvas(); updateDisplayMode(); layoutFrameGuide();
       /* just finished with the camera still on: land on the result */
       if(!want && phase==="done" && source==="sync"){
         var r=$("result");
@@ -3488,11 +3685,13 @@
   function applySourceUI(){
     stage.classList.toggle("sync", source==="sync");
     stage.classList.toggle("stage-live", source!=="none");
-    updateFitClass(); /* leaving sync drops .fit-contain with the image */
+    updateDisplayMode(); /* leaving sync drops rotate-display with the image */
   }
   function stopCamera(){
     if(stream){ stream.getTracks().forEach(function(t){t.stop();}); stream=null; }
     video.srcObject=null;
+    resetRotateState();
+    displayModeKey="";
     $("streamDiag").textContent="";
     if(source==="sync"){
       source="none"; landmarks=null; worldLandmarks=null; demoLm=null; drawSkeleton();
@@ -3513,7 +3712,9 @@
        in frame, and the countdown begins without touching the phone */
     autoArmed=true; stableMs=0; notFullMs=0; fullAnnounced=false;
     lastAutoTick=performance.now(); heldCueUntil=0;
-    applySourceUI(); sizeCanvas(); refreshStatus();
+    camEnteredAt=performance.now(); lastSeenAt=0;
+    resetRotateState(); displayModeKey="";
+    applySourceUI(); sizeCanvas(); updateStreamDiag(); refreshStatus();
   }
   function showCamError(msg){
     var e=$("camError"); e.textContent=msg; e.style.display="block";
@@ -3554,6 +3755,37 @@
     }catch(e){}
     return false;
   }
+  /* constraint ladder for a stream turned the way the phone is
+     held — portrait 720x1280, landscape 1280x720. Rung 1 asks
+     exact size + exact aspect in display orientation. Rung 2 asks
+     the sensor preset in sensor orientation (1280x720 while held
+     portrait): iOS Safari picks a real sensor preset and turns
+     the delivered picture to match the hold, so this is the rung
+     that actually yields a 720x1280 frame there, while an
+     ideal-only portrait request is ignored and a landscape band
+     comes back. Later rungs relax to bounded/ideal shapes. Every
+     rung's result is verified against the delivered frame size
+     before it is accepted (see startCamera). */
+  function cameraAttempts(portrait){
+    var wantW=portrait?720:1280, wantH=portrait?1280:720;
+    var sensW=portrait?1280:720, sensH=portrait?720:1280;
+    var wantAR=portrait?9/16:16/9, sensAR=portrait?16/9:9/16;
+    return [
+      {video:{facingMode:"user",width:{exact:wantW},height:{exact:wantH},
+              aspectRatio:{exact:wantAR}},audio:false},
+      {video:{facingMode:"user",width:{exact:sensW},height:{exact:sensH},
+              aspectRatio:{exact:sensAR}},audio:false},
+      {video:{facingMode:"user",
+              width:portrait?{ideal:720,max:720}:{ideal:1280,min:1000},
+              height:portrait?{ideal:1280,min:1000}:{ideal:720,max:720},
+              aspectRatio:{exact:wantAR}},audio:false},
+      {video:{facingMode:"user",width:{ideal:sensW},height:{ideal:sensH}},
+       audio:false},
+      {video:{facingMode:"user",width:{ideal:wantW},height:{ideal:wantH},
+              aspectRatio:{ideal:wantAR}},audio:false},
+      {video:{facingMode:"user"},audio:false}
+    ];
+  }
   /* the only place getUserMedia is called: the explicit sync button.
      Never opened silently; on failure we stay here with the reason and
      the same button retries — there is no camera-less fallback. */
@@ -3571,65 +3803,96 @@
     var btn = $("btnSyncStart");
     var btnText = btn.textContent;
     btn.disabled=true; btn.textContent="開啟中…";
-    /* Ask for a 9:16 stream turned the way the phone is held —
-       portrait 720×1280, landscape 1280×720 sideways — with exact
-       constraints first. Ideal-only requests are not enough: iOS
-       Safari ignores an ideal portrait shape and hands back the
-       sensor's native landscape (16:9) frame, which then sits as a
-       band across the portrait stage. So climb down a ladder,
-       strongest first, and stop as soon as a stream actually arrives
-       turned the right way (checked against the track's real
-       settings, not the request): exact size, then exact aspect with
-       bounded size, then ideal aspect, and only at the end any
-       stream at all. A stream that arrives turned the wrong way gets
-       one exact applyConstraints re-ask on the live track before the
-       next rung; if every rung still gives the wrong shape, accept
-       it — the adaptive fit (stageFit: same-way cover, other-way
-       contain, nothing cropped) plus the visible-range framing
-       checks keep the full field of view. */
-    var portrait=window.innerHeight>=window.innerWidth;
-    var exact={facingMode:"user",
-      width:{exact:portrait?720:1280},height:{exact:portrait?1280:720}};
-    var attempts=[
-      {video:exact,audio:false},
-      {video:{facingMode:"user",
-              width:portrait?{ideal:720,max:720}:{ideal:1280,min:1000},
-              height:portrait?{ideal:1280,min:1000}:{ideal:720,max:720},
-              aspectRatio:{exact:portrait?9/16:16/9}},audio:false},
-      {video:{facingMode:"user",
-              aspectRatio:{ideal:portrait?9/16:16/9}},audio:false},
-      {video:{facingMode:"user"},audio:false},
-      {video:true,audio:false}
-    ];
-    function turnedWrong(s){
-      var sz=streamSize(s);
-      return !!sz && sz.w!==sz.h && (sz.w>sz.h)===portrait;
+    /* Climb the ladder strongest first and accept only a stream
+       whose delivered frame is actually turned the way the phone
+       is held. Verification reads the probe video element's
+       videoWidth/videoHeight — the real frame — with
+       track.getSettings() only as a fallback when no frame size
+       arrives: on iOS Safari getSettings() can report the sensor
+       preset (1280x720) while the delivered frame is already
+       portrait (720x1280), and trusting it would reject the right
+       stream and keep retrying into a landscape band. A stream
+       turned the wrong way is stopped and the next rung tried,
+       never accepted as-is; only when every rung fails or gives
+       the wrong shape is a best-effort stream accepted, and then
+       the display layer still presents it portrait (cover-crop or
+       90-degree rotation, see the portrait display guarantee).
+       Probing happens on a throwaway element so the stage video
+       is assigned exactly once. */
+    var portrait=windowPortrait();
+    var attempts=cameraAttempts(portrait);
+    var probe=document.createElement("video");
+    probe.muted=true; probe.playsInline=true;
+    probe.setAttribute("playsinline","");
+    probe.setAttribute("aria-hidden","true");
+    probe.style.cssText="position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none";
+    document.body.appendChild(probe);
+    function cleanupProbe(){
+      probe.srcObject=null;
+      if(probe.parentNode) probe.parentNode.removeChild(probe);
     }
-    function tryAttempt(i){
-      return navigator.mediaDevices.getUserMedia(attempts[i]).then(function(s){
-        if(!turnedWrong(s)) return s; /* right shape: stop here */
+    function delay(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+    /* delivered frame size, giving a mismatched size up to 900ms
+       to settle (rotation can land a beat after metadata) */
+    function probeSize(s){
+      return new Promise(function(resolve){
         var track=s.getVideoTracks ? s.getVideoTracks()[0] : null;
-        var reask=track && track.applyConstraints
-          ? track.applyConstraints(exact).catch(function(){})
-          : Promise.resolve();
-        return reask.then(function(){
-          if(!turnedWrong(s)) return s;
-          if(i+1<attempts.length){
-            s.getTracks().forEach(function(t){ t.stop(); });
-            return tryAttempt(i+1);
+        var set=track && track.getSettings ? track.getSettings() : {};
+        probe.srcObject=s;
+        var playP=probe.play();
+        if(playP && playP.catch) playP.catch(function(){});
+        var t0=performance.now();
+        (function check(){
+          var w=probe.videoWidth, h=probe.videoHeight;
+          if(w&&h&&orientationMatches(w,h,portrait)){
+            resolve({w:w,h:h}); return;
           }
-          return s; /* still turned: accept, contain carries on */
+          if(performance.now()-t0>900){
+            if(w&&h) resolve({w:w,h:h});
+            else if(set.width&&set.height)
+              resolve({w:set.width,h:set.height});
+            else resolve(null);
+            return;
+          }
+          setTimeout(check,50);
+        })();
+      });
+    }
+    function tryAttempt(i,lastErr){
+      if(i>=attempts.length){
+        /* every rung overconstrained or turned the wrong way:
+           accept a best-effort stream; display layer goes portrait */
+        return navigator.mediaDevices.getUserMedia(
+            {video:{facingMode:"user"},audio:false})
+          .catch(function(){
+            return navigator.mediaDevices.getUserMedia(
+              {video:true,audio:false});
+          })
+          .catch(function(err){ throw lastErr||err; });
+      }
+      return navigator.mediaDevices.getUserMedia(attempts[i]).then(function(s){
+        return probeSize(s).then(function(sz){
+          probe.srcObject=null;
+          if(!sz) return s; /* unverifiable: accept, display layer copes */
+          if(orientationMatches(sz.w,sz.h,portrait)) return s;
+          /* turned the wrong way: stop it, try the next rung */
+          s.getTracks().forEach(function(t){ t.stop(); });
+          return delay(150).then(function(){
+            return tryAttempt(i+1,lastErr);
+          });
         });
       },function(err){
         var name=err && err.name;
-        if(i+1<attempts.length &&
-           (name==="OverconstrainedError" || name==="NotFoundError"))
-          return tryAttempt(i+1);
-        throw err;
+        if(name==="NotAllowedError"||name==="SecurityError") throw err;
+        if(name==="NotReadableError"&&i===0) throw err;
+        return delay(120).then(function(){
+          return tryAttempt(i+1,err);
+        });
       });
     }
-    tryAttempt(0)
+    tryAttempt(0,null)
     .then(function(s){
+      cleanupProbe();
       stream=s; video.srcObject=s; updateStreamDiag();
       return video.play().catch(function(){
         /* release the camera again, or our own leftover stream would
@@ -3645,14 +3908,33 @@
         pose.setOptions({modelComplexity:1,smoothLandmarks:true,minDetectionConfidence:.5,minTrackingConfidence:.5});
         pose.onResults(function(res){
           poseBusy=false;
-          if(res.poseLandmarks){ landmarks=res.poseLandmarks; lastSeenAt=performance.now(); }
+          var tag=poseInputTag, now=performance.now();
+          if(res.poseLandmarks){
+            var raw=res.poseLandmarks;
+            /* body-axis evidence in the input coordinates just
+               measured decides cover-crop vs 90-degree rotation */
+            if(raw[0]&&raw[27]&&raw[28])
+              handleAxisEvidence(axisEvidence(raw[0],
+                {x:(raw[27].x+raw[28].x)/2,y:(raw[27].y+raw[28].y)/2}),
+                tag,now);
+            /* measurement coordinates are always upright: rotated
+               input already is; a raw frame measured just before a
+               switch into rotate mode is transformed explicitly.
+               Left/right indices are untouched either way. */
+            landmarks=(!tag.rotate&&rotating())
+              ? uprightLandmarks(raw,rotateDir) : raw;
+            lastSeenAt=now;
+          }
           worldLandmarks=res.poseWorldLandmarks||null;
+          if(worldLandmarks&&!tag.rotate&&rotating())
+            worldLandmarks=uprightLandmarks(worldLandmarks,rotateDir);
         });
       }
       btn.disabled=false; btn.textContent=btnText;
       enterSync();
       refreshStatus();
     }).catch(function(err){
+      cleanupProbe();
       /* any failure after the stream opened must close it again and
          leave the error visible on the (not live) stage */
       if(stream) stopCamera();
@@ -11034,9 +11316,16 @@
       /* demo animates in the corner window; only camera landmarks feed
          the analyzer, so the measured record is the real person's */
       demoLm=demoLandmarks(now);
+      rotateTimeoutFallback(now);
       if(pose && !poseBusy && video.readyState>=2){
         poseBusy=true;
-        pose.send({image:video}).catch(function(){ poseBusy=false; });
+        /* rotate mode feeds MediaPipe the upright rotated copy, so
+           detection and every measurement coordinate are upright;
+           the tag tells onResults what this frame's coordinates are */
+        var rot=rotating();
+        poseInputTag={rotate:rot,dir:rotateDir};
+        pose.send({image:rot?rotatedPoseInput():video})
+          .catch(function(){ poseBusy=false; });
       }
     }
     if(!$("viewDetail").hidden){
