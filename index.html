@@ -1088,6 +1088,36 @@
               <li>按「開始準備」後手機放進褲子口袋，站到起點，聽到「開始跑」跑到對面、轉身跑回來，共 4 趟（40 公尺）。</li>
               <li>轉身放慢、腳步踩穩；喘到說不出話、頭暈或腳痛就停下按「停下來」。</li>
             </ol>
+            <ol class="howto" id="howtoShouldermob" hidden>
+              <li>全身入鏡保持不動，頭上方淨空，旁邊有椅子可扶。</li>
+              <li>聽語音依序做 4 個動作（每個 8 秒）：左手往前上舉、右手往前上舉、左手往側邊外展上舉、右手往側邊外展上舉，慢慢舉到不痛的最高處停住。</li>
+              <li>不痛為原則，不要硬扳或聳肩代償；肩膀痛、夜裡痛或手舉不高，建議就醫評估（例如五十肩），不要自己硬拉。</li>
+            </ol>
+            <ol class="howto" id="howtoWallpush" hidden>
+              <li>找一面牆，手機放側邊：<strong>側身對鏡頭</strong>、面對牆壁站好，雙手撐牆與肩同寬，手臂伸直、身體成一直線微微前傾，全身入鏡保持不動。</li>
+              <li>聽到「開始」後，30 秒內手肘慢慢彎曲、身體靠近牆，再推直手臂回到原位，反覆做。腳站遠一點比較吃力，站近一點比較輕鬆。</li>
+              <li>腰不要塌、腳跟盡量貼地；肩膀或手腕痛就停下，站近一點縮小幅度。</li>
+            </ol>
+            <ol class="howto" id="howtoCurl" hidden>
+              <li>先在上方選重量（空手／水瓶／啞鈴，選填標示、未量測）。全身入鏡保持不動，雙手垂在身側，手肘伸直。</li>
+              <li>聽語音先用左手彎舉 30 秒：手肘貼著身體，前臂慢慢往上彎、再慢慢放直；再換右手 30 秒。另一隻手垂著不要幫忙。</li>
+              <li>不要聳肩或晃身體借力；手肘或肩膀痛就停下，換輕一點的重量。</li>
+            </ol>
+            <ol class="howto" id="howtoTrunkrot" hidden>
+              <li>先站著全身入鏡保持不動，自動倒數時坐到穩固椅子前半部、雙腳踩地、雙手交叉抱胸、面向鏡頭坐正。</li>
+              <li>聽語音先慢慢向左轉身到不痛的最大角度停住（8 秒），再向右轉（8 秒）；頭跟著肩膀一起轉，骨盆和腳保持不動。</li>
+              <li>腰痛就停下縮小幅度；不要用手推椅子硬轉，慢慢轉、慢慢回正。</li>
+            </ol>
+            <ol class="howto" id="howtoNeckrot" hidden>
+              <li>全身入鏡保持不動，肩膀放鬆、面向鏡頭站好，旁邊有椅子可扶。</li>
+              <li>聽語音先慢慢向左轉頭看向左邊、停住（8 秒），再慢慢向右轉頭停住（8 秒）；肩膀保持不動，只轉頭。</li>
+              <li>動作放慢、不要繞圈甩頭；頭暈、頸部痛或手麻就停下坐好。</li>
+            </ol>
+            <ol class="howto" id="howtoGrip" hidden>
+              <li>用握力器：手臂垂在身側、手肘伸直，用力握緊讀公斤數，左右手各量一次（可量兩次取較大值）。</li>
+              <li>把左右手公斤數填在下方儲存；只量一隻手也可以。沒有握力器就跳過這一項，不用填。</li>
+              <li>對照 AWGS 2019 肌少症篩檢切點（男 &lt;28 公斤、女 &lt;18 公斤），是篩檢參考、不是診斷；手痛就不要硬握。</li>
+            </ol>
             <div class="safety" id="safetyBox">
               <strong>安全第一：</strong><span id="safetyText"></span>
             </div>
@@ -1361,7 +1391,8 @@
      straight-body deviation, backleg standing leg angle/lift */
   function freshCalib(){ return { samples:[], heelL:[], heelR:[],
     hipY:[], groundY:[], legLen:[], plankDev:[],
-    backL:[], backR:[], liftL:[], liftR:[], endsAt:0 }; }
+    backL:[], backR:[], liftL:[], liftR:[],
+    elbow:[], curlL:[], curlR:[], shoWidth:[], endsAt:0 }; }
   var calib=freshCalib();
   function freshSide(){ return { reps:0, state:"down", side:null, peak:0,
     angles:[], maxAngle:0, repTimes:[], lastRepAt:0, t0:0 }; }
@@ -1406,6 +1437,15 @@
   function freshObstacle(){ return { reps:0, repsL:0, repsR:0,
     stateL:"down", stateR:"down", maxLift:0, lastRepAt:0, t0:0 }; }
   function freshMobility(){ return { seg:-1, maxes:{}, t0:0 }; }
+  /* upper-body + trunk batch: shoulder mobility / wall push-up /
+     arm curl / seated trunk rotation / neck rotation share one
+     state object; grip strength is manual (no camera state) */
+  var upper=null;
+  function freshUpper(kind){ return { kind:kind, seg:-1, maxes:{},
+    reps:0, repsL:0, repsR:0, state:"up", downFrames:0, upFrames:0,
+    downSince:0, lastRepAt:0, t0:0, minL:180, minR:180, minAngle:180,
+    baseElbow:null, baseCurlL:null, baseCurlR:null, baseWidth:null,
+    weight:null, elapsed:0, completedFlag:false }; }
   function freshStretch(){ return { seg:-1, secs:[0,0,0],
     poseFrames:[0,0,0], seenFrames:[0,0,0], totalFrames:[0,0,0], t0:0 }; }
   /* manual-confirm state: the record is saved immediately with
@@ -1433,6 +1473,11 @@
     if(mode==="deepsquat") return "請站好、雙腳與肩同寬、旁邊有可扶物";
     if(mode==="plank") return "請側身到墊子上用前臂撐好、身體成一直線保持不動";
     if(mode==="verticaljump") return "請站穩、頭上方淨空、地面防滑";
+    if(mode==="shouldermob") return "請站好、雙手垂在身側，頭上方淨空";
+    if(mode==="wallpush") return "請側身對鏡頭、面對牆壁雙手撐牆、手臂伸直站穩";
+    if(mode==="curl") return "請站好、雙手垂在身側、手肘伸直";
+    if(mode==="trunkrot") return "請坐好、雙腳踩地、雙手交叉抱胸、面向鏡頭坐正";
+    if(mode==="neckrot") return "請站好、肩膀放鬆、面向鏡頭";
     return "請站到椅子旁、手輕扶";
   }
 
@@ -1844,8 +1889,10 @@
     else if(lastResultKind==="stairs" && phoneTest) finishStairs(true);
     else if(lastResultKind==="transfer" && phoneTest) finishTransfer(true);
     else if(lastResultKind==="gen" && gen) finishGen(lastResultCompleted, true);
+    else if(upper && UPPER_MODES.indexOf(lastResultKind)>=0)
+      finishUpper(lastResultCompleted, true);
     else if(lastResultKind==="shuttle" && phoneTest) finishShuttle(true);
-    else if(["band","walkplan","longjump","sitreach","pullup"].indexOf(lastResultKind)>=0 &&
+    else if(["band","walkplan","longjump","sitreach","pullup","grip"].indexOf(lastResultKind)>=0 &&
             lastManualResult) renderManualResult(true);
     updateLatestConclusion();
   }
@@ -2322,6 +2369,8 @@
     stepup:[30,1],obstacle:[30,1],mobility:[8,1],hop:[15,1],
     agility:[30,1],situp:[60,1],pushup:[60,1],deepsquat:[30,1],
     verticaljump:[30,1],walking:[60,1],sidewalk:[30,1],
+    shouldermob:[8,1],wallpush:[30,1],curl:[30,1],trunkrot:[8,1],
+    neckrot:[8,1],
     leg:[30,0],tandem:[30,0],fourstage:[10,0]};
   var hudBarShown=-1;
   function updateHudBar(){
@@ -2459,7 +2508,7 @@
     var v=visibleFrame(), vw=v.x1-v.x0, vh=v.y1-v.y0;
     /* backleg is side-on: the far arm/leg are occluded, so the mean
        visibility is legitimately lower; accept the side pose */
-    var visBar=(mode==="backleg"||mode==="situp"||mode==="pushup"||mode==="plank")?0.32:0.5;
+    var visBar=(mode==="backleg"||mode==="wallpush"||mode==="situp"||mode==="pushup"||mode==="plank")?0.32:0.5;
     return nose.y>v.y0+0.01*vh && nose.y<v.y0+0.60*vh &&
            nose.x>v.x0+0.01*vw && nose.x<v.x1-0.01*vw &&
            la.y<v.y1-0.01*vh && ra.y<v.y1-0.01*vh &&
@@ -2506,7 +2555,7 @@
       if(mode==="situp"||mode==="pushup"||mode==="plank")
         return {short:"先站起來全身入鏡", stat:"全身未入鏡",
           long:"先站起來讓全身都在框裡、站穩，自動倒數時再到墊子上側身就定位"};
-      if(mode==="chair" || mode==="knee")
+      if(mode==="chair" || mode==="knee" || mode==="trunkrot")
         return {short:"先站起來全身入鏡", stat:"全身未入鏡",
           long:"先站起來讓全身都在框裡、站穩，自動倒數時再坐下"};
       return {short:"再退一步", stat:"全身未入鏡",
@@ -2515,7 +2564,10 @@
     if(mode==="backleg" && !isSideOn())
       return {short:"側身對鏡頭（轉 90 度）", stat:"還沒側身",
         long:"這一項要側身：身體轉 90 度，讓鏡頭看到你的側面，再扶好椅子保持不動"};
-    if(visibility()<=((mode==="backleg"||mode==="situp"||mode==="pushup"||mode==="plank")?0.32:0.5))
+    if(mode==="wallpush" && !isSideOn())
+      return {short:"側身對鏡頭、面對牆壁", stat:"還沒側身",
+        long:"這一項要側身：手機放側邊，身體轉 90 度面對牆壁、雙手撐牆手臂伸直，讓鏡頭看到你的側面"};
+    if(visibility()<=((mode==="backleg"||mode==="wallpush"||mode==="situp"||mode==="pushup"||mode==="plank")?0.32:0.5))
       return {short:"光線亮一點，別被擋住", stat:"看不太清楚",
       long:"看不太清楚：到光線亮一點的地方，移開擋住身體的東西"};
     return {short:"再退一步，全身入鏡", stat:"全身未入鏡",
@@ -2533,7 +2585,7 @@
            la.y<v.y1-0.005*vh && ra.y<v.y1-0.005*vh &&
            la.x>v.x0+0.01*vw && la.x<v.x1-0.01*vw &&
            ra.x>v.x0+0.01*vw && ra.x<v.x1-0.01*vw &&
-           visibility()>((mode==="backleg"||lying)?0.30:0.5);
+           visibility()>((mode==="backleg"||mode==="wallpush"||lying)?0.30:0.5);
   }
 
   /* ---------- skeleton drawing ---------- */
@@ -2741,7 +2793,7 @@
     $("btnBackBar").hidden = phase!=="done";
     $("metricsCard").hidden = !(phase==="done"||
       $("result").classList.contains("show"));
-    if(mode==="pushup")
+    if(mode==="pushup"||mode==="curl")
       $("variantSetup").hidden =
         phase==="countdown"||phase==="running";
     if(updateAutoStart(now, full)) return; /* countdown owns the cue now */
@@ -2980,6 +3032,55 @@
       toeR={x:ankR.x+.02,y:ankR.y+.015};
       elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
       elbowR={x:.665,y:.40}; wristR={x:.705,y:.53};
+    }else if(mode==="shouldermob"){
+      /* one arm raises overhead to the side and lowers, other hand
+         rests on the side chair; then the raising arm swaps */
+      var psh=(t%6.4)/6.4;
+      var aR=cyc(psh,.02,.20,.36,.50), aL=cyc(psh,.52,.70,.86,.98);
+      hipY=.47; shoY=.27;
+      kneeL={x:.465,y:.69}; ankL={x:.47,y:.92};
+      kneeR={x:.535,y:.69}; ankR={x:.53,y:.92};
+      elbowL={x:.335-.05*aL,y:.42-.22*aL};
+      wristL={x:.295-.01*aL,y:.55-.47*aL};
+      elbowR={x:.665+.05*aR,y:.42-.22*aR};
+      wristR={x:.705+.01*aR,y:.55-.47*aR};
+    }else if(mode==="wallpush"){
+      /* side profile leaning on a wall to the left: hands planted,
+         elbows bend and push straight, body stays one line */
+      var ewp=cyc((t%2.8)/2.8,.08,.36,.60,.92);
+      hipY=.50+.015*ewp; shoY=.32+.035*ewp; hipX=.56; lean=-.20-.055*ewp;
+      kneeL={x:.66,y:.71}; kneeR={x:.68,y:.73};
+      ankL={x:.78,y:.92}; ankR={x:.80,y:.92};
+      elbowL={x:.335,y:.36+.11*ewp}; wristL={x:.255,y:.315};
+      elbowR={x:.365,y:.38+.11*ewp}; wristR={x:.285,y:.335};
+    }else if(mode==="curl"){
+      /* forearms curl up one side at a time, elbows pinned to the
+         trunk; the resting arm hangs straight */
+      var pcu=(t%6.4)/6.4;
+      var cL=cyc(pcu,.02,.20,.32,.48), cR=cyc(pcu,.52,.70,.82,.98);
+      hipY=.47; shoY=.27;
+      kneeL={x:.465,y:.69}; ankL={x:.47,y:.92};
+      kneeR={x:.535,y:.69}; ankR={x:.53,y:.92};
+      elbowL={x:.335,y:.42}; wristL={x:.295+.075*cL,y:.55-.25*cL};
+      elbowR={x:.665,y:.42}; wristR={x:.705-.075*cR,y:.55-.25*cR};
+    }else if(mode==="trunkrot"){
+      /* seated, arms crossed, shoulders and head turn together while
+         hips and feet stay planted (shoulder width narrows in the
+         post-adjust below, like the real projection) */
+      var rotT=Math.sin(t*Math.PI*2/6.4);
+      hipY=.60; shoY=.37; lean=rotT*.02;
+      kneeL={x:.42,y:.63}; ankL={x:.43,y:.92};
+      kneeR={x:.58,y:.63}; ankR={x:.57,y:.92};
+      elbowL={x:.40+rotT*.03,y:.48}; wristL={x:.56+rotT*.05,y:.405};
+      elbowR={x:.60+rotT*.03,y:.48}; wristR={x:.44+rotT*.05,y:.405};
+    }else if(mode==="neckrot"){
+      /* standing tall, only the head turns (nose offset below);
+         shoulders stay square, one hand rests on the chair */
+      hipY=.47; shoY=.27;
+      kneeL={x:.465,y:.69}; ankL={x:.47,y:.92};
+      kneeR={x:.535,y:.69}; ankR={x:.53,y:.92};
+      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
+      elbowR={x:.665,y:.40}; wristR={x:.705,y:.53};
     }else{
       /* idle demo already shows the single-leg pose; the foot lowers for the
          countdown, raises again once the test waits for it, and lowers when
@@ -3020,11 +3121,20 @@
     lm[28]=Object.assign({visibility:1},ankR);
     lm[31]=Object.assign({visibility:1},toeL||{x:ankL.x-.02,y:ankL.y+.015});
     lm[32]=Object.assign({visibility:1},toeR||{x:ankR.x+.02,y:ankR.y+.015});
-    if(mode==="backleg"){
+    if(mode==="backleg"||mode==="wallpush"){
       /* profile: shoulders/hips nearly overlap, nose ahead of trunk */
-      lm[11].x=hipX-.018; lm[12].x=hipX+.018;
+      lm[11].x=hipX+lean-.018; lm[12].x=hipX+lean+.018;
       lm[23].x=hipX-.014; lm[24].x=hipX+.014;
-      lm[0].x=hipX+.035;
+      lm[0].x=hipX+lean+(mode==="wallpush"?.01:.035);
+    }
+    if(mode==="trunkrot"){
+      var rotT2=Math.sin(t*Math.PI*2/6.4);
+      var halfW=.075*(1-.38*Math.abs(rotT2)), cX=hipX+rotT2*.02;
+      lm[11].x=cX-halfW; lm[12].x=cX+halfW;
+      lm[0].x=hipX+rotT2*.055;
+    }
+    if(mode==="neckrot"){
+      lm[0].x=hipX+Math.sin(t*Math.PI*2/6.4)*.045;
     }
     return lm;
   }
@@ -3343,9 +3453,21 @@
     pullup:{howto:"howtoPullup",title:"做法：引體向上，做完手動記錄次數",unit:"次",clock:"–",clockUnit:"手動記錄",
       mainK:"次數",midK:"輔助方式",sideK:"握法"},
     shuttle:{howto:"howtoShuttle",title:"做法：手機放口袋，10 公尺折返跑 4 趟",unit:"步",clock:"0.0",clockUnit:"已用秒數",
-      mainK:"總秒數",midK:"步數",sideK:"轉身次數"}
+      mainK:"總秒數",midK:"步數",sideK:"轉身次數"},
+    shouldermob:{howto:"howtoShouldermob",title:"做法：聽語音左右手上舉、外展，各停 8 秒",unit:"度",clock:"8.0",clockUnit:"這個動作剩下秒數",
+      mainK:"目前動作最大角度",midK:"左手角度",sideK:"右手角度"},
+    wallpush:{howto:"howtoWallpush",title:"做法：側身對鏡頭，面牆撐牆 30 秒伏地挺身",unit:"次",clock:"30.0",clockUnit:"剩下秒數",
+      mainK:"牆壁伏地挺身次數",midK:"最深手肘角度",sideK:"目前姿勢"},
+    curl:{howto:"howtoCurl",title:"做法：左右手各彎舉 30 秒，手肘貼身",unit:"次",clock:"30.0",clockUnit:"這一邊剩下秒數",
+      mainK:"彎舉總次數",midK:"左／右次數",sideK:"最彎手肘角度"},
+    trunkrot:{howto:"howtoTrunkrot",title:"做法：坐姿抱胸，左右轉身各停 8 秒",unit:"度",clock:"8.0",clockUnit:"這個方向剩下秒數",
+      mainK:"目前方向最大角度",midK:"向左角度",sideK:"向右角度",sitChair:true},
+    neckrot:{howto:"howtoNeckrot",title:"做法：慢慢左右轉頭，各停 8 秒",unit:"度",clock:"8.0",clockUnit:"這個方向剩下秒數",
+      mainK:"目前方向最大角度",midK:"向左角度",sideK:"向右角度"},
+    grip:{howto:"howtoGrip",title:"做法：握力器左右手各量一次，填公斤數",unit:"公斤",clock:"–",clockUnit:"手動記錄",
+      mainK:"較弱手握力（公斤）",midK:"左手（公斤）",sideK:"右手（公斤）"}
   };
-  function isManualMode(){ return ["band","walkplan","longjump","sitreach","pullup"].indexOf(mode)>=0; }
+  function isManualMode(){ return ["band","walkplan","longjump","sitreach","pullup","grip"].indexOf(mode)>=0; }
   function setMode(m){
     mode=m; phase="idle";
     var ui=MODE_UI[m];
@@ -3384,6 +3506,15 @@
         '<option value="kneeling">跪姿版（膝蓋跪地）</option>';
       $("selVariant").value=manualDraft.pushupVariant||"standard";
       $("selVariant").onchange=function(){ manualDraft.pushupVariant=this.value; };
+    }else if(mode==="curl"){
+      variantBox.hidden=false;
+      $("variantText").textContent="重量鏡頭量不到，由你選填並標示未量測；趨勢只跟同重量比。沒有水瓶或啞鈴，空手做也可以。";
+      $("variantLabel").textContent="彎舉重量（選填）";
+      $("selVariant").innerHTML='<option value="空手">空手</option>'+
+        '<option value="水瓶約500ml">水瓶（約 500ml）</option>'+
+        '<option value="啞鈴或重物">啞鈴或重物</option>';
+      $("selVariant").value=manualDraft.curlWeight||"空手";
+      $("selVariant").onchange=function(){ manualDraft.curlWeight=this.value; };
     }else variantBox.hidden=true;
     confirmState=null; pendingConfirmSave=null;
     stage.classList.toggle("phone-stage",phone);
@@ -3435,6 +3566,11 @@
         : mode==="obstacle" ? "低矮障礙物放地面，旁邊有家具可扶，請有人陪。全身入鏡保持不動，會自動倒數 8 秒開始；示範在角落小窗。"
         : mode==="situp"||mode==="pushup"||mode==="plank" ? "先站著全身入鏡保持不動，會自動倒數 8 秒；倒數時側身到墊子上就定位（身體側面對鏡頭），示範在角落小窗。"
         : mode==="hop"||mode==="verticaljump" ? "地面防滑淨空、頭上方不要有吊燈，退到全身入鏡保持不動，會自動倒數 8 秒開始；兒童請家長陪同，示範在角落小窗。"
+        : mode==="wallpush" ? "這一項要側身對鏡頭：手機放側邊，退到約 2–3 公尺外，面對牆壁雙手撐牆、手臂伸直、身體成一直線，全身入鏡保持不動，會自動倒數 8 秒開始；倒數最後幾秒保持手臂伸直，鏡頭會記住你的伸直基準。示範在角落小窗。"
+        : mode==="trunkrot" ? "先站著全身入鏡保持不動，會自動倒數 8 秒；倒數時坐到穩固椅子前半部、雙腳踩地、雙手交叉抱胸、面向鏡頭坐正，鏡頭會記住你坐正的肩寬基準。示範在角落小窗。"
+        : mode==="shouldermob" ? "頭上方淨空，退到全身入鏡保持不動、雙手垂在身側，會自動倒數 8 秒開始；聽語音左右手依序上舉、外展，做到不痛的範圍。示範在角落小窗。"
+        : mode==="curl" ? "先選好重量（上方選填），拿好水瓶或空手，退到全身入鏡保持不動、雙手垂在身側手肘伸直，會自動倒數 8 秒開始；倒數最後幾秒手臂伸直不動，鏡頭會記住你的伸直基準。示範在角落小窗。"
+        : mode==="neckrot" ? "退到全身入鏡保持不動、肩膀放鬆面向鏡頭，會自動倒數 8 秒開始；聽語音慢慢左右轉頭，肩膀不要跟著轉。示範在角落小窗。"
         : "手機靠牆或放在桌上，退到約 2–3 公尺外。全身入鏡、保持不動 2 秒，會自動倒數 8 秒開始，倒數時再就定位；示範在角落小窗，跟著做就好。";
     }
     /* a previous item's camera/sensor error must not leak into this one */
@@ -3628,6 +3764,23 @@
       phase="running";
       setCue("開始！聽語音依序做三個伸展，拉到緊但不痛");
       speak("開始，伸展");
+    }else if(UPPER_MODES.indexOf(mode)>=0){
+      upper=freshUpper(mode); upper.t0=now; upper.lastRepAt=now-1000;
+      /* countdown personal baselines: straight-arm elbow angle
+         (wall push-up / curl) and seated shoulder width (trunk
+         rotation); null = fall back to absolute thresholds */
+      upper.baseElbow=medianOf(calib.elbow);
+      upper.baseCurlL=medianOf(calib.curlL);
+      upper.baseCurlR=medianOf(calib.curlR);
+      upper.baseWidth=medianOf(calib.shoWidth);
+      if(mode==="curl") upper.weight=$("selVariant").value||"空手";
+      phase="running";
+      var upperCue={shouldermob:"開始！聽語音依序上舉、外展，做到不痛的範圍停住",
+        wallpush:"開始！手肘慢慢彎曲靠近牆，再推直手臂",
+        curl:"開始！先用左手彎舉，手肘貼著身體",
+        trunkrot:"開始！慢慢向左轉身，骨盆和腳保持不動",
+        neckrot:"開始！慢慢向左轉頭，肩膀保持不動"}[mode];
+      setCue(upperCue); speak("開始");
     }else if(GEN_MODES.indexOf(mode)>=0){
       gen=freshGen(mode); gen.t0=now; gen.lastRepAt=now-1000;
       gen.variant=mode==="pushup"
@@ -3691,6 +3844,7 @@
     if(mode==="mobility" && mobility) finishMobility(completed);
     if(mode==="stretch" && stretchTest) finishStretch(completed);
     if(GEN_MODES.indexOf(mode)>=0 && gen) finishGen(completed);
+    if(UPPER_MODES.indexOf(mode)>=0 && upper) finishUpper(completed);
     refreshStatus();
   }
 
@@ -3728,7 +3882,7 @@
         var shift=now-lostSince; lostSince=0;
         /* pause every test clock by the lost interval, whichever item */
         [chair,leg,heel,side,tandem,knee,toe,squat,shift,march,four,
-         backleg,stepup,obstacle,mobility,stretchTest,gen].forEach(function(t){
+         backleg,stepup,obstacle,mobility,stretchTest,gen,upper].forEach(function(t){
           if(!t) return;
           if(t.t0) t.t0+=shift;
           if(t.lastRepAt) t.lastRepAt+=shift;
@@ -3749,6 +3903,11 @@
           : mode==="obstacle" ? "回來了，扶穩繼續跨越"
           : mode==="mobility" ? "回來了，繼續活動關節"
           : mode==="stretch" ? "回來了，繼續伸展"
+          : mode==="shouldermob" ? "回來了，繼續慢慢舉手"
+          : mode==="wallpush" ? "回來了，雙手撐牆繼續推"
+          : mode==="curl" ? "回來了，繼續彎舉"
+          : mode==="trunkrot" ? "回來了，坐正繼續轉身"
+          : mode==="neckrot" ? "回來了，繼續慢慢轉頭"
           : "回來了，繼續站穩");
       }
       return true;
@@ -5994,6 +6153,399 @@
   }
 
 
+
+  /* ---------- upper-body + trunk batch ----------
+     Shoulder mobility / seated trunk rotation / neck rotation are
+     guided segment tests like mobility (8s per direction, max angle
+     estimate, left/right recorded and trended separately). Wall
+     push-up and arm curl count reps like pushup: bend first
+     (confirmed frames), then straighten = 1 rep, thresholds
+     relative to the straight-arm baseline sampled in the countdown,
+     with a stuck-bent escape so one bad baseline cannot swallow
+     the rest of the test. Angles are camera estimates, labelled. */
+  var UPPER_MODES=["shouldermob","wallpush","curl","trunkrot","neckrot"];
+  var UPPER_SEGS={
+    shouldermob:[
+      {key:"flexL",label:"左手上舉",cue:"左手往前慢慢舉過頭，做到不痛的最高處停住"},
+      {key:"flexR",label:"右手上舉",cue:"右手往前慢慢舉過頭，做到不痛的最高處停住"},
+      {key:"abdL",label:"左手外展",cue:"左手往側邊慢慢舉過頭，做到不痛的最高處停住"},
+      {key:"abdR",label:"右手外展",cue:"右手往側邊慢慢舉過頭，做到不痛的最高處停住"}],
+    trunkrot:[
+      {key:"left",label:"向左轉",cue:"慢慢向左轉身到不痛的最大角度，停住，骨盆不要跟著轉"},
+      {key:"right",label:"向右轉",cue:"慢慢向右轉身到不痛的最大角度，停住，骨盆不要跟著轉"}],
+    neckrot:[
+      {key:"left",label:"向左轉頭",cue:"慢慢向左轉頭看向左邊，停住，肩膀不要跟著轉"},
+      {key:"right",label:"向右轉頭",cue:"慢慢向右轉頭看向右邊，停住，肩膀不要跟著轉"}]
+  };
+  function shoulderAngle(isLeft){ /* elbow-shoulder-hip, at the shoulder */
+    return angle(pt(isLeft?13:14),pt(isLeft?11:12),pt(isLeft?23:24));
+  }
+  function elbowAngle(isLeft){
+    return angle(pt(isLeft?11:12),pt(isLeft?13:14),pt(isLeft?15:16));
+  }
+  /* signed trunk yaw estimate: shoulder-line width shrinks as the
+     trunk turns away from the camera (acos of width vs the seated
+     facing-front baseline); direction from the nose offset vs the
+     shoulder midpoint (nose toward image-right = turning to own
+     left). Without a baseline, shoulder depth difference instead. */
+  function trunkSignedAngle(u){
+    var ls=pt(11), rs=pt(12);
+    var w=Math.abs(ls.x-rs.x), dx=pt(0).x-(ls.x+rs.x)/2, mag;
+    if(u.baseWidth&&u.baseWidth>0.03){
+      var ratio=Math.max(0,Math.min(1,w/u.baseWidth));
+      mag=Math.acos(ratio)*180/Math.PI;
+    }else{
+      var dz=Math.abs((ls.z||0)-(rs.z||0));
+      mag=Math.atan2(dz,Math.max(.02,w))*180/Math.PI;
+    }
+    return (dx>=0?1:-1)*mag;
+  }
+  /* signed neck-turn estimate: nose offset from the shoulder
+     midpoint, scaled by shoulder width; turning the whole body
+     cancels out because the shoulders move with the nose */
+  function neckSignedAngle(){
+    var w=Math.abs(pt(11).x-pt(12).x)||0.15;
+    var dx=pt(0).x-(pt(11).x+pt(12).x)/2;
+    return (dx>=0?1:-1)*Math.min(90,Math.abs(dx)/w*300);
+  }
+  function analyzeUpper(now){
+    var u=upper, kind=u.kind, elapsed=(now-u.t0)/1000;
+    if(UPPER_SEGS[kind]){
+      var segs=UPPER_SEGS[kind], total=segs.length*8;
+      if(elapsed>=total){ endTest(true); return; }
+      var seg=Math.min(segs.length-1,Math.floor(elapsed/8));
+      if(seg!==u.seg){
+        u.seg=seg;
+        speak(segs[seg].cue);
+        setCue(segs[seg].label+"："+segs[seg].cue);
+      }
+      var key=segs[seg].key, val;
+      if(kind==="shouldermob"){
+        val=shoulderAngle(key.slice(-1)==="L");
+      }else{
+        var signed=kind==="trunkrot"?trunkSignedAngle(u):neckSignedAngle();
+        val=key==="left"?signed:-signed;
+        if(val<-12)
+          setCue("轉錯邊了："+segs[seg].cue,true);
+        else if(cue.classList.contains("warn"))
+          setCue(segs[seg].label+"："+segs[seg].cue);
+      }
+      if(isFinite(val)&&val>0)
+        u.maxes[key]=Math.max(u.maxes[key]||0,val);
+      hudClock.textContent=(8-(elapsed-seg*8)).toFixed(1);
+      hudNum.textContent=Math.round(u.maxes[key]||0);
+      $("mMain").textContent=segs[seg].label+" "+
+        Math.round(u.maxes[key]||0)+"°";
+      var lk=kind==="shouldermob"?(key.indexOf("flex")===0?"flexL":"abdL"):"left";
+      var rk=kind==="shouldermob"?(key.indexOf("flex")===0?"flexR":"abdR"):"right";
+      $("mMid").textContent=u.maxes[lk]!=null?Math.round(u.maxes[lk])+"°":"–";
+      $("mSide").textContent=u.maxes[rk]!=null?Math.round(u.maxes[rk])+"°":"–";
+      var remain=total-elapsed;
+      if(remain<5.05&&remain>4.95) speak("剩下五秒");
+      return;
+    }
+    if(kind==="wallpush"){
+      if(elapsed>=30){ endTest(true); return; }
+      hudClock.textContent=Math.max(0,30-elapsed).toFixed(1);
+      var ea=(elbowAngle(true)+elbowAngle(false))/2;
+      u.minAngle=Math.min(u.minAngle,ea);
+      var base=u.baseElbow!=null?u.baseElbow:165;
+      var bendTh=Math.min(125,base-32), straightTh=Math.max(140,base-14);
+      if(u.state==="up"){
+        if(ea<bendTh){
+          u.downFrames++;
+          if(u.downFrames>=2){ u.state="down"; u.downSince=now;
+            u.downFrames=0; u.upFrames=0;
+            setCue("推直手臂，身體保持一直線"); }
+        }else u.downFrames=0;
+      }else if(ea>straightTh&&now-u.lastRepAt>500){
+        u.upFrames++;
+        if(u.upFrames>=2){
+          u.state="up"; u.upFrames=0; u.downFrames=0;
+          u.reps++; u.lastRepAt=now;
+          hudNum.textContent=u.reps; speak(String(u.reps));
+          setCue("第 "+u.reps+" 次，再慢慢彎曲靠近牆");
+        }
+      }else if(ea<=straightTh){
+        u.upFrames=0;
+        if(now-u.downSince>4000){ /* stuck bent: reset, no count */
+          u.state="up"; u.downFrames=0;
+          setCue("先把手臂推直，站近一點、幅度小一點再彎");
+        }
+      }
+      hudNum.textContent=u.reps;
+      $("mMain").textContent=u.reps;
+      $("mMid").textContent=u.minAngle<180?Math.round(u.minAngle)+"°":"–";
+      $("mSide").textContent=u.state==="down"?"彎曲中":"手臂伸直";
+      if(30-elapsed<5.05&&30-elapsed>4.95) speak("剩下五秒");
+      return;
+    }
+    /* curl: left arm 30s, then right arm 30s */
+    if(elapsed>=60){ endTest(true); return; }
+    var cseg=elapsed<30?0:1;
+    if(cseg!==u.seg){
+      u.seg=cseg; u.state="up"; u.downFrames=0; u.upFrames=0;
+      u.lastRepAt=now-500;
+      speak("換右手彎舉");
+      setCue("換邊！換右手彎舉，手肘貼著身體");
+    }
+    hudClock.textContent=Math.max(0,30-(elapsed-cseg*30)).toFixed(1);
+    var cea=elbowAngle(cseg===0);
+    if(cseg===0) u.minL=Math.min(u.minL,cea);
+    else u.minR=Math.min(u.minR,cea);
+    var cbase=(cseg===0?u.baseCurlL:u.baseCurlR);
+    cbase=cbase!=null?cbase:165;
+    var bentTh=Math.min(85,cbase-65), extTh=Math.max(125,cbase-30);
+    if(u.state==="up"){
+      if(cea<bentTh){
+        u.downFrames++;
+        if(u.downFrames>=2){ u.state="down"; u.downSince=now;
+          u.downFrames=0; u.upFrames=0;
+          setCue("慢慢放直手臂，不要甩"); }
+      }else u.downFrames=0;
+    }else if(cea>extTh&&now-u.lastRepAt>500){
+      u.upFrames++;
+      if(u.upFrames>=2){
+        u.state="up"; u.upFrames=0; u.downFrames=0;
+        u.reps++; if(cseg===0)u.repsL++; else u.repsR++;
+        u.lastRepAt=now;
+        hudNum.textContent=u.reps; speak(String(cseg===0?u.repsL:u.repsR));
+        setCue((cseg===0?"左手":"右手")+"第 "+
+          (cseg===0?u.repsL:u.repsR)+" 次，再慢慢彎起來");
+      }
+    }else if(cea<=extTh){
+      u.upFrames=0;
+      if(now-u.downSince>4000){ /* stuck bent: reset, no count */
+        u.state="up"; u.downFrames=0;
+        setCue("先把手臂放直，再慢慢彎起來，幅度小一點也可以");
+      }
+    }
+    hudNum.textContent=u.reps;
+    $("mMain").textContent=u.reps;
+    $("mMid").textContent=u.repsL+"／"+u.repsR;
+    var cmin=cseg===0?u.minL:u.minR;
+    $("mSide").textContent=cmin<180?Math.round(cmin)+"°":"–";
+    var crem=30-(elapsed-cseg*30);
+    if(cseg===1&&crem<5.05&&crem>4.95) speak("剩下五秒");
+  }
+  function sideTrend(itemId,num,unit,side){
+    if(!prevRecord(itemId,side)) return "第一次正式紀錄";
+    return trendText(itemId,num,unit,side,true);
+  }
+  function finishUpper(completed,rerender){
+    var u=upper, kind=u.kind;
+    var totalSecs=kind==="wallpush"?30:kind==="curl"?60
+      :UPPER_SEGS[kind].length*8;
+    if(!rerender){
+      u.elapsed=Math.min(totalSecs,(performance.now()-u.t0)/1000);
+      u.completedFlag=completed;
+    }else completed=u.completedFlag;
+    var elapsed=u.elapsed, incomplete=!completed;
+    var headline,raw,verdict,vClass,advice,trend,save=null,extra=null;
+    var speakText,cueText,state,durLabel;
+    function deg(v){ return v!=null&&v>0?Math.round(v)+"°":"未量測"; }
+    if(kind==="shouldermob"){
+      var fL=u.maxes.flexL||0,fR=u.maxes.flexR||0,
+          aL=u.maxes.abdL||0,aR=u.maxes.abdR||0;
+      var leftAvg=(fL+aL)/2, rightAvg=(fR+aR)/2;
+      var avg=(leftAvg+rightAvg)/2, diff=Math.abs(leftAvg-rightAvg);
+      hudClock.textContent=completed?"0.0":Math.max(0,32-elapsed).toFixed(1);
+      hudNum.textContent=Math.round(avg);
+      $("mMain").textContent="平均 "+Math.round(avg)+"°";
+      $("mMid").textContent=Math.round(leftAvg)+"°";
+      $("mSide").textContent=Math.round(rightAvg)+"°";
+      if(avg>=tgt(150,1.07)&&Math.min(leftAvg,rightAvg)>=tgt(130,1.07)){
+        verdict="達到練習目標"; vClass="high";
+        advice="左右手上舉和外展都舉得高，肩關節活動範圍維持得不錯。每天慢慢舉到不痛的範圍停 5 秒，不要硬扳。";
+      }else if(avg>=tgt(120,1.07)){
+        verdict="接近練習目標"; vClass="near";
+        advice="活動範圍接近目標。每天左右手上舉、外展各慢慢做到不痛的範圍停 5 秒，比較緊的那邊多停留幾秒。";
+      }else{
+        verdict="還在起步階段"; vClass="low";
+        advice="先在不痛範圍內慢慢舉，不要硬扳；若肩膀痛、夜裡痛、僵硬或某一邊明顯舉不高，建議就醫評估（例如五十肩），不要自己硬拉。";
+      }
+      if(diff>=25&&vClass!=="low")
+        advice+="留意左右差約 "+Math.round(diff)+"°，比較緊的那邊多停留；若伴隨肩痛或夜痛，建議就醫評估。";
+      headline=completed
+        ? "肩關節活動：左手平均 "+Math.round(leftAvg)+"°、右手平均 "+Math.round(rightAvg)+"°"
+        : "未做完：肩關節活動量到左手平均 "+Math.round(leftAvg)+"°、右手平均 "+Math.round(rightAvg)+"°";
+      raw="左手上舉 "+deg(fL)+"、外展 "+deg(aL)+"；右手上舉 "+deg(fR)+
+        "、外展 "+deg(aR)+"。角度是肩-肘-髖夾角的鏡頭估計，做到不痛的範圍就好；左右差約 "+
+        Math.round(diff)+"°。"+(incomplete?"這次提早停止，未做完的動作標示未量測。":"");
+      trend=incomplete
+        ? "未做完整個序列的結果會列入紀錄並標示，但不進個人趨勢。"
+        : "左手："+sideTrend(kind,Math.round(leftAvg),"度","左手")+
+          "；右手："+sideTrend(kind,Math.round(rightAvg),"度","右手")+"。";
+      state=incomplete?"incomplete":avg<10?"zero":"ok";
+      durLabel="4 個動作各 8 秒";
+      speakText=incomplete?"已停止，肩關節活動未做完"
+        :"完成，肩關節活動左手平均"+Math.round(leftAvg)+"度，右手平均"+Math.round(rightAvg)+"度";
+      cueText=incomplete?"未做完，量到的角度已記錄；準備好再做完整個序列"
+        :"完成！看看左右對照，測完回清單選下一項";
+      if(avg>=10){
+        save={what:completed?"肩關節活動 左手":"肩關節活動 左手（未做完）",
+          val:"上舉 "+deg(fL)+"・外展 "+deg(aL)+"（平均 "+Math.round(leftAvg)+"°）",
+          itemId:kind,num:Math.round(leftAvg),side:"左手",
+          comparable:completed,source:"camera"};
+        extra={what:completed?"肩關節活動 右手":"肩關節活動 右手（未做完）",
+          val:"上舉 "+deg(fR)+"・外展 "+deg(aR)+"（平均 "+Math.round(rightAvg)+"°）",
+          itemId:kind,num:Math.round(rightAvg),side:"右手",
+          comparable:completed,source:"camera"};
+      }
+    }else if(kind==="trunkrot"||kind==="neckrot"){
+      var isTrunk=kind==="trunkrot";
+      var lft=u.maxes.left||0, rgt=u.maxes.right||0;
+      var aavg=(lft+rgt)/2, ddiff=Math.abs(lft-rgt);
+      var hiT=isTrunk?tgt(35,1.15):tgt(60,1.1);
+      var nearT=isTrunk?tgt(22,1.15):tgt(42,1.1);
+      hudClock.textContent=completed?"0.0":Math.max(0,16-elapsed).toFixed(1);
+      hudNum.textContent=Math.round(aavg);
+      $("mMain").textContent="平均 "+Math.round(aavg)+"°";
+      $("mMid").textContent=Math.round(lft)+"°";
+      $("mSide").textContent=Math.round(rgt)+"°";
+      if(aavg>=hiT){ verdict="達到練習目標"; vClass="high";
+        advice=isTrunk
+          ? "左右轉身角度都夠，轉身拿東西比較俐落。每天坐姿抱胸左右慢慢轉到不痛的範圍停 5 秒，骨盆保持不動。"
+          : "左右轉頭角度都夠，看後方比較輕鬆。每天慢慢左右轉頭停 5 秒，不要繞圈甩頭。";
+      }else if(aavg>=nearT){ verdict="接近練習目標"; vClass="near";
+        advice=isTrunk
+          ? "轉身角度接近目標。每天左右各慢慢轉到不痛的範圍停 5 秒，比較緊的那邊多停留；腰痛就停。"
+          : "轉頭角度接近目標。每天慢慢左右轉頭停 5 秒，比較緊的那邊多停留；頭暈就停。";
+      }else{ verdict="還在起步階段"; vClass="low";
+        advice=isTrunk
+          ? "先小幅度慢慢轉，不要用手推椅子硬轉；腰痛就停下，若持續腰痛或腳麻請就醫諮詢。"
+          : "先小幅度慢慢轉頭，不要繞圈；頭暈、頸部痛或手麻就停下，若持續請就醫諮詢。";
+      }
+      if(ddiff>=(isTrunk?12:18)&&vClass!=="low")
+        advice+="留意左右差約 "+Math.round(ddiff)+"°，比較緊的那邊多停留幾秒。";
+      var nm=isTrunk?"坐姿軀幹旋轉":"頸部活動";
+      headline=(completed?"":"未做完：")+nm+"向左 "+Math.round(lft)+
+        "°、向右 "+Math.round(rgt)+"°（估計）";
+      raw="向左最大約 "+deg(lft)+"、向右最大約 "+deg(rgt)+"，左右差約 "+
+        Math.round(ddiff)+"°。"+
+        (isTrunk
+          ? "角度以肩線寬度縮小相對坐正基準估計，骨盆和腳保持不動才準；腰痛就停。"
+          : "角度以鼻子相對肩線位置估計，肩膀保持不動才準；慢慢轉、不要繞圈，頭暈就停。")+
+        (incomplete?"這次提早停止。":"");
+      trend=incomplete
+        ? "未做完左右兩邊的結果會列入紀錄並標示，但不進個人趨勢。"
+        : "向左："+sideTrend(kind,Math.round(lft),"度","向左")+
+          "；向右："+sideTrend(kind,Math.round(rgt),"度","向右")+"。";
+      state=incomplete?"incomplete":aavg<5?"zero":"ok";
+      durLabel="左右各 8 秒";
+      speakText=incomplete?"已停止，"+nm+"未做完"
+        :"完成，"+nm+"向左"+Math.round(lft)+"度，向右"+Math.round(rgt)+"度";
+      cueText=incomplete?"未做完，量到的角度已記錄；準備好再做完左右兩邊"
+        :"完成！看看左右對照，測完回清單選下一項";
+      if(aavg>=5){
+        save={what:nm+(completed?" 向左":" 向左（未做完）"),
+          val:"向左 "+Math.round(lft)+"°（估計）",
+          itemId:kind,num:Math.round(lft),side:"向左",
+          comparable:completed,source:"camera"};
+        extra={what:nm+(completed?" 向右":" 向右（未做完）"),
+          val:"向右 "+Math.round(rgt)+"°（估計）",
+          itemId:kind,num:Math.round(rgt),side:"向右",
+          comparable:completed,source:"camera"};
+      }
+    }else if(kind==="wallpush"){
+      hudClock.textContent=completed?"0.0":Math.max(0,30-elapsed).toFixed(1);
+      hudNum.textContent=u.reps;
+      $("mMain").textContent=u.reps;
+      $("mMid").textContent=u.minAngle<180?Math.round(u.minAngle)+"°":"–";
+      $("mSide").textContent="完成";
+      if(u.reps>=tgt(15)){ verdict="達到練習目標"; vClass="high";
+        advice="30 秒次數達到這一軌目標，上肢推力維持得不錯。維持每週幾次 2 組，腳站遠一點可以加重，肩膀痛就站近一點。";
+      }else if(u.reps>=tgt(9)){ verdict="接近練習目標"; vClass="near";
+        advice="已經接近目標。每天 2 組、每組 8–12 次，身體成一直線、慢慢推；腳站近一點比較輕鬆。";
+      }else{ verdict="還在起步階段"; vClass="low";
+        advice="先站近一點、小幅度練：每天 2 組、每組 6–8 次，手肘有彎、推直就是進步；肩膀或手腕痛就停。";
+      }
+      headline=(completed?"30 秒牆壁伏地挺身 ":"未測滿：牆壁伏地挺身 ")+u.reps+" 次";
+      raw="側身對鏡頭計次，手肘彎曲再推直算一次（相對你倒數時手臂伸直的基準判定）；最深手肘角度約 "+
+        (u.minAngle<180?Math.round(u.minAngle)+"°":"未量到")+
+        "（估計）。腳站的距離影響難度，鏡頭量不到，趨勢請跟站距相近的紀錄比。"+
+        (incomplete?"這次提早停止，未測滿 30 秒。":"");
+      trend=incomplete
+        ? "未測滿 30 秒的結果會列入紀錄並標示，但不進個人趨勢。"
+        : u.reps===0 ? "這次沒有數到完整推直，不進個人趨勢。"
+        : trendOnce(u,function(){
+            return trendText(kind,u.reps,"次",null,true); });
+      state=incomplete?"incomplete":u.reps===0?"zero":"ok";
+      durLabel="30 秒";
+      speakText=incomplete?"已停止，未測滿，牆壁伏地挺身"+u.reps+"次"
+        :"完成，牆壁伏地挺身"+u.reps+"次";
+      cueText=incomplete?"未測滿，這次不判定；準備好再測滿 30 秒"
+        :"完成！看看結果，測完回清單選下一項";
+      if(completed||u.reps>0)
+        save={what:completed?"牆壁伏地挺身 30 秒":"牆壁伏地挺身（未測滿）",
+          val:u.reps+" 次（最深手肘約 "+
+            (u.minAngle<180?Math.round(u.minAngle)+"°":"未量到")+"）",
+          itemId:kind,num:u.reps,side:null,
+          comparable:completed&&u.reps>0,source:"camera"};
+    }else{ /* curl */
+      var w=u.weight||"空手";
+      var tot=u.repsL+u.repsR;
+      hudClock.textContent=completed?"0.0":
+        Math.max(0,30-(elapsed%30)).toFixed(1);
+      hudNum.textContent=tot;
+      $("mMain").textContent=tot;
+      $("mMid").textContent=u.repsL+"／"+u.repsR;
+      var bestMin=Math.min(u.minL,u.minR);
+      $("mSide").textContent=bestMin<180?Math.round(bestMin)+"°":"–";
+      if(tot>=2*tgt(12)&&u.repsL>=tgt(7)&&u.repsR>=tgt(7)){
+        verdict="達到練習目標"; vClass="high";
+        advice="左右各 30 秒次數都達到這一軌目標，手臂彎舉肌力維持得不錯。維持每週幾次每邊 2 組，輕鬆後可換重一點的水瓶。";
+      }else if(tot>=2*tgt(7)){
+        verdict="接近練習目標"; vClass="near";
+        advice="已經接近目標。每天每邊 2 組、每組 8–12 次，手肘貼身慢慢放下，不要晃身體借力。";
+      }else{
+        verdict="還在起步階段"; vClass="low";
+        advice="先空手或輕水瓶小幅度練：每天每邊 2 組、每組 6–8 次，手肘有彎、放直就是進步；手肘或肩膀痛就停。";
+      }
+      headline=completed
+        ? "手臂彎舉左 "+u.repsL+" 次、右 "+u.repsR+" 次（各 30 秒・"+w+"）"
+        : "未測滿：手臂彎舉共 "+tot+" 次（"+w+"）";
+      raw="左手 "+u.repsL+" 次（最彎手肘約 "+deg(u.minL<180?u.minL:null)+
+        "）、右手 "+u.repsR+" 次（最彎手肘約 "+deg(u.minR<180?u.minR:null)+
+        "），彎起再放直才計一次（相對你倒數時手臂伸直的基準判定）。重量「"+w+
+        "」由你選填、未量測，趨勢只跟同重量比。"+
+        (incomplete?"這次提早停止，未測滿左右各 30 秒。":"");
+      trend=incomplete
+        ? "未測滿左右各 30 秒的結果會列入紀錄並標示，但不進個人趨勢。"
+        : tot===0 ? "這次沒有數到完整彎舉，不進個人趨勢。"
+        : "左手："+sideTrend(kind,u.repsL,"次","左手・"+w)+
+          "；右手："+sideTrend(kind,u.repsR,"次","右手・"+w)+
+          "（趨勢只跟同重量比）。";
+      state=incomplete?"incomplete":tot===0?"zero":"ok";
+      durLabel="左右各 30 秒";
+      speakText=incomplete?"已停止，未測滿，手臂彎舉共"+tot+"次"
+        :"完成，手臂彎舉左"+u.repsL+"次，右"+u.repsR+"次";
+      cueText=incomplete?"未測滿，這次不判定；準備好再測滿左右各 30 秒"
+        :"完成！看看結果，測完回清單選下一項";
+      if(completed||tot>0){
+        save={what:completed?"手臂彎舉 左手 30 秒":"手臂彎舉 左手（未測滿）",
+          val:"左手 "+u.repsL+" 次・"+w+"（重量選填，未量測）",
+          itemId:kind,num:u.repsL,side:"左手・"+w,
+          comparable:completed&&u.repsL>0,source:"camera"};
+        extra={what:completed?"手臂彎舉 右手 30 秒":"手臂彎舉 右手（未測滿）",
+          val:"右手 "+u.repsR+" 次・"+w+"（重量選填，未量測）",
+          itemId:kind,num:u.repsR,side:"右手・"+w,
+          comparable:completed&&u.repsR>0,source:"camera"};
+      }
+    }
+    cameraResult({kind:kind,holder:u,completed:completed,state:state,
+      durLabel:durLabel,headline:headline,raw:raw,
+      verdict:verdict,vClass:vClass,advice:advice,trend:trend,
+      speakText:speakText,cueText:cueText,save:save},rerender);
+    /* left/right are separate records so each side trends on its
+       own; the right-hand record follows the left saved above */
+    if(!rerender&&extra&&save){
+      addHistory(extra.what,extra.val,extra.itemId,extra.num,
+        extra.side,extra.comparable,extra.source);
+      renderItemHistory(); renderSession();
+    }
+  }
+
   /* ---------- all-age camera items (hop/agility/situp/pushup/
      deepsquat/plank/verticaljump): one generic state machine over
      landmark signals, same three-layer result as the other items.
@@ -6481,6 +7033,22 @@
         '<p class="manual-note">先確認單槓承重、地面淨空；輔助方式不同不直接比次數，趨勢只跟同輔助比。</p>'+
         '<p class="manual-note" id="manualError" role="alert"></p>';
       }
+    }else if(mode==="grip"){
+      var d3=manualDraft;
+      panel.innerHTML='<h3>握力（手動記錄）</h3>'+
+        '<p>用握力器左右手各量一次（手臂垂在身側、手肘伸直，用力握緊），'+
+        '把公斤數填入按下方「儲存這次紀錄」。只量一隻手也可以；'+
+        '沒有握力器就跳過這一項，不用填。</p>'+
+        '<div class="manual-form">'+
+        '<div class="field"><label for="gripL">左手握力（公斤）</label>'+
+        '<input id="gripL" type="number" inputmode="decimal" min="1" max="100" step="0.1" value="'+
+        (d3.gripL||"")+'" placeholder="例如 24.5"></div>'+
+        '<div class="field"><label for="gripR">右手握力（公斤）</label>'+
+        '<input id="gripR" type="number" inputmode="decimal" min="1" max="100" step="0.1" value="'+
+        (d3.gripR||"")+'" placeholder="例如 26"></div></div>'+
+        '<p class="manual-note">對照 AWGS 2019 肌少症篩檢切點：男 &lt;28 公斤、女 &lt;18 公斤，'+
+        '是篩檢參考、不是診斷（判定需要在上方年齡設定選性別）。數字由你讀握力器填入，紀錄標示「手動記錄」；手痛就不要硬握。</p>'+
+        '<p class="manual-note" id="manualError" role="alert"></p>';
     }
     panel.querySelectorAll("select,input").forEach(function(el){
       el.addEventListener("input",function(){ manualDraft[el.id]=el.value; });
@@ -6633,6 +7201,57 @@
         addHistory("引體向上（手動記錄）",reps+" 次（"+assist+"）",
           "pullup",reps,assist,true,"manual");
       }
+    }else if(mode==="grip"){
+      var glRaw=$("gripL").value, grRaw=$("gripR").value;
+      var gl=parseFloat(glRaw), gr=parseFloat(grRaw);
+      var hasL=gl>=1&&gl<=100, hasR=gr>=1&&gr<=100;
+      if((glRaw!==""&&!hasL)||(grRaw!==""&&!hasR)){
+        manualError("握力請填 1–100 公斤；沒有量到的那隻手留空就好。");
+        return;
+      }
+      if(!hasL&&!hasR){
+        manualError("請至少填一隻手的握力（公斤）；沒有握力器可以跳過這一項，回清單選別的項目。");
+        return;
+      }
+      var sexG=$("selSex").value;
+      var cutoff=sexG==="m"?28:sexG==="f"?18:null;
+      var weaker=Math.min(hasL?gl:1e9,hasR?gr:1e9);
+      var pG=hasAgeProfile()?profile():null;
+      var normG=cutoff?{lo:cutoff,hi:cutoff,
+        text:(sexG==="m"?"男性":"女性")+"切點 "+cutoff+
+          " 公斤（低於切點為肌少症篩檢警訊），你較弱的手 "+weaker+" 公斤",
+        src:"AWGS 2019 肌少症篩檢切點（握力）",
+        borrow:"篩檢參考，不是診斷"+
+          (pG&&pG.ageLo<40?"；AWGS 切點為高齡肌少症篩檢標準，年輕族群借用僅供參考":"")}:null;
+      var verdictG,vClassG,adviceG;
+      if(!cutoff){ verdictG="未填性別，不判定"; vClassG="low";
+        adviceG="在上方年齡設定選性別後，會自動對照 AWGS 2019 切點（男 <28 公斤、女 <18 公斤）判定。平常可用握力球或擰毛巾練手部力量。";
+      }else if(weaker>=cutoff){ verdictG="在切點以上"; vClassG="high";
+        adviceG="較弱的手也在 AWGS 2019 切點以上，握力維持得不錯。繼續全身肌力練習（牆壁伏地挺身、手臂彎舉、椅子起身），每 4 週複測一次看趨勢。";
+      }else if(weaker>=cutoff*0.85){ verdictG="接近切點"; vClassG="near";
+        adviceG="較弱的手接近 AWGS 2019 切點。加強上肢與全身肌力（手臂彎舉、牆壁伏地挺身、椅子起身），蛋白質攝取也留意；每 4 週複測，持續下降請諮詢醫師或營養師。";
+      }else{ verdictG="低於切點，建議諮詢"; vClassG="low";
+        adviceG="較弱的手低於 AWGS 2019 肌少症篩檢切點（篩檢參考、不是診斷）。建議就醫或找營養師評估肌少症風險，同時開始上肢與全身肌力練習；手痛就不要硬握。";
+      }
+      var trendParts=[];
+      if(hasL) trendParts.push("左手："+sideTrend("grip",gl,"公斤","左手"));
+      if(hasR) trendParts.push("右手："+sideTrend("grip",gr,"公斤","右手"));
+      lastManualResult={kind:"grip",
+        headline:"握力"+(hasL?"左手 "+gl+" 公斤":"")+
+          (hasL&&hasR?"、":"")+(hasR?"右手 "+gr+" 公斤":""),
+        raw:"握力由你讀握力器填入（"+(hasL?"左手 "+gl+" 公斤":"左手未填")+
+          "、"+(hasR?"右手 "+gr+" 公斤":"右手未填")+
+          "），紀錄標示手動記錄，不是自動量測。AWGS 2019 切點男 <28 公斤、女 <18 公斤，為篩檢參考、不是診斷。",
+        verdict:verdictG,vClass:vClassG,advice:adviceG,
+        norm:normG,
+        normExtra:cutoff?"":"AWGS 2019 切點男 <28 公斤、女 <18 公斤；在上方年齡設定選性別後會自動對照切點判定。",
+        trend:trendParts.join("；")+"。",
+        metrics:[weaker+" 公斤",hasL?gl+" 公斤":"未填",hasR?gr+" 公斤":"未填"],
+        speakText:"已儲存，握力較弱的手"+weaker+"公斤"};
+      if(hasL) addHistory("握力 左手（手動記錄）",
+        gl+" 公斤（握力器手動填入）","grip",gl,"左手",true,"manual");
+      if(hasR) addHistory("握力 右手（手動記錄）",
+        gr+" 公斤（握力器手動填入）","grip",gr,"右手",true,"manual");
     }else return;
     phase="done";
     lastResultKind=mode; lastResultCompleted=true;
@@ -8367,15 +8986,19 @@
        so refresh that same record's conclusion — only that record,
        identified by its timestamp, never an older one */
     if(!lastResultKind || !lastRecordTs) return;
+    var c=currentConclusion(), changed=false;
     for(var i=0;i<records.length;i++){
-      if(records[i].ts===lastRecordTs){
-        var c=currentConclusion();
+      /* left/right pairs save within the same second under one
+         verdict: refresh both, not just the newest */
+      if(records[i].ts===lastRecordTs ||
+         (Math.abs(records[i].ts-lastRecordTs)<2000 &&
+          records[i].itemId===lastResultKind)){
         if(records[i].conclusion!==c){
-          records[i].conclusion=c; saveState(); renderSession();
+          records[i].conclusion=c; changed=true;
         }
-        break;
       }
     }
+    if(changed){ saveState(); renderSession(); }
   }
   function sourceLabel(r){
     return {"phone":"手機感測","manual":"手動記錄",
@@ -8681,7 +9304,13 @@
     plank:{dose:"棒式 3 組 × 30–60 秒，腰不要塌"},
     verticaljump:{dose:"垂直跳 3 組 × 5 次，落地膝蓋微彎緩衝"},
     pullup:{dose:"引體向上 3 組 × 做到接近力竭，需要時用彈力帶輔助"},
-    shuttle:{dose:"10 公尺折返跑 4 趟 × 2 回合，轉身放慢踩穩"}
+    shuttle:{dose:"10 公尺折返跑 4 趟 × 2 回合，轉身放慢踩穩"},
+    shouldermob:{dose:"左右手上舉、外展各慢慢做到不痛範圍停 5 秒 × 2 回合，不要硬扳"},
+    wallpush:{dose:"面牆伏地挺身 2 組 × 8–12 次，身體成一直線，肩膀痛就站近一點"},
+    curl:{dose:"手臂彎舉每邊 2 組 × 8–12 次（水瓶或空手），手肘貼身慢慢放下"},
+    trunkrot:{dose:"坐姿抱胸左右轉身各停 5 秒 × 3 回合，骨盆不動，腰痛就停"},
+    neckrot:{dose:"慢慢左右轉頭各停 5 秒 × 3 回合，不要繞圈，頭暈就停"},
+    grip:{dose:"握力球或擰毛巾每手 2 組 × 10 次，配合牆壁伏地挺身與彎舉練上肢"}
   };
   /* prevention doses: more sets, unsupported/single-leg challenges;
      80+ doses: companion + one level lower (others via doseAdjust) */
@@ -8713,14 +9342,25 @@
     transfer:"有人陪，床邊站起轉身坐椅子 5 趟，站穩再轉身",
     mobility:"肩、髖、膝、踝左右各活動到不痛範圍停 10 秒",
     stretch:"小腿、大腿後側、胸肩各伸展停留 30 秒",
-    walkplan:"快走累積到今天的步行目標分鐘數"
+    walkplan:"快走累積到今天的步行目標分鐘數",
+    shouldermob:"左右手上舉、外展各停 10 秒 × 3 回合，做到不痛範圍，不要聳肩代償",
+    wallpush:"面牆伏地挺身 3 組 × 12–15 次，腳站遠一點加重，身體成一直線",
+    curl:"手臂彎舉每邊 3 組 × 12 次，重量選最後幾下吃力但動作不變形",
+    trunkrot:"坐姿抱胸左右轉身各停 10 秒 × 3 回合，骨盆不動，腰痛就停",
+    neckrot:"慢慢左右轉頭各停 10 秒 × 3 回合，不要繞圈，頭暈就停",
+    grip:"握力練習每手 3 組 × 10 次，配合彎舉與牆壁伏地挺身；每 4 週量一次握力"
   };
   var PRACTICE_PLUS={
     chair:"有人陪、扶椅面慢慢站起坐下 1–2 組 × 6–8 次，組間休息",
     leg:"有人陪、扶椅單腳站，每腳 2–3 次 × 8–15 秒，站不穩就放下",
     heelraise:"有人陪、扶椅提踵 1–2 組 × 8 次，抬起停一下、慢慢放下",
     gaitspeed:"有人陪，平路散步 5–10 分鐘，平常速度、能說話的強度",
-    walking:"有人陪，分段散步，每段 3–5 分鐘，穿防滑鞋"
+    walking:"有人陪，分段散步，每段 3–5 分鐘，穿防滑鞋",
+    shouldermob:"有人陪，左右手上舉、外展各慢慢做到不痛範圍停 5 秒 × 1–2 回合",
+    wallpush:"有人陪，面牆伏地挺身 1–2 組 × 6–8 次，站近一點，身體成一直線",
+    curl:"有人陪，手臂彎舉每邊 1–2 組 × 6–8 次（空手或輕水瓶），手肘貼身",
+    trunkrot:"有人陪，坐姿抱胸左右轉身各停 5 秒 × 2 回合，腰痛就停",
+    neckrot:"有人陪，慢慢左右轉頭各停 5 秒 × 2 回合，頭暈就停"
   };
   function practiceDose(id){
     var t=doseTier();
@@ -8780,6 +9420,12 @@
       case "verticaljump": return num/18;
       case "pullup": return num/8;
       case "shuttle": return num>0?20/num:0;
+      case "shouldermob": return num/tgt(150,1.07);
+      case "wallpush": return num/tgt(15);
+      case "curl": return num/tgt(12);
+      case "trunkrot": return num/tgt(35,1.15);
+      case "neckrot": return num/tgt(60,1.1);
+      case "grip": return num/($("selSex").value==="f"?18:28);
     }
     return 1;
   }
@@ -9011,7 +9657,25 @@
     "先確認單槓承重、地面淨空；肩膀痛就停，兒童青少年請家長或教練在旁。","次數與輔助方式（手動記錄）；對照依分軌練習目標（非年齡常模），輔助不同不直接比。"],
    ["shuttle","折返跑（10 公尺）",["評估","活動度／耐力"],"phone","看加速、轉身與心肺耐力：10 公尺來回跑。",
     "量好 10 公尺兩端做記號，手機放口袋，跑 4 趟共 40 公尺，感測器量總秒數、步數與轉身次數。",
-    "直線淨空防滑、轉身處留緩衝，轉身放慢踩穩；喘到說不出話、頭暈或腳痛就停。","40 公尺總秒數、步數、轉身次數；對照依分軌練習目標（非年齡常模）。"]
+    "直線淨空防滑、轉身處留緩衝，轉身放慢踩穩；喘到說不出話、頭暈或腳痛就停。","40 公尺總秒數、步數、轉身次數；對照依分軌練習目標（非年齡常模）。"],
+   ["shouldermob","肩關節活動",["活動度／耐力"],"ready","看肩膀能不能舉高：穿衣、梳頭、拿高處東西都靠它。",
+    "全身入鏡保持不動，聽語音依序左手上舉、右手上舉、左手外展、右手外展，各慢慢舉到不痛的最高處停 8 秒，鏡頭量最大角度。",
+    "不痛為原則、不要硬扳；肩膀痛、夜裡痛、僵硬或手舉不高，建議就醫評估（例如五十肩）。","左右手上舉與外展最大角度（肩-肘-髖夾角估計）、左右差與分邊趨勢；對照依分軌練習目標（非年齡常模）。"],
+   ["wallpush","牆壁伏地挺身",["肌力"],"ready","高齡版上肢推力：撐牆推起身體，起身扶持、推門都用得到。",
+    "側身對鏡頭、面對牆壁雙手撐牆手臂伸直，全身入鏡保持不動自動倒數，30 秒內手肘彎曲靠近牆再推直，鏡頭計次。",
+    "腰不要塌、腳跟盡量貼地；肩膀或手腕痛就站近一點縮小幅度或停下。","30 秒次數、最深手肘角度；腳站距影響難度鏡頭量不到。對照依分軌練習目標（非年齡常模）。"],
+   ["curl","手臂彎舉",["肌力"],"ready","練手臂彎曲的力氣，提菜、抱東西比較有力。",
+    "先選重量（空手／水瓶／啞鈴，選填），全身入鏡雙手垂在身側，左右手各彎舉 30 秒，鏡頭計次並量手肘角度。",
+    "手肘貼著身體、不要聳肩晃身體借力；手肘或肩膀痛就停，換輕一點。","左右各 30 秒次數、最彎手肘角度、左右差與分邊趨勢；重量為手動選填，未量測。對照依分軌練習目標（非年齡常模）。"],
+   ["trunkrot","坐姿軀幹旋轉",["活動度／耐力"],"ready","轉身拿東西、看後方的基礎：軀幹能轉多少、左右差多少。",
+    "先站著全身入鏡，倒數時坐好雙腳踩地、雙手交叉抱胸，聽語音左右各轉身到不痛的最大角度停 8 秒，鏡頭估計角度。",
+    "骨盆和腳保持不動、不要用手推椅子硬轉；腰痛就停下縮小幅度。","左右轉身最大角度估計（肩線寬度相對坐正基準）、左右差與分邊趨勢；對照依分軌練習目標（非年齡常模）。"],
+   ["neckrot","頸部活動",["活動度／耐力"],"ready","轉頭看後方、過馬路左右看，頸部活動度直接關係安全。",
+    "全身入鏡面向鏡頭站好，聽語音慢慢向左轉頭停 8 秒、再向右轉頭停 8 秒，肩膀保持不動，鏡頭估計角度。",
+    "慢慢轉、不要繞圈甩頭；頭暈、頸部痛或手麻就停下坐好。","左右轉頭最大角度估計（鼻子相對肩線位置）、左右差與分邊趨勢；對照依分軌練習目標（非年齡常模）。"],
+   ["grip","握力記錄",["評估","肌力"],"manual","握力是肌少症篩檢指標：手勁弱，全身肌力通常也跟著弱。",
+    "用握力器左右手各量一次，公斤數手動填入；只量一隻手也可以，沒有握力器可跳過不填。",
+    "手臂垂在身側、手肘伸直再握；手痛就不要硬握。","左右手握力公斤數（手動填入）與分邊趨勢；對照 AWGS 2019 肌少症篩檢切點（男 <28 公斤、女 <18 公斤），篩檢參考非診斷。"]
   ];
   /* ---------- age visibility matrix ----------
      rec = recommended on the home screen, other = suitable but folded
@@ -9020,18 +9684,18 @@
      rehab set until the user sets an age. */
   var VIS={
     child:{rec:["longjump","hop","agility","situp","sitreach","leg","marching","tandem","weightshift","mobility","stretch","walkplan"],
-      other:["chair","fourstage","pushup","plank","deepsquat","verticaljump","gaitspeed","walking","turning","heelraise","toeraise","sideleg","backleg","kneeext","wallsquat","sidewalk","tandemwalk"]},
+      other:["chair","fourstage","pushup","plank","deepsquat","verticaljump","gaitspeed","walking","turning","heelraise","toeraise","sideleg","backleg","kneeext","wallsquat","sidewalk","tandemwalk","shouldermob","wallpush","curl","trunkrot","neckrot"]},
     teen:{rec:["longjump","situp","sitreach","pushup","deepsquat","plank","shuttle","verticaljump","hop","agility","leg","gaitspeed","marching","mobility","stretch"],
-      other:["chair","fourstage","tug","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","tandemwalk","sidewalk","obstacle","turnreach","walking","turning","carry","stairs","walkplan","pullup"]},
+      other:["chair","fourstage","tug","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","tandemwalk","sidewalk","obstacle","turnreach","walking","turning","carry","stairs","walkplan","pullup","shouldermob","wallpush","curl","trunkrot","neckrot","grip"]},
     young:{rec:["pushup","deepsquat","plank","pullup","verticaljump","longjump","shuttle","situp","sitreach","agility","hop","leg","gaitspeed","walking","mobility","stretch","chair"],
-      other:["fourstage","tug","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","tandemwalk","sidewalk","obstacle","turnreach","turning","carry","stairs","marching","walkplan"]},
-    prevent:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","wallsquat","weightshift","tandem","leg","walking","turning","carry","sidewalk","mobility","stretch","marching","walkplan"],
+      other:["fourstage","tug","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","tandemwalk","sidewalk","obstacle","turnreach","turning","carry","stairs","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip"]},
+    prevent:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","wallsquat","weightshift","tandem","leg","walking","turning","carry","sidewalk","mobility","stretch","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip"],
       other:["stepup","obstacle","tandemwalk","turnreach","stairs","transfer","band","deepsquat","plank","pushup","situp","sitreach","agility","shuttle","longjump","hop","verticaljump","pullup"]},
-    rehab:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","leg","tandemwalk","sidewalk","obstacle","turnreach","walking","turning","carry","stairs","transfer","mobility","stretch","marching","walkplan"],
+    rehab:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","leg","tandemwalk","sidewalk","obstacle","turnreach","walking","turning","carry","stairs","transfer","mobility","stretch","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip"],
       other:["deepsquat","plank","pushup","situp","sitreach","agility"]},
-    plus:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","wallsquat","band","weightshift","tandem","leg","tandemwalk","sidewalk","turnreach","walking","turning","carry","mobility","stretch","marching","walkplan"],
+    plus:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","wallsquat","band","weightshift","tandem","leg","tandemwalk","sidewalk","turnreach","walking","turning","carry","mobility","stretch","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip"],
       other:["stepup","obstacle","stairs","transfer","sitreach"]},
-    unset:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","leg","tandemwalk","sidewalk","obstacle","turnreach","walking","turning","carry","stairs","transfer","mobility","stretch","marching","walkplan"],
+    unset:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","leg","tandemwalk","sidewalk","obstacle","turnreach","walking","turning","carry","stairs","transfer","mobility","stretch","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip"],
       other:["deepsquat","plank","pushup","situp","sitreach","agility"]}
   };
   var HIGH_RISK=["stepup","obstacle","stairs","transfer"];
@@ -9069,7 +9733,10 @@
     pushup:"鏡頭側面・60 秒",sitreach:"手動量測・前彎公分",
     deepsquat:"鏡頭・30 秒深蹲",plank:"鏡頭計時・撐到垮掉",
     verticaljump:"鏡頭・30 秒多次跳",pullup:"手動記錄・次數",
-    shuttle:"手機放口袋・10 公尺 × 4 趟"};
+    shuttle:"手機放口袋・10 公尺 × 4 趟",
+    shouldermob:"鏡頭・4 動作各 8 秒",wallpush:"鏡頭側面・30 秒",
+    curl:"鏡頭・左右各 30 秒",trunkrot:"鏡頭坐姿・左右各 8 秒",
+    neckrot:"鏡頭・左右各 8 秒",grip:"手動記錄・握力公斤"};
   function itemById(id){ for(var i=0;i<ITEMS.length;i++) if(ITEMS[i][0]===id) return ITEMS[i]; return null; }
   function catCount(c){
     var others=ITEMS.filter(function(it){ return itemVis(it[0])==="other"; });
@@ -9231,6 +9898,12 @@
         : id==="shuttle" ? "直線淨空防滑、轉身處留緩衝，轉身放慢踩穩；喘到說不出話、頭暈或腳痛就停下，不要邊跑邊看手機。"
         : id==="pullup" ? "先確認單槓承重、地面淨空；肩膀痛就停，兒童青少年請家長或教練在旁。"
         : id==="band" ? "阻力依治療師指示，不要自己加重到疼痛；帶子老化有裂痕就換掉。"
+        : id==="shouldermob" ? "不痛為原則、不要硬扳或聳肩代償；肩膀痛、夜裡痛或手舉不高，建議就醫評估（例如五十肩）。"
+        : id==="wallpush" ? "面牆站穩、身體成一直線，腰不要塌；肩膀或手腕痛就站近一點縮小幅度或停下。"
+        : id==="curl" ? "手肘貼著身體、不要晃身體借力；手肘或肩膀痛就停下，換輕一點的重量。"
+        : id==="trunkrot" ? "坐穩、骨盆和腳保持不動，不要用手推椅子硬轉；腰痛就停下縮小幅度。"
+        : id==="neckrot" ? "慢慢轉頭、不要繞圈甩頭，肩膀保持不動；頭暈、頸部痛或手麻就停下坐好。"
+        : id==="grip" ? "手臂垂在身側、手肘伸直再握；手痛就不要硬握。沒有握力器可以跳過這一項。"
         : id==="walkplan" ? "選平坦熟悉路線，穿防滑鞋；天熱、胸悶或頭暈就停下休息，改室內走。"
         : (it[3]==="phone")
         ? "走道先淨空，第一次最好有人陪；頭暈、胸悶或走不穩就扶牆停下坐好，不要邊走邊看手機。"
@@ -9251,7 +9924,9 @@
         agility:"agility",situp:"situp",pushup:"pushup",
         sitreach:"sitreach",deepsquat:"deepsquat",plank:"plank",
         verticaljump:"verticaljump",pullup:"pullup",
-        shuttle:"shuttle"}[id] || "chair");
+        shuttle:"shuttle",shouldermob:"shouldermob",wallpush:"wallpush",
+        curl:"curl",trunkrot:"trunkrot",neckrot:"neckrot",
+        grip:"grip"}[id] || "chair");
       if(isLocked(id))
         $("btnSyncStart").textContent="確認有人陪，解鎖這一項";
     }
@@ -9335,6 +10010,19 @@
         }else if(mode==="plank"){
           /* only once down on the mat (head low), holding the line */
           if(pt(0).y>0.40) calib.plankDev.push(plankDev());
+        }else if(mode==="wallpush"){
+          /* arms straight on the wall, side-on: elbow-angle baseline */
+          if(isSideOn())
+            calib.elbow.push((angle(pt(11),pt(13),pt(15))+
+                              angle(pt(12),pt(14),pt(16)))/2);
+        }else if(mode==="curl"){
+          /* arms hanging straight: per-arm extended elbow baseline */
+          calib.curlL.push(angle(pt(11),pt(13),pt(15)));
+          calib.curlR.push(angle(pt(12),pt(14),pt(16)));
+        }else if(mode==="trunkrot"){
+          /* seated facing the camera, arms crossed: shoulder width
+             baseline the rotation shrink is measured against */
+          calib.shoWidth.push(Math.abs(pt(11).x-pt(12).x));
         }else if(mode==="backleg"){
           /* both feet planted side-on: standing angle/lift per leg */
           var bl=backLegSignal(true), br=backLegSignal(false);
@@ -9363,6 +10051,7 @@
         else if(phase==="running" && mode==="mobility" && mobility) analyzeMobility(now);
         else if(phase==="running" && mode==="stretch" && stretchTest) analyzeStretch(now);
         else if(phase==="running" && GEN_MODES.indexOf(mode)>=0 && gen) analyzeGen(now);
+        else if(phase==="running" && UPPER_MODES.indexOf(mode)>=0 && upper) analyzeUpper(now);
       }
       refreshStatus();
     }
@@ -9429,6 +10118,8 @@
         ? "同齡對照（教育部體適能 PR50，12 歲起）"
       : r.itemId==="pushup"&&tr==="young"
         ? "同齡對照（ACSM／CSEP，女性跪姿條件）"
+      : r.itemId==="grip"
+        ? "篩檢切點對照（AWGS 2019，男 <28／女 <18 公斤，非診斷）"
       : "練習目標（依分軌，非同齡常模）";
     return kind+"："+c;
   }
@@ -9457,12 +10148,12 @@
           escapeHtml(p.bandLabel)+"，僅供參考）":"")+'</p>'+
         '<p class="report-meta">常模來源：'+
         (p.isChild||p.isTeen
-          ? "立定跳遠、仰臥起坐、坐姿體前彎教育部體適能 PR50（12–16 歲逐歲／範圍，12 歲以下無常模用練習目標）；其餘項目為依分軌練習目標，非年齡常模。兒童紀錄只存本機，需家長同意與陪同。"
+          ? "立定跳遠、仰臥起坐、坐姿體前彎教育部體適能 PR50（12–16 歲逐歲／範圍，12 歲以下無常模用練習目標）；握力對照 AWGS 2019 肌少症篩檢切點（男 <28 公斤、女 <18 公斤，篩檢參考非診斷）；其餘項目為依分軌練習目標，非年齡常模。兒童紀錄只存本機，需家長同意與陪同。"
           : p.isYoung
-          ? "伏地挺身 ACSM／CSEP 良好範圍（20–29／30–39 歲，女性跪姿條件）；其餘項目為依分軌練習目標，非年齡常模。"
+          ? "伏地挺身 ACSM／CSEP 良好範圍（20–29／30–39 歲，女性跪姿條件）；握力對照 AWGS 2019 肌少症篩檢切點（男 <28 公斤、女 <18 公斤，篩檢參考非診斷）；其餘項目為依分軌練習目標，非年齡常模。"
           : p.isPrevent
-          ? "椅子起身 Barros-Poblete 等人 2025（智利樣本）／Rikli &amp; Jones 1999 中間 50% 範圍；單腳站 Springer 2007 睜眼平均（扶椅、單次、上限 30 秒，條件不同）；TUG 同齡平均 Bohannon 2006／Tromsø；步速同齡平均 Bohannon 步速統合分析；其餘項目為依分軌練習目標，非年齡常模。"
-          : "椅子起身、TUG、前後腳站 CDC STEADI 參考；單腳站 Springer 2007 睜眼平均（扶椅、單次、上限 30 秒，條件不同）；步速 0.8／1.0 公尺／秒一般參考；其餘項目為依分軌練習目標，非年齡常模。")+
+          ? "椅子起身 Barros-Poblete 等人 2025（智利樣本）／Rikli &amp; Jones 1999 中間 50% 範圍；單腳站 Springer 2007 睜眼平均（扶椅、單次、上限 30 秒，條件不同）；TUG 同齡平均 Bohannon 2006／Tromsø；步速同齡平均 Bohannon 步速統合分析；握力對照 AWGS 2019 肌少症篩檢切點（男 <28 公斤、女 <18 公斤，篩檢參考非診斷）；其餘項目為依分軌練習目標，非年齡常模。"
+          : "椅子起身、TUG、前後腳站 CDC STEADI 參考；單腳站 Springer 2007 睜眼平均（扶椅、單次、上限 30 秒，條件不同）；步速 0.8／1.0 公尺／秒一般參考；握力對照 AWGS 2019 肌少症篩檢切點（男 <28 公斤、女 <18 公斤，篩檢參考非診斷）；其餘項目為依分軌練習目標，非年齡常模。")+
         '</p>';
     }else{
       html+='<p class="report-meta">分軌：尚未設定年齡，未分軌；同齡對照未顯示，練習劑量為扶持保守版。</p>';
