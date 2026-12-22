@@ -245,6 +245,15 @@
   .stage{position:relative;background:var(--stage);aspect-ratio:3/3.4;max-height:78vh;width:100%;overflow:hidden}
   @media (max-width:880px){.stage{aspect-ratio:3/3.6;max-height:none}}
   .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  /* adaptive fit (stageFit() in JS toggles .fit-contain): a stream
+     turned the same way as the stage covers it edge to edge; a
+     stream turned the other way (landscape frame, portrait phone)
+     is contained at maximum size instead — field of view wins over
+     filling the screen, because cover-cropping the sides is what
+     made full-body framing hard to reach. The space the contained
+     image leaves is layout, not black waste: the number, cue and
+     demo window live there. */
+  .stage.fit-contain video{object-fit:contain}
   .stage video{transform:scaleX(-1)}
   .stage canvas{z-index:2}
   .stage .demo-bg{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:none}
@@ -270,26 +279,28 @@
   .stage.sync .cue{left:8px;right:8px;bottom:14px;font-size:20px;padding:10px 12px}
   /* ---------- fullscreen camera stage ----------
      While the camera is live (framing, countdown, measuring) the stage
-     takes the whole window and the image fills it edge to edge
-     (object-fit:cover: a portrait stream is asked for first, and if
-     the device still hands back a landscape frame the sides are
-     cropped rather than leaving black bars top and bottom — the
-     skeleton mapping and the framing checks both work in the visible
-     cropped range). The one number, the one cue, the demo corner
-     window, 離開 and the thumb-zone buttons all float translucently
-     over the image. Everything else on the page is hidden until the
-     test ends or the person leaves; the how-to is read before the
-     camera opens, the result in the normal layout after. Overlays
-     align to a centered column so wide screens keep them near the
-     middle instead of in the far corners. */
+     takes the whole window. A portrait stream (asked for first, 3:4
+     for the wider field of view) covers it edge to edge; if the
+     device still hands back a landscape frame, the image is contained
+     at full width with nothing cropped — the top/bottom space holds
+     the number, demo window, cue and buttons on the stage backdrop
+     instead of black bars. The skeleton mapping and the framing
+     checks follow whichever fit is active (visibleFrame/videoRect).
+     Everything else on the page is hidden until the test ends or the
+     person leaves; the how-to is read before the camera opens, the
+     result in the normal layout after. Overlays align to a centered
+     column so wide screens keep them near the middle instead of in
+     the far corners. */
   body.cam-full{overflow:hidden;--fs-col:min(92vw,760px)}
   body.cam-full .wrap{visibility:hidden}
   body.cam-full .stage-card,body.cam-full .bottom-bar{visibility:visible}
   body.cam-full .stage-card{position:fixed;inset:0;z-index:60;border:0;
-    border-radius:0;box-shadow:none;background:#000}
+    border-radius:0;box-shadow:none;background:#0d2b33}
   body.cam-full .stage{width:100%;height:100vh;height:100dvh;
-    max-height:none;aspect-ratio:auto;background:#000}
+    max-height:none;aspect-ratio:auto;
+    background:radial-gradient(120% 90% at 50% 0%,#17434e 0%,#0d2b33 62%)}
   body.cam-full .stage video{object-fit:cover}
+  body.cam-full .stage.fit-contain video{object-fit:contain}
   body.cam-full .hud{left:calc(50% - var(--fs-col)/2);
     top:calc(10px + env(safe-area-inset-top,0px))}
   body.cam-full .stage.sync .hud .big,body.cam-full .stage.sync .hud .clock{min-width:132px;
@@ -341,8 +352,12 @@
     body.cam-full .bottom-inner{padding-top:8px}
     body.cam-full .bottom-bar .btn{min-height:56px}
   }
+  /* the dashed guide hugs the visible image edge (JS sets its exact
+     rect from the image rect, inset ~1.5%): it must promise no more
+     margin than the framing check actually demands, or people keep
+     backing up to satisfy the box long after they already pass */
   .frame-guide{
-    position:absolute;inset:4% 9%;z-index:3;border:3px dashed rgba(255,255,255,.55);
+    position:absolute;inset:1.5%;z-index:3;border:3px dashed rgba(255,255,255,.55);
     border-radius:18px;pointer-events:none;transition:border-color .3s;
   }
   .frame-guide.ok{border-color:#4ade80}
@@ -2355,17 +2370,41 @@
     idx.forEach(function(i){ s += (landmarks[i].visibility==null?1:landmarks[i].visibility); });
     return s/idx.length;
   }
+  /* adaptive fit, field of view first: a stream turned the same way
+     as the stage (portrait stream, portrait phone) covers it; a
+     stream turned the other way (the landscape frame some phones
+     insist on, portrait stage) is contained at maximum size with
+     nothing cropped. Cover-cropping that landscape frame to fill a
+     tall screen threw away most of its width and made full-body
+     framing hard to reach — the person had to back up much farther
+     for no measuring benefit. One decision, used by the CSS class,
+     the skeleton mapping and the framing checks alike. */
+  function stageFit(){
+    var vw=video.videoWidth, vh=video.videoHeight;
+    var r=stage.getBoundingClientRect();
+    if(!vw||!vh||!r.width||!r.height) return "cover";
+    return (vw>=vh)===(r.width>=r.height) ? "cover" : "contain";
+  }
+  var fitKey="";
+  function updateFitClass(){
+    var want=source==="sync" && stageFit()==="contain";
+    var key=want?"contain":"cover";
+    if(key===fitKey) return;
+    fitKey=key;
+    stage.classList.toggle("fit-contain",want);
+    guideKey=""; /* the guide re-hugs the new image rect next frame */
+  }
   /* the part of the camera frame actually on screen, in landmark
-     coordinates: the stage is object-fit:cover, so when the stream's
-     shape differs from the stage's (a landscape stream on a portrait
-     phone, say) the sides — or top/bottom — are cropped away.
-     Framing is judged against this visible range, not the full
-     stream: feet inside the stream but in the cropped-off part are
-     not in the picture the person sees. */
+     coordinates. Contain shows the whole stream. Cover crops the
+     sides — or top/bottom — when the shapes differ, and framing is
+     judged against that visible range, not the full stream: feet
+     inside the stream but in the cropped-off part are not in the
+     picture the person sees. */
   function visibleFrame(){
     var r=stage.getBoundingClientRect();
     var vw=video.videoWidth, vh=video.videoHeight;
     if(!vw||!vh||!r.width||!r.height) return {x0:0,x1:1,y0:0,y1:1};
+    if(stageFit()==="contain") return {x0:0,x1:1,y0:0,y1:1};
     var stageAR=r.width/r.height, videoAR=vw/vh;
     if(videoAR>stageAR){
       var w=stageAR/videoAR;
@@ -2374,6 +2413,12 @@
     var h=videoAR/stageAR;
     return {x0:0,x1:1,y0:(1-h)/2,y1:(1+h)/2};
   }
+  /* head and ankles inside the visible range is enough, with only a
+     ~1% margin: demanding more just sends people backing into the
+     wall. The one posture bound left is generous (nose above 60% of
+     the visible height, was 45%) so a seated start, a deep squat or
+     a phone propped high still passes, while lying on the mat does
+     not auto-start a standing item. */
   function fullBodyInFrame(){
     if(!landmarks) return false;
     var nose=pt(0), la=pt(27), ra=pt(28);
@@ -2381,10 +2426,11 @@
     /* backleg is side-on: the far arm/leg are occluded, so the mean
        visibility is legitimately lower; accept the side pose */
     var visBar=(mode==="backleg"||mode==="situp"||mode==="pushup"||mode==="plank")?0.32:0.5;
-    return nose.y>v.y0+0.01*vh && nose.y<v.y0+0.45*vh &&
+    return nose.y>v.y0+0.01*vh && nose.y<v.y0+0.60*vh &&
+           nose.x>v.x0+0.01*vw && nose.x<v.x1-0.01*vw &&
            la.y<v.y1-0.01*vh && ra.y<v.y1-0.01*vh &&
-           la.x>v.x0+0.02*vw && la.x<v.x1-0.02*vw &&
-           ra.x>v.x0+0.02*vw && ra.x<v.x1-0.02*vw && visibility()>visBar;
+           la.x>v.x0+0.01*vw && la.x<v.x1-0.01*vw &&
+           ra.x>v.x0+0.01*vw && ra.x<v.x1-0.01*vw && visibility()>visBar;
   }
   function isSideOn(){
     if(!landmarks) return false;
@@ -2392,38 +2438,54 @@
            Math.abs(pt(23).x-pt(24).x)<0.07;
   }
   /* why framing is not ready yet, in words the person can act on from
-     2-3 metres away: long = the one stage cue (the bottom bar shows
+     2-3 metres away, with a sense of distance: just clipped is
+     「再退一步」, well out of frame (or head and feet both clipped)
+     is 「再退兩步」, and passing is 「全身都在框裡了，站穩」 in
+     refreshStatus. long = the one stage cue (the bottom bar shows
      no second copy of it), short/stat kept for spoken/abort paths. */
   function framingIssue(seen){
     if(!seen) return {short:"站到鏡頭前面", stat:"還沒看到人",
       long:"還沒看到人：站到鏡頭正前方，光線亮一點"};
     var nose=pt(0), la=pt(27), ra=pt(28);
     var v=visibleFrame(), vw=v.x1-v.x0, vh=v.y1-v.y0;
-    if(nose && nose.y<=v.y0+0.01*vh) return {short:"頭要入鏡，退後一點", stat:"頭未入鏡",
-      long:"頭被切掉了：退後一點，或把手機放低一點，讓頭進到框裡"};
-    if(la && ra && (la.y>=v.y1-0.01*vh || ra.y>=v.y1-0.01*vh)) return {short:"腳要入鏡，退後一點", stat:"腳未入鏡",
-      long:"腳被切掉了：退後一點，讓雙腳都進到框裡"};
-    if(la && ra && (la.x<=v.x0+0.02*vw || la.x>=v.x1-0.02*vw ||
-                    ra.x<=v.x0+0.02*vw || ra.x>=v.x1-0.02*vw))
-      return {short:"往中間站一點", stat:"身體偏出畫面",
-        long:"身體偏出畫面了：往中間站一點，讓雙腳都在框裡"};
-    if(nose && nose.y>=v.y0+0.45*vh){
-      if(mode==="chair" || mode==="knee") return {short:"先站起來全身入鏡", stat:"全身未入鏡",
-        long:"先站起來讓全身入鏡、保持不動，自動倒數時再坐下"};
-      return {short:"太近了，退後一點", stat:"太近，全身未入鏡",
-        long:"太近了：退後到約 2–3 公尺，讓全身都進到框裡"};
+    var headCut=nose.y<=v.y0+0.01*vh;
+    var footY=Math.max(la.y,ra.y), feetCut=footY>=v.y1-0.01*vh;
+    if(headCut && feetCut)
+      return {short:"太近了，再退兩步", stat:"太近，全身未入鏡",
+        long:"太近了：再退兩步，讓頭和腳都進到框裡"};
+    if(headCut){
+      var hSteps=nose.y<v.y0-0.06*vh ? "再退兩步" : "再退一步";
+      return {short:"頭要入鏡，"+hSteps, stat:"頭未入鏡",
+        long:"頭被切掉了："+hSteps+"，或把手機放低一點，讓頭進到框裡"};
     }
-    if((mode==="situp"||mode==="pushup"||mode==="plank") && nose && nose.y>=v.y0+0.45*vh)
-      return {short:"先站起來全身入鏡", stat:"全身未入鏡",
-        long:"先站起來讓全身入鏡、保持不動，自動倒數時再到墊子上側身就定位"};
+    if(feetCut){
+      var fSteps=footY>v.y1+0.06*vh ? "再退兩步" : "再退一步";
+      return {short:"腳要入鏡，"+fSteps, stat:"腳未入鏡",
+        long:"腳被切掉了："+fSteps+"，讓雙腳都進到框裡"};
+    }
+    if(nose.x<=v.x0+0.01*vw || nose.x>=v.x1-0.01*vw ||
+       la.x<=v.x0+0.01*vw || la.x>=v.x1-0.01*vw ||
+       ra.x<=v.x0+0.01*vw || ra.x>=v.x1-0.01*vw)
+      return {short:"往中間站一點", stat:"身體偏出畫面",
+        long:"身體偏出畫面了：往中間站一點，讓頭和雙腳都在框裡"};
+    if(nose.y>=v.y0+0.60*vh){
+      if(mode==="situp"||mode==="pushup"||mode==="plank")
+        return {short:"先站起來全身入鏡", stat:"全身未入鏡",
+          long:"先站起來讓全身都在框裡、站穩，自動倒數時再到墊子上側身就定位"};
+      if(mode==="chair" || mode==="knee")
+        return {short:"先站起來全身入鏡", stat:"全身未入鏡",
+          long:"先站起來讓全身都在框裡、站穩，自動倒數時再坐下"};
+      return {short:"再退一步", stat:"全身未入鏡",
+        long:"再退一步，讓全身都進到框裡"};
+    }
     if(mode==="backleg" && !isSideOn())
       return {short:"側身對鏡頭（轉 90 度）", stat:"還沒側身",
         long:"這一項要側身：身體轉 90 度，讓鏡頭看到你的側面，再扶好椅子保持不動"};
     if(visibility()<=((mode==="backleg"||mode==="situp"||mode==="pushup"||mode==="plank")?0.32:0.5))
       return {short:"光線亮一點，別被擋住", stat:"看不太清楚",
       long:"看不太清楚：到光線亮一點的地方，移開擋住身體的東西"};
-    return {short:"退後一點，全身入鏡", stat:"全身未入鏡",
-      long:"退後一點，讓頭和腳都進到框裡"};
+    return {short:"再退一步，全身入鏡", stat:"全身未入鏡",
+      long:"再退一步，讓頭和腳都進到框裡"};
   }
   /* at countdown zero the person may already be seated (chair) — head
      lower than the standing framing check allows — so gate on being
@@ -2433,7 +2495,7 @@
     var nose=pt(0), la=pt(27), ra=pt(28);
     var v=visibleFrame(), vw=v.x1-v.x0, vh=v.y1-v.y0;
     var lying=mode==="situp"||mode==="pushup"||mode==="plank";
-    return nose.y>v.y0+0.01*vh && nose.y<v.y0+(lying?0.92:0.65)*vh &&
+    return nose.y>v.y0+0.01*vh && nose.y<v.y0+(lying?0.92:0.75)*vh &&
            la.y<v.y1-0.005*vh && ra.y<v.y1-0.005*vh &&
            la.x>v.x0+0.01*vw && la.x<v.x1-0.01*vw &&
            ra.x>v.x0+0.01*vw && ra.x<v.x1-0.01*vw &&
@@ -2464,30 +2526,36 @@
       ctx.strokeStyle="rgba(8,30,36,.6)"; ctx.lineWidth=2; ctx.stroke();
     });
   }
-  /* where the camera image actually lands on the stage, so the real
-     skeleton overlays the body instead of the stage box: the stage
-     is object-fit:cover in fullscreen and in-page alike, so the
-     image rect is scaled to cover (max scale) and centred — with a
-     landscape stream on a portrait phone the rect is wider than the
-     stage and its sides fall off-screen, exactly like the image */
-  function videoRect(){
-    var W=canvas.width, H=canvas.height, vw=video.videoWidth, vh=video.videoHeight;
+  /* where the camera image actually lands, in a box of W×H, so the
+     real skeleton overlays the body instead of the stage box: cover
+     scales to the max (rect overflows the stage, sides or top/bottom
+     off-screen exactly like the image), contain scales to the min
+     (whole image inside, centred, nothing cropped). */
+  function imageRectIn(W,H){
+    var vw=video.videoWidth, vh=video.videoHeight;
     if(!vw||!vh) return {x:0,y:0,w:W,h:H};
-    var sc=Math.max(W/vw,H/vh);
+    var sc=(stageFit()==="contain"?Math.min:Math.max)(W/vw,H/vh);
     var dw=vw*sc, dh=vh*sc;
     return {x:(W-dw)/2, y:(H-dh)/2, w:dw, h:dh};
   }
-  /* the framing guide insets the visible stage (9% sides, 4% top and
-     bottom — the same as its in-page CSS): with cover the image
-     fills the stage, so the dashed box is a margin inside what the
-     person actually sees, never a promise of cropped-off frame */
+  function videoRect(){ return imageRectIn(canvas.width,canvas.height); }
+  /* the framing guide hugs the visible part of the image — the whole
+     contained image, or the on-screen slice of a covered one — inset
+     by only ~1.5%, matching the ~1% margin the framing check asks
+     for. (It used to inset the stage 9%/4%, so the box demanded far
+     more backing-up than the check itself.) */
   var guideKey="";
   function layoutFrameGuide(){
-    if(!camFull){ guideKey=""; return; }
+    if(source!=="sync"){ guideKey=""; return; }
     var r=stage.getBoundingClientRect();
     if(!r.width||!r.height) return;
-    var x=r.width*0.09, y=r.height*0.04;
-    var w=r.width*0.82, h=r.height*0.92;
+    var ir=imageRectIn(r.width,r.height);
+    var vx=Math.max(0,ir.x), vy=Math.max(0,ir.y);
+    var vw2=Math.min(r.width,ir.x+ir.w)-vx;
+    var vh2=Math.min(r.height,ir.y+ir.h)-vy;
+    if(vw2<=0||vh2<=0) return;
+    var x=vx+vw2*0.015, y=vy+vh2*0.015;
+    var w=vw2*0.97, h=vh2*0.97;
     var key=[x,y,w,h].map(function(v){return Math.round(v);}).join(",");
     if(key===guideKey) return;
     guideKey=key;
@@ -2526,6 +2594,7 @@
     var w=canvas.width, h=canvas.height;
     ctx.clearRect(0,0,w,h);
     if(source==="sync"){
+      updateFitClass(); /* stream shape may arrive/change after entry */
       layoutFrameGuide();
       drawClipped(landmarks,videoRect(),true);  /* real person, main stage */
       drawClipped(demoLm,pipRect(),false);      /* demo model, corner window */
@@ -2536,8 +2605,9 @@
     if(r.width>0){ canvas.width=Math.round(r.width*2); canvas.height=Math.round(r.height*2); }
   }
   /* rotation and iOS toolbar collapse both change the stage box:
-     re-size the canvas and re-hug the guide to the image */
-  function onViewportResize(){ sizeCanvas(); layoutFrameGuide(); }
+     re-size the canvas, re-decide cover/contain for the new shape,
+     and re-hug the guide to the image */
+  function onViewportResize(){ sizeCanvas(); updateFitClass(); layoutFrameGuide(); }
   window.addEventListener("resize",onViewportResize);
   window.addEventListener("orientationchange",onViewportResize);
   if(window.visualViewport)
@@ -2574,7 +2644,7 @@
       notFullMs=0; stableMs+=dt;
       if(!fullAnnounced){
         fullAnnounced=true;
-        speak("全身入鏡，保持不動");
+        speak("全身都在框裡了，站穩");
       }
       showAutoProgress(stableMs/AUTO_STABLE_MS);
       if(stableMs>=AUTO_STABLE_MS){
@@ -2666,7 +2736,7 @@
     if(!full) setCue(issue.long, true);
     else if(autoArmed){
       var remain=Math.max(1, Math.ceil((AUTO_STABLE_MS-stableMs)/1000));
-      setCue("全身入鏡！保持不動，約 "+remain+" 秒後自動倒數");
+      setCue("全身都在框裡了，站穩，約 "+remain+" 秒後自動倒數");
     }
     else if(phase==="idle")
       setCue("已取消自動倒數。按「開始測驗」，或走出畫面再回來入鏡");
@@ -2943,9 +3013,9 @@
       fg.style.right=fg.style.bottom="";
       guideKey="";
     }
-    sizeCanvas();
+    sizeCanvas(); updateFitClass();
     requestAnimationFrame(function(){
-      sizeCanvas(); layoutFrameGuide();
+      sizeCanvas(); updateFitClass(); layoutFrameGuide();
       /* just finished with the camera still on: land on the result */
       if(!want && phase==="done" && source==="sync"){
         var r=$("result");
@@ -2959,6 +3029,7 @@
   function applySourceUI(){
     stage.classList.toggle("sync", source==="sync");
     stage.classList.toggle("stage-live", source!=="none");
+    updateFitClass(); /* leaving sync drops .fit-contain with the image */
   }
   function stopCamera(){
     if(stream){ stream.getTracks().forEach(function(t){t.stop();}); stream=null; }
@@ -3040,25 +3111,27 @@
     var btn = $("btnSyncStart");
     var btnText = btn.textContent;
     btn.disabled=true; btn.textContent="開啟中…";
-    /* ask for a stream shaped like the window first — portrait
-       720×1280 (9:16) on a portrait phone, landscape 1280×720
-       (16:9) when held sideways — so the fullscreen stage fills
-       without black bars and with as little cover-crop as possible.
-       A plain facingMode request hands back the sensor's native
-       landscape frame, which is what left the image as a band across
-       the middle. If this device cannot honour the shaped request,
-       relax step by step instead of failing outright; whatever shape
-       arrives, cover + the visible-range framing checks handle it. */
+    /* ask for a 3:4 stream turned the way the phone is held —
+       portrait 960×1280, landscape 1280×960 sideways. 3:4 keeps a
+       wider field of view than 9:16 (which crops the sensor hard
+       and made full-body framing hard to reach), so the whole body
+       fits from closer in, and what cover-crop remains on a tall
+       screen is smaller. A plain facingMode request hands back the
+       sensor's native landscape frame; if this device cannot honour
+       the shaped request, relax step by step instead of failing
+       outright, and whatever shape arrives, the adaptive fit
+       (stageFit: same-way cover, other-way contain, nothing
+       cropped) plus the visible-range framing checks handle it. */
     var portrait=window.innerHeight>=window.innerWidth;
     var shaped={facingMode:"user",
-      width:{ideal:portrait?720:1280},height:{ideal:portrait?1280:720},
-      aspectRatio:{ideal:portrait?9/16:16/9}};
+      width:{ideal:portrait?960:1280},height:{ideal:portrait?1280:960},
+      aspectRatio:{ideal:portrait?3/4:4/3}};
     var attempts=[
       {video:shaped,audio:false},
-      {video:{facingMode:"user",aspectRatio:{ideal:portrait?9/16:16/9}},audio:false},
+      {video:{facingMode:"user",aspectRatio:{ideal:portrait?3/4:4/3}},audio:false},
       {video:{facingMode:"user",
-              width:{ideal:portrait?720:1280},
-              height:{ideal:portrait?1280:720}},audio:false},
+              width:{ideal:portrait?960:1280},
+              height:{ideal:portrait?1280:960}},audio:false},
       {video:{facingMode:"user"},audio:false},
       {video:true,audio:false}
     ];
@@ -3085,7 +3158,8 @@
       }
       /* some devices ignore the shaped request and still hand back a
          frame turned the other way; one best-effort re-ask on the
-         live track, and if it refuses, cover-crop carries on */
+         live track, and if it refuses, contain carries on with the
+         full field of view instead of cropping it away */
       var track=s.getVideoTracks ? s.getVideoTracks()[0] : null;
       var set=track && track.getSettings ? track.getSettings() : {};
       var turned=set.width && set.height && set.width!==set.height &&
@@ -3352,7 +3426,7 @@
     countdownEl.classList.toggle("prep", seconds>3);
     setCue(""); /* overlay carries number + prep; no second copy */
     speak(isAuto
-      ? "全身入鏡，"+seconds+"秒後開始，"+prep
+      ? "全身都在框裡了，站穩，"+seconds+"秒後開始，"+prep
       : "準備，"+prep+"。三", false, isAuto ? null : "countdown");
     var iv=setInterval(function(){
       n--;
@@ -3375,9 +3449,9 @@
     $("btnStop").textContent="停下來";
     var seen = !!(landmarks && (performance.now()-lastSeenAt<1200));
     var issue=framingIssue(seen);
-    setCue("還沒準備好，沒有開始："+issue.long+"。全身入鏡保持不動，會重新自動倒數", true);
+    setCue("還沒準備好，沒有開始："+issue.long+"。全身都在框裡站穩，會重新自動倒數", true);
     heldCueUntil=performance.now()+4500;
-    speak("還沒準備好，請回到畫面裡，全身入鏡");
+    speak("還沒準備好，請回到畫面裡，全身都在框裡站穩");
     refreshStatus();
   }
   $("btnStart").addEventListener("click",function(){
@@ -3391,7 +3465,7 @@
     if(!fullBodyInFrame()){
       var seen = !!(landmarks && (performance.now()-lastSeenAt<1200));
       var issue=framingIssue(seen);
-      setCue(issue.long+"，全身入鏡保持不動就會自動倒數", true);
+      setCue(issue.long+"，全身都在框裡站穩就會自動倒數", true);
       heldCueUntil=performance.now()+3000;
       speak(issue.long);
       return;
