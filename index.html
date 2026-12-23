@@ -244,12 +244,18 @@
   .stage-card{background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);overflow:hidden}
   .stage{position:relative;background:var(--stage);aspect-ratio:3/3.4;max-height:78vh;width:100%;overflow:hidden}
   @media (max-width:880px){.stage{aspect-ratio:3/3.6;max-height:none}}
-  .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-  /* the camera image always covers the stage turned the way the
-     phone is held: a portrait phone gets a portrait picture filling
-     the screen, never a landscape band. A stream that still arrives
-     landscape is either cover-cropped upright (content already
-     upright in the frame) or rotated 90° on the overlay canvas
+  .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  /* the camera image is contain-fitted to the stage turned the way
+     the phone is held: field of view first, nothing cropped, so
+     head and feet at the frame edge stay visible; a portrait
+     stream fills the stage width (or height) and letterboxes the
+     rest. layoutStageImage() also sets the video element's exact
+     px rect to that contain rect on every camera entry — CSS
+     percentages alone left iOS Safari's video layer stuck at the
+     in-page card size when fullscreen was re-entered after a test
+     ended (stage/HUD/guide went fullscreen, picture stayed small
+     in the middle). A stream that still arrives landscape is
+     either shown whole or rotated 90° on the overlay canvas
      (.rotate-display hides the raw video element; drawSkeleton
      redraws it rotated, skeleton and framing in upright coords). */
   .stage.rotate-display video{opacity:0}
@@ -279,12 +285,13 @@
   /* ---------- fullscreen camera stage ----------
      While the camera is live (framing, countdown, measuring) the stage
      takes the whole window. A portrait stream (asked for first, 9:16)
-     covers it edge to edge; if the
-     device still hands back a landscape frame, the display layer
-     still presents it portrait (cover-crop when the content is
-     upright in the frame, 90° rotation when it is sideways) — never
-     a landscape band. The skeleton mapping and the framing checks
-     follow the displayed portrait image (visibleFrame/videoRect).
+     contain-fills it (full width, letterbox top/bottom for the HUD
+     and cue, nothing cropped); if the device still hands back a
+     landscape frame, the display layer shows it whole or rotated
+     90° when it is sideways. The skeleton mapping, guide and
+     framing checks follow the displayed image rect
+     (layoutStageImage/videoRect), re-applied on every entry:
+     first open, 再測一次, cancel-and-reopen, and item change.
      Everything else on the page is hidden until the test ends or the
      person leaves; the how-to is read before the camera opens, the
      result in the normal layout after. Overlays align to a centered
@@ -298,7 +305,7 @@
   body.cam-full .stage{width:100%;height:100vh;height:100dvh;
     max-height:none;aspect-ratio:auto;
     background:radial-gradient(120% 90% at 50% 0%,#17434e 0%,#0d2b33 62%)}
-  body.cam-full .stage video{object-fit:cover}
+  body.cam-full .stage video{object-fit:contain}
   body.cam-full .hud{left:calc(50% - var(--fs-col)/2);
     top:calc(10px + env(safe-area-inset-top,0px))}
   body.cam-full .stage.sync .hud .big,body.cam-full .stage.sync .hud .clock{min-width:132px;
@@ -1400,7 +1407,7 @@
   var stream = null, pose = null, poseBusy = false, rafId = null;
   /* portrait display guarantee: when the stream's shape disagrees
      with how the phone is held (landscape 1280x720 on a portrait
-     phone), the picture is still presented portrait — cover-cropped
+     phone), the picture is still presented portrait — shown whole
      if the content is upright in the frame, rotated 90 degrees if
      the content itself is sideways (axis evidence from nose vs
      ankles decides, see handleAxisEvidence). rotateDir +1 rotates
@@ -2658,7 +2665,7 @@
      itself disagrees with the hold, two cases, told apart by where
      the person's head actually is in the raw frame:
        content upright in a landscape frame (iOS Safari reporting /
-       delivering the sensor preset) -> cover-crop to portrait;
+       delivering the sensor preset) -> shown whole, contain-fitted;
        content sideways in the frame -> rotate the display 90
        degrees, feed MediaPipe a rotated copy, and keep every
        measurement coordinate in the upright frame.
@@ -2768,7 +2775,7 @@
      may be failing on a sideways frame. After 8s without landmarks
      try the rotated display (default counter-clockwise, the iOS
      front-camera direction), then the other direction, then back
-     to plain cover-crop — at most three tries per camera entry,
+     to plain contain — at most three tries per camera entry,
      and axis evidence overrides as soon as a body is seen. */
   function rotateTimeoutFallback(now){
     if(source!=="sync"||!shapeMismatch()) return;
@@ -2823,34 +2830,20 @@
       el.textContent="串流 "+vw+"×"+vh+" → 顯示 "+vh+"×"+vw+
         (portrait?" 直立":" 橫式");
     }else if(shapeMismatch()){
-      var ar=window.innerWidth/Math.max(1,window.innerHeight);
-      if(portrait){
-        var cropW=Math.max(1,Math.min(vw,Math.round(vh*ar)));
-        el.textContent="串流 "+vw+"×"+vh+" → 直立裁切 "+cropW+"×"+vh;
-      }else{
-        var cropH=Math.max(1,Math.min(vh,Math.round(vw/ar)));
-        el.textContent="串流 "+vw+"×"+vh+" → 橫式裁切 "+vw+"×"+cropH;
-      }
+      el.textContent="串流 "+vw+"×"+vh+" → 完整顯示（不裁切）";
     }else{
       el.textContent=vw+"×"+vh+(vh>=vw?" 直立":" 橫式");
     }
   }
   /* the part of the displayed image actually on screen, in upright
-     landmark coordinates. Cover crops the sides — or top/bottom —
-     when the shapes differ, and framing is judged against that
-     visible range, not the full frame: feet inside the frame but
-     in the cropped-off part are not in the picture the person
-     sees. dw/dh are the displayed image size (swapped while
-     rotating), stageW/stageH the stage box. */
+     landmark coordinates. The picture is contain-fitted (field of
+     view first, nothing cropped), so the whole frame is visible
+     and framing is judged against the full frame — head/feet at
+     the very edge are in the picture the person sees, with only
+     the ~1% margin fullBodyInFrame asks for. Kept as a function
+     of the shapes so every framing caller shares one definition. */
   function visibleFrameFor(dw,dh,stageW,stageH){
-    if(!dw||!dh||!stageW||!stageH) return {x0:0,x1:1,y0:0,y1:1};
-    var stageAR=stageW/stageH, imgAR=dw/dh;
-    if(imgAR>stageAR){
-      var w=stageAR/imgAR;
-      return {x0:(1-w)/2,x1:(1+w)/2,y0:0,y1:1};
-    }
-    var h=imgAR/stageAR;
-    return {x0:0,x1:1,y0:(1-h)/2,y1:(1+h)/2};
+    return {x0:0,x1:1,y0:0,y1:1};
   }
   function visibleFrame(){
     var r=stage.getBoundingClientRect();
@@ -2976,13 +2969,15 @@
   }
   /* where the displayed camera image actually lands, in a box of
      W×H, so the real skeleton overlays the body instead of the
-     stage box: cover scales to the max (rect overflows the stage,
-     sides or top/bottom off-screen exactly like the image).
+     stage box: contain scales to the min (rect fills the stage
+     width or height, letterboxes the rest, nothing cropped).
      dw/dh are the displayed size — swapped while rotating, so the
-     rect is the upright portrait picture either way. */
+     rect is the upright portrait picture either way. This one
+     rect drives the video element's px geometry, the skeleton,
+     and the framing guide, so all three always agree. */
   function imageRectFor(dw,dh,W,H){
     if(!dw||!dh) return {x:0,y:0,w:W,h:H};
-    var sc=Math.max(W/dw,H/dh);
+    var sc=Math.min(W/dw,H/dh);
     var w=dw*sc, h=dh*sc;
     return {x:(W-w)/2, y:(H-h)/2, w:w, h:h};
   }
@@ -3028,12 +3023,55 @@
     return poseCanvas;
   }
   function videoRect(){ return imageRectIn(canvas.width,canvas.height); }
-  /* the framing guide hugs the visible part of the displayed
-     image — the on-screen slice of the cover-filled picture — inset
-     by only ~1.5%, matching the ~1% margin the framing check asks
-     for. (It used to inset the stage 9%/4%, so the box demanded far
+  /* the framing guide hugs the displayed image rect (the contain
+     rect layoutStageImage puts the video in), inset by only
+     ~1.5%, matching the ~1% margin the framing check asks for.
+     (It used to inset the stage 9%/4%, so the box demanded far
      more backing-up than the check itself.) */
   var guideKey="";
+  /* Pin the video element itself to the contain rect in px.
+     Why not CSS alone: ending a test drops body.cam-full and the
+     stage shrinks back to the in-page card; re-entering fullscreen
+     (再測一次／auto re-arm／cancel-and-reopen／item change) restored
+     the stage, HUD and guide to fullscreen on iOS Safari, but the
+     video layer stayed at a small central size — width/height:100%
+     + object-fit did not resize it a second time. An explicit px
+     rect, cleared and re-applied with a reflow on every entry
+     (force), resizes the layer every time. The per-frame call in
+     drawSkeleton is key-guarded and self-heals any missed
+     transition (stage resized without a resize event, stream
+     shape arriving late). In rotate mode the element is hidden
+     and the canvas draws the same rect, so geometry still agrees. */
+  var stageImageKey="";
+  function layoutStageImage(force){
+    if(source!=="sync" || !displaySize()){
+      if(stageImageKey!==""){
+        stageImageKey="";
+        video.style.left=video.style.top="";
+        video.style.width=video.style.height="";
+        video.style.right=video.style.bottom="";
+      }
+      return;
+    }
+    var r=stage.getBoundingClientRect();
+    if(!r.width||!r.height) return;
+    var ir=imageRectIn(r.width,r.height);
+    var key=[ir.x,ir.y,ir.w,ir.h].map(function(v){
+      return Math.round(v*10)/10; }).join(",");
+    if(!force && key===stageImageKey) return;
+    stageImageKey=key;
+    if(force){
+      /* clear first + reflow: a same-value assignment is a no-op
+         the stuck layer can ignore; a real geometry change is not */
+      video.style.left=video.style.top="";
+      video.style.width=video.style.height="";
+      video.style.right=video.style.bottom="";
+      void video.offsetWidth;
+    }
+    video.style.left=ir.x+"px"; video.style.top=ir.y+"px";
+    video.style.width=ir.w+"px"; video.style.height=ir.h+"px";
+    video.style.right="auto"; video.style.bottom="auto";
+  }
   function layoutFrameGuide(){
     if(source!=="sync"){ guideKey=""; return; }
     var r=stage.getBoundingClientRect();
@@ -3066,8 +3104,8 @@
             w:d.width*sx, h:d.height*sy};
   }
   /* draw clipped to a rect: pose landmarks are estimates and can land
-     outside the frame (feet below the image, a limb in the cropped-off
-     side); those bones must stop at the image edge, not spill across
+     outside the frame (feet below the image, a limb past the edge);
+     those bones must stop at the image edge, not spill across
      the stage outside the picture */
   function drawClipped(lm,rect,mirror){
     var x=Math.max(0,rect.x), y=Math.max(0,rect.y);
@@ -3084,6 +3122,8 @@
     ctx.clearRect(0,0,w,h);
     if(source==="sync"){
       updateDisplayMode(); /* stream shape may arrive/change after entry */
+      sizeCanvas(); /* bitmap follows the stage even if a resize was missed */
+      layoutStageImage(false);
       layoutFrameGuide();
       var rect=videoRect();
       if(rotating()) drawRotatedVideo(rect); /* upright picture under skeleton */
@@ -3093,13 +3133,19 @@
   }
   function sizeCanvas(){
     var r=stage.getBoundingClientRect();
-    if(r.width>0){ canvas.width=Math.round(r.width*2); canvas.height=Math.round(r.height*2); }
+    if(r.width>0){
+      var w=Math.round(r.width*2), h=Math.round(r.height*2);
+      /* only on change: assigning canvas.width clears the bitmap,
+         and drawSkeleton now checks every frame */
+      if(canvas.width!==w) canvas.width=w;
+      if(canvas.height!==h) canvas.height=h;
+    }
   }
   /* rotation and iOS toolbar collapse both change the stage box:
      re-size the canvas, re-decide the display mode for the new
      hold (landscape hold + landscape stream = plain 16:9, never
      rotated), and re-hug the guide to the image */
-  function onViewportResize(){ sizeCanvas(); updateDisplayMode(); layoutFrameGuide(); updateStreamDiag(); }
+  function onViewportResize(){ sizeCanvas(); updateDisplayMode(); layoutStageImage(false); layoutFrameGuide(); updateStreamDiag(); }
   window.addEventListener("resize",onViewportResize);
   window.addEventListener("orientationchange",onViewportResize);
   if(window.visualViewport)
@@ -3658,9 +3704,20 @@
      再測一次／auto re-arm re-enters on the next countdown. Phone-sensor
      and manual items never enter (no camera image to fill). */
   var camFull=false;
-  function syncCamFull(){
+  function syncCamFull(force){
     var want=source==="sync" && phase!=="done" && !$("viewDetail").hidden;
-    if(want===camFull) return;
+    /* never trust the cached flag alone: if the class and the flag
+       ever disagree, the class is what the person sees — re-apply.
+       Every entry path (first open, 再測一次, auto re-arm, cancel
+       then reopen, item change) funnels through here or enterSync,
+       and force re-pins the video rect even when fullscreen was
+       already on, so a stuck small video layer cannot survive an
+       entry. */
+    var applied=document.body.classList.contains("cam-full");
+    if(want===camFull && want===applied && !force){
+      layoutStageImage(false); /* key-guarded self-heal */
+      return;
+    }
     camFull=want;
     document.body.classList.toggle("cam-full",want);
     if(!want){
@@ -3669,9 +3726,12 @@
       fg.style.right=fg.style.bottom="";
       guideKey="";
     }
-    sizeCanvas(); updateDisplayMode();
+    sizeCanvas(); updateDisplayMode(); layoutStageImage(true);
+    layoutFrameGuide();
     requestAnimationFrame(function(){
-      sizeCanvas(); updateDisplayMode(); layoutFrameGuide();
+      /* second pass after the dvh/toolbar layout settles */
+      sizeCanvas(); updateDisplayMode(); layoutStageImage(true);
+      layoutFrameGuide();
       /* just finished with the camera still on: land on the result */
       if(!want && phase==="done" && source==="sync"){
         var r=$("result");
@@ -3694,7 +3754,9 @@
     displayModeKey="";
     $("streamDiag").textContent="";
     if(source==="sync"){
-      source="none"; landmarks=null; worldLandmarks=null; demoLm=null; drawSkeleton();
+      source="none"; landmarks=null; worldLandmarks=null; demoLm=null;
+      layoutStageImage(false); /* drop the pinned rect with the stream */
+      drawSkeleton();
     }
     stableMs=0; notFullMs=0; fullAnnounced=false; showAutoProgress(null);
     applySourceUI();
@@ -3707,6 +3769,10 @@
   /* the single entry: camera image + real skeleton, demo in the corner */
   function enterSync(){
     source="sync"; demoStart=performance.now();
+    /* a fresh entry is framing again, never the previous result:
+       a leftover phase "done" would keep syncCamFull out of
+       fullscreen for the whole reopened session */
+    if(phase==="done") phase="idle";
     demoLift=0; demoLastT=0; demoLm=null;
     /* a fresh camera entry arms the auto start: walk back, hold still
        in frame, and the countdown begins without touching the phone */
@@ -3714,7 +3780,9 @@
     lastAutoTick=performance.now(); heldCueUntil=0;
     camEnteredAt=performance.now(); lastSeenAt=0;
     resetRotateState(); displayModeKey="";
-    applySourceUI(); sizeCanvas(); updateStreamDiag(); refreshStatus();
+    applySourceUI(); sizeCanvas(); updateStreamDiag();
+    syncCamFull(true); /* fullscreen + pinned video rect, every entry */
+    refreshStatus();
   }
   function showCamError(msg){
     var e=$("camError"); e.textContent=msg; e.style.display="block";
@@ -3815,8 +3883,8 @@
        turned the wrong way is stopped and the next rung tried,
        never accepted as-is; only when every rung fails or gives
        the wrong shape is a best-effort stream accepted, and then
-       the display layer still presents it portrait (cover-crop or
-       90-degree rotation, see the portrait display guarantee).
+       the display layer still presents it whole (contain, or
+       90-degree rotation when sideways).
        Probing happens on a throwaway element so the stage video
        is assigned exactly once. */
     var portrait=windowPortrait();
@@ -3912,7 +3980,7 @@
           if(res.poseLandmarks){
             var raw=res.poseLandmarks;
             /* body-axis evidence in the input coordinates just
-               measured decides cover-crop vs 90-degree rotation */
+               measured decides plain contain vs 90-degree rotation */
             if(raw[0]&&raw[27]&&raw[28])
               handleAxisEvidence(axisEvidence(raw[0],
                 {x:(raw[27].x+raw[28].x)/2,y:(raw[27].y+raw[28].y)/2}),
@@ -3955,6 +4023,7 @@
     $("btnStop").textContent="停下來";
     phase="idle"; lostSince=0; stableMs=0; showAutoProgress(null);
     stopSpeaking();
+    if(source==="sync") syncCamFull(true); /* cancelled: framing, fullscreen */
   }
   $("btnSyncStart").addEventListener("click",function(){
     unlockVoice();   /* synchronous in the tap, before camera/sensor async */
@@ -4222,6 +4291,7 @@
       ? "手動填寫的紀錄只存在這支手機，不上傳"
       :phone ? "感測資料只在手機上處理，不上傳"
       : "影像只在手機上處理，不錄製、不上傳";
+    if(source==="sync") syncCamFull(true); /* item change: re-pin stage */
     refreshStatus();
   }
 
@@ -4236,6 +4306,8 @@
     $("result").className="result"; $("result").innerHTML="";
     lastResultKind=null;
     phase="countdown"; lostSince=0; stableMs=0; showAutoProgress(null);
+    syncCamFull(true); /* 再測一次／auto re-arm: back to fullscreen now,
+                          not whenever the next loop frame notices */
     calib=freshCalib();
     calib.endsAt=performance.now()+seconds*1000;
     $("btnStart").hidden=true;
