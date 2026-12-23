@@ -580,6 +580,7 @@
   @media (prefers-color-scheme:dark){.btn-clear-yes{color:#2a0f0d}}
   .export-hint{margin:12px 0 0;background:var(--amber-soft);border-radius:14px;
     padding:12px 16px;font-size:17px;font-weight:700}
+  .export-hint.ok{background:var(--green-soft)}
   .storage-warn{background:var(--amber-soft);border-radius:14px;padding:12px 16px;
     font-size:16.5px;font-weight:700;color:var(--ink)}
   .clear-confirm{margin-top:14px;background:var(--red-soft);border-radius:16px;padding:16px 18px}
@@ -11965,8 +11966,7 @@
       '<input id="fitGoal" type="number" inputmode="decimal" min="20" max="400" step="0.1" value="'+
         (weightGoal!=null?weightGoal:"")+'" placeholder="不設也可以"></div>'+
       "</div>"+
-      '<div class="fit-actions"><button type="button" class="btn btn-primary" id="btnFitWeight">記錄體重</button>'+
-      '<button type="button" class="btn btn-ghost" id="btnFitGoal">儲存目標</button></div>'+
+      '<div class="fit-actions"><button type="button" class="btn btn-primary" id="btnWeightSave">儲存設定</button></div>'+
       '<p class="export-hint" id="fitWeightHint" role="status" hidden></p>';
     if(weightLog.length){
       html+='<p class="fit-sub">最近紀錄</p><ul class="fit-hist">'+
@@ -11979,23 +11979,66 @@
     }
     html+='<p class="note">體重只存在這支手機。這裡是趨勢提醒，不是醫療減重處方；想用藥物或極低熱量飲食，請先諮詢醫師。</p>';
     card.innerHTML=html;
-    $("btnFitWeight").addEventListener("click",function(){
-      var kg=parseFloat($("fitKg").value), waist=parseFloat($("fitWaist").value);
-      var hint=$("fitWeightHint");
-      if(!(kg>=20&&kg<=400)){
-        hint.hidden=false; hint.textContent="請填體重公斤數（20–400）。"; return;
+    /* one 儲存設定 for both: a filled weight (with optional waist)
+       logs a record, a changed goal saves the goal, both together
+       do both; nothing filled/changed just hints. The goal field is
+       prefilled with the saved goal, so only a changed value counts
+       as filled — recording weight alone must not claim to re-save
+       the goal, and clearing the field still clears the goal. Any
+       invalid field blocks the whole save (no partial writes). */
+    $("btnWeightSave").addEventListener("click",function(){
+      var kgRaw=$("fitKg").value.trim(), waistRaw=$("fitWaist").value.trim(),
+        goalRaw=$("fitGoal").value.trim(), hint=$("fitWeightHint");
+      function warn(msg){
+        hint.className="export-hint"; hint.hidden=false;
+        hint.textContent=msg;
       }
-      weightLog.unshift({ts:Date.now(),kg:Math.round(kg*10)/10,
-        waist:(waist>=30&&waist<=250)?Math.round(waist*10)/10:null});
-      if(weightLog.length>1000) weightLog.length=1000;
-      saveState(); renderWeightCard();
-    });
-    $("btnFitGoal").addEventListener("click",function(){
-      var g=parseFloat($("fitGoal").value), hint=$("fitWeightHint");
-      if($("fitGoal").value==="" ){ weightGoal=null; }
-      else if(g>=20&&g<=400){ weightGoal=Math.round(g*10)/10; }
-      else { hint.hidden=false; hint.textContent="目標體重請填 20–400 公斤，或清空不設。"; return; }
-      saveState(); renderWeightCard();
+      var kg=parseFloat(kgRaw), waist=parseFloat(waistRaw),
+        g=parseFloat(goalRaw);
+      var hasKg=kgRaw!=="", hasWaist=waistRaw!=="";
+      if(hasKg&&!(kg>=20&&kg<=400)){
+        warn("今天體重請填 20–400 公斤。"); return;
+      }
+      if(hasWaist&&!hasKg){
+        warn("腰圍要和今天體重一起記錄，請先填體重。"); return;
+      }
+      if(hasWaist&&!(waist>=30&&waist<=250)){
+        warn("腰圍請填 30–250 公分，或清空不填。"); return;
+      }
+      if(goalRaw!==""&&!(g>=20&&g<=400)){
+        warn("目標體重請填 20–400 公斤，或清空不設。"); return;
+      }
+      var goalChanged=goalRaw===""?weightGoal!=null
+        :Math.round(g*10)/10!==weightGoal;
+      if(!hasKg&&!goalChanged){
+        warn("請先填今天體重，或修改目標體重，再按「儲存設定」。");
+        return;
+      }
+      var done=[];
+      if(hasKg){
+        var kgR=Math.round(kg*10)/10,
+          waistR=hasWaist?Math.round(waist*10)/10:null;
+        weightLog.unshift({ts:Date.now(),kg:kgR,waist:waistR});
+        if(weightLog.length>1000) weightLog.length=1000;
+        done.push("已記錄體重 "+kgR+" 公斤"+
+          (waistR!=null?"、腰圍 "+waistR+" 公分":""));
+      }
+      if(goalChanged){
+        if(goalRaw===""){
+          weightGoal=null; done.push("已清除目標體重");
+        }else{
+          weightGoal=Math.round(g*10)/10;
+          done.push("已儲存目標 "+weightGoal+" 公斤");
+        }
+      }
+      saveState();
+      /* rerender clears the weight/waist inputs and refreshes the
+         trend + goal-gap lines; the goal field keeps showing the
+         saved goal */
+      renderWeightCard();
+      var saved=$("fitWeightHint");
+      saved.className="export-hint ok"; saved.hidden=false;
+      saved.textContent=done.join("；")+"。";
     });
     card.querySelectorAll("[data-wdel]").forEach(function(b){
       b.addEventListener("click",function(){
