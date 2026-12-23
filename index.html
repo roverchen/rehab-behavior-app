@@ -734,6 +734,14 @@
   .fit-hist .detail{color:var(--muted);font-size:16px;font-weight:700;margin-top:2px}
   .fit-msg{background:var(--green-soft);border-radius:14px;padding:12px 16px;
     font-size:17px;font-weight:700;margin:0 0 16px}
+  /* today list: each recommended/planned exercise is itself the
+     button into setup — the library below is only for free choice */
+  .btn-today-start{width:100%;margin-top:6px}
+  .fit-today-list{border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-top:10px}
+  .fit-today-list .item-row{padding:12px 16px;min-height:64px}
+  .fit-today-list .item-row[disabled]{opacity:.5;cursor:not-allowed}
+  .fit-today-done{flex:none;background:var(--green-soft);color:var(--green);
+    border-radius:999px;padding:2px 12px;font-size:14px;font-weight:900}
   @media (prefers-reduced-motion:reduce){*{transition:none!important}.age-bar.flash{animation:none;box-shadow:0 0 0 5px var(--amber),var(--shadow)}}
 </style>
 </head>
@@ -878,9 +886,12 @@
     <section class="card fit-card" aria-label="今日訓練">
       <h2>今日訓練</h2>
       <div id="fitToday"></div>
-      <p class="fit-sub">自選今日清單（點選加入／移除）</p>
+      <p class="fit-sub">想自己排今日清單？點選加入／移除（選填）</p>
       <div class="fit-plan" id="fitPlan"></div>
     </section>
+    <!-- setup sits right under 今日訓練: tapping a today exercise
+         lands here directly, never via the library below -->
+    <section class="card fit-card" id="fitSetupCard" aria-label="訓練設定" hidden></section>
     <section class="card fit-card" aria-label="本週訓練統計">
       <h2>本週訓練量</h2>
       <div id="fitWeek"></div>
@@ -888,7 +899,6 @@
     <section class="card fit-card" id="fitWeightCard" aria-label="體重與活動趨勢" hidden></section>
     <h2 class="section-label" id="fitLibLabel">動作庫</h2>
     <div class="ready-list" id="fitLib"></div>
-    <section class="card fit-card" id="fitSetupCard" aria-label="訓練設定" hidden></section>
     <section class="card fit-card" aria-label="訓練紀錄">
       <h2>訓練紀錄</h2>
       <div id="fitHistory"></div>
@@ -12144,6 +12154,35 @@
     renderFitToday(); renderFitWeek(); renderWeightCard();
     renderFitLib(); renderFitSession(); renderFitHistory();
   }
+  /* today's exercises: the user's own plan if they made one, else
+     a recommendation — one exercise each from the three muscle
+     groups trained least this week, rotated daily within the
+     age-visible set. Either way the list itself is the entry:
+     tapping an exercise (or the start button) opens its setup
+     directly; the library below is only for free choice. */
+  function fitTodayList(doneIds){
+    var visible=fitVisibleEx();
+    var planned=fitPlan.map(fitExById).filter(function(ex){
+      return ex && visible.indexOf(ex)>=0; });
+    if(planned.length) return {exs:planned,planned:true};
+    var monday=fitWeekStart().getTime();
+    var week=fitAggregate(monday,monday+7*864e5);
+    var muscles=["腿","推","拉","核心","髖"].filter(function(m){
+      return visible.some(function(ex){ return ex.muscle===m; });
+    }).sort(function(a,b){ return week.muscle[a]-week.muscle[b]; });
+    var day=Math.floor(new Date().setHours(0,0,0,0)/864e5);
+    var exs=[];
+    muscles.slice(0,3).forEach(function(m,mi){
+      var cands=visible.filter(function(ex){ return ex.muscle===m; });
+      for(var k=0;k<cands.length;k++){
+        var ex=cands[(day+mi+k)%cands.length];
+        if(doneIds.indexOf(ex.id)<0 || k===cands.length-1){
+          exs.push(ex); break;
+        }
+      }
+    });
+    return {exs:exs,planned:false};
+  }
   function renderFitToday(){
     var box=$("fitToday"), html="";
     if(fitDraft && !fitSession){
@@ -12160,14 +12199,45 @@
     if(doneToday.length)
       html+='<p class="fit-vs">今天已完成：'+doneToday.map(function(r){
         return escapeHtml(r.name)+" "+r.sets.length+" 組"; }).join("、")+"。</p>";
-    if(fitPlan.length){
-      html+='<p class="fit-vs">今日清單：'+fitPlan.map(function(id){
-        var e=fitExById(id); return e?escapeHtml(e.name):""; })
-        .filter(Boolean).join("、")+'。點下方動作庫的動作開始練。</p>';
-    }
-    if(!html)
-      html='<p class="empty">還沒安排今天的訓練。從下方動作庫選一個動作，或先點選今日清單。</p>';
+    var doneIds=doneToday.map(function(r){ return r.exId; });
+    var today=fitTodayList(doneIds);
+    var next=null;
+    today.exs.forEach(function(ex){
+      if(!next && doneIds.indexOf(ex.id)<0) next=ex; });
+    var allDone=!next && today.exs.length>0;
+    if(allDone) next=today.exs[0];
+    if(next && !fitSession && !fitDraft)
+      html+='<button type="button" class="btn btn-primary btn-today-start" '+
+        'id="btnFitTodayStart">'+(allDone?"今日清單都完成了，再練一次：":"開始今日訓練：")+
+        escapeHtml(next.name)+'</button>';
+    else if(fitSession)
+      html+='<p class="fit-vs">目前訓練進行中，先完成或結束它，再開始下一個動作。</p>';
+    html+='<p class="fit-vs">'+(today.planned
+      ? "你的今日清單：點任一動作直接進訓練設定（重量／組數／休息），不用再去動作庫選。"
+      : "今日建議依本週較少練的肌群排：點任一動作直接進訓練設定（重量／組數／休息）；"+
+        "想換動作可在設定區更換，或從下方動作庫自由選。")+'</p>'+
+      '<div class="fit-today-list" id="fitTodayList"></div>';
     box.innerHTML=html;
+    var todayList=$("fitTodayList");
+    today.exs.forEach(function(ex){
+      var b=document.createElement("button");
+      b.type="button"; b.className="item-row";
+      b.disabled=!!fitSession;
+      b.setAttribute("aria-pressed", fitSetupEx===ex.id);
+      b.innerHTML='<span class="row-main"><span class="name"></span>'+
+        '<span class="meta"></span></span>'+
+        (doneIds.indexOf(ex.id)>=0
+          ? '<span class="fit-today-done">今天已完成</span>' : "")+
+        '<span class="arrow" aria-hidden="true">›</span>';
+      b.querySelector(".name").textContent=ex.name;
+      b.querySelector(".meta").textContent=ex.muscle+"・"+fitLastText(ex);
+      b.addEventListener("click",function(){ openFitSetup(ex.id); });
+      todayList.appendChild(b);
+    });
+    var todayStart=$("btnFitTodayStart");
+    if(todayStart) todayStart.addEventListener("click",function(){
+      openFitSetup(next.id);
+    });
     var resume=$("btnFitResume");
     if(resume) resume.addEventListener("click",function(){
       unlockVoice();
@@ -12260,17 +12330,30 @@
       list.appendChild(b);
     });
   }
-  function openFitSetup(exId){
+  /* keep: sets/rest/method/tempo carried over when the exercise
+     is changed inside setup, so swapping never restarts the form */
+  function openFitSetup(exId,keep){
     var ex=fitExById(exId); if(!ex) return;
     fitSetupEx=exId;
     var pb=fitPB(exId), trk=currentTrack();
     var defWeight=fitWeightLocked()?0:(pb.last?pb.last.weight:0);
+    var defSets=keep?keep.sets:3;
+    var defRest=keep?keep.rest:fitPrefs.rest;
+    var defMethod=keep?keep.method:"camera";
+    var defTempo=keep?keep.tempo:fitPrefs.tempo;
     var card=$("fitSetupCard");
     card.hidden=false;
-    card.innerHTML="<h2>"+escapeHtml(ex.name)+"・訓練設定</h2>"+
+    card.innerHTML='<h2 id="fitSetupTitle" tabindex="-1">'+
+      escapeHtml(ex.name)+"・訓練設定</h2>"+
       '<p class="fit-vs">'+escapeHtml(fitLastText(ex))+
       (fitGoalText(ex)?"<br>"+escapeHtml(fitGoalText(ex)):"")+"</p>"+
       '<div class="fit-form">'+
+      '<div class="field"><label for="fitExSelect">動作（可更換）</label>'+
+      '<select id="fitExSelect">'+fitVisibleEx().map(function(e){
+        return '<option value="'+e.id+'"'+
+          (e.id===ex.id?" selected":"")+">"+escapeHtml(e.name)+
+          "（"+e.muscle+"）</option>";
+      }).join("")+"</select></div>"+
       '<div class="field"><label for="fitWeight">重量（公斤，徒手填 0）</label>'+
       '<input id="fitWeight" type="number" inputmode="decimal" min="0" max="300" step="0.5" value="'+
         defWeight+'"'+(fitWeightLocked()?" disabled":"")+">"+
@@ -12280,26 +12363,37 @@
       "</div>"+
       '<div class="field"><label for="fitSets">目標組數</label>'+
       '<select id="fitSets">'+[1,2,3,4,5,6].map(function(n){
-        return '<option value="'+n+'"'+(n===3?" selected":"")+">"+n+" 組</option>";
+        return '<option value="'+n+'"'+(n===defSets?" selected":"")+">"+n+" 組</option>";
       }).join("")+"</select></div>"+
       '<div class="field"><label for="fitRest">組間休息（秒）</label>'+
       '<select id="fitRest">'+[30,45,60,90,120,180].map(function(n){
-        return '<option value="'+n+'"'+(n===fitPrefs.rest?" selected":"")+">"+n+" 秒</option>";
+        return '<option value="'+n+'"'+(n===defRest?" selected":"")+">"+n+" 秒</option>";
       }).join("")+"</select></div>"+
       '<div class="field"><label for="fitMethod">計次方式</label>'+
       '<select id="fitMethod">'+
       (ex.method==="manual"
-        ? '<option value="manual">手動填次數（鏡頭數不到）</option>'
-        : '<option value="camera">鏡頭自動計次</option>'+
-          '<option value="manual">手動填'+(ex.timed?"秒數":"次數")+"</option>")+
+        ? '<option value="manual" selected>手動填次數（鏡頭數不到）</option>'
+        : '<option value="camera"'+(defMethod==="camera"?" selected":"")+'>鏡頭自動計次</option>'+
+          '<option value="manual"'+(defMethod==="manual"?" selected":"")+'>手動填'+(ex.timed?"秒數":"次數")+"</option>")+
       "</select></div>"+
       "</div>"+
       '<div class="toggles"><label class="toggle"><input type="checkbox" id="fitTempo"'+
-      (fitPrefs.tempo?" checked":"")+"> 節奏提示（離心 3 秒／向心 1 秒嗶聲）</label></div>"+
-      '<div class="fit-actions"><button type="button" class="btn btn-primary" id="btnFitStart">開始訓練</button></div>'+
+      (defTempo?" checked":"")+"> 節奏提示（離心 3 秒／向心 1 秒嗶聲）</label></div>"+
+      '<div class="fit-actions"><button type="button" class="btn btn-primary" id="btnFitStart">開始訓練</button>'+
+      '<button type="button" class="btn btn-ghost" id="btnFitSetupCancel">先不練</button></div>'+
       '<p class="note">鏡頭計次每組最長 60 秒（棒式撐到姿勢垮掉或自己停）；做完一組按「停下來」，次數會帶回來休息倒數。</p>';
-    renderFitLib();
+    renderFitToday(); renderFitLib();
     card.scrollIntoView();
+    try{ $(keep?"fitExSelect":"fitSetupTitle").focus({preventScroll:true}); }catch(e){}
+    $("fitExSelect").addEventListener("change",function(){
+      openFitSetup(this.value,{sets:+$("fitSets").value,
+        rest:+$("fitRest").value,method:$("fitMethod").value,
+        tempo:$("fitTempo").checked});
+    });
+    $("btnFitSetupCancel").addEventListener("click",function(){
+      card.hidden=true; fitSetupEx=null;
+      renderFitToday(); renderFitLib();
+    });
     $("btnFitStart").addEventListener("click",function(){
       unlockVoice();
       var weight=fitWeightLocked()?0:parseFloat($("fitWeight").value);
