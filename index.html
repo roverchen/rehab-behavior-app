@@ -80,17 +80,31 @@
     100%{box-shadow:var(--shadow)}
   }
   .age-bar .note{margin-top:8px}
-  /* age state lives in this one collapsed row (track + age, plus one
-     sub-line: the unset hint or the track's one-line positioning);
-     the inputs fold away until asked */
-  .age-toggle{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;width:100%;
+  /* the whole settings card folds to this one row: title + current
+     status summary + chevron. Age inputs, 安全篩檢 / 訓練設定 and
+     體重與活動趨勢 all live in #ageSettingsBody, shown only after
+     the row is tapped; returning home folds it again */
+  .age-toggle{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;width:100%;
     background:none;border:0;padding:14px 20px;min-height:60px;text-align:left;color:var(--ink)}
-  .age-toggle-label{font-size:18px;font-weight:900;white-space:nowrap}
-  .age-toggle-value{flex:1;color:var(--teal);font-size:16.5px;font-weight:900;white-space:nowrap}
-  .age-toggle-sub{flex-basis:100%;color:var(--muted);font-size:15px;font-weight:700;line-height:1.5}
-  .chev{font-size:26px;line-height:1;color:var(--teal);font-weight:900;transition:transform .2s}
+  .age-toggle:active{background:var(--teal-soft)}
+  .age-toggle:focus-visible{outline:4px solid var(--teal-2);outline-offset:-4px}
+  .age-toggle-label{flex:none;font-size:18px;font-weight:900;white-space:nowrap}
+  .age-toggle-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
+    color:var(--teal);font-size:16px;font-weight:900;white-space:nowrap}
+  /* unset age must read as "needs setting" from the one line alone */
+  .age-toggle.needs-setup .age-toggle-value{color:var(--amber)}
+  /* narrow phones: shrink just enough that title + summary + chevron
+     stay on the one line without truncating the summary */
+  @media (max-width:560px){
+    .age-toggle{padding:14px 16px;gap:8px}
+    .age-toggle-label{font-size:17px}
+    .age-toggle-value{font-size:15px}
+  }
+  .chev{flex:none;font-size:26px;line-height:1;color:var(--teal);font-weight:900;transition:transform .2s}
   [aria-expanded="true"]>.chev{transform:rotate(90deg)}
-  .age-body{padding:0 20px 18px}
+  .age-body{padding:2px 20px 18px}
+  /* track positioning / unset hint: first line inside the fold */
+  .age-track-line{margin:0 0 12px;color:var(--muted);font-size:15.5px;font-weight:700;line-height:1.55}
   /* same-age comparison is gated until birth year/month (or age band) is set:
      prompt back to the age bar instead of guessing a default age group */
   .btn-go-setup{
@@ -633,12 +647,11 @@
   .screen-row .screen-sub{flex:1;color:var(--muted);font-size:15.5px;font-weight:700}
   .screen-row.level-stop{border-color:var(--red);background:var(--red-soft)}
   .screen-row.level-companion{border-color:var(--amber);background:var(--amber-soft)}
-  /* mode extras at the bottom of the age card, below the folded
-     age inputs so the entry stays visible: 安全篩檢 in rehab;
-     in fitness, 訓練設定 (always there to adjust beforehand;
-     tapping an exercise starts set 1 with these values, no
-     confirmation step) above 體重與活動趨勢
-     (syncAgeExtras gates which shows) */
+  /* mode extras inside the folded settings card, below the age
+     inputs: 安全篩檢 in rehab; in fitness, 訓練設定 (adjust
+     beforehand after expanding; tapping an exercise still starts
+     set 1 with these values, no confirmation step) above
+     體重與活動趨勢 (syncAgeExtras gates which shows) */
   .age-bar .screen-row{margin:0;border:0;border-top:1px solid var(--line);
     border-radius:0;box-shadow:none;padding:16px 20px;background:none}
   .age-bar .screen-row.level-stop{background:var(--red-soft)}
@@ -772,15 +785,20 @@
     <button type="button" id="modeFitness" aria-pressed="false">健身訓練</button>
   </div>
 
-  <!-- ===== age: the one place age/track state is stated ===== -->
+  <!-- ===== settings card: one summary line until tapped =====
+       復健評估設定 / 健身訓練設定 share this card. Collapsed it is
+       a single row (title + status summary + chevron); tapping
+       expands age inputs plus 安全篩檢 (rehab) or 訓練設定 +
+       體重與活動趨勢 (fitness). Returning home folds it again. -->
   <section class="card age-bar" id="ageBar" aria-label="復健評估設定">
-    <button type="button" class="age-toggle" id="ageToggle" aria-expanded="false" aria-controls="ageBody">
+    <button type="button" class="age-toggle needs-setup" id="ageToggle" aria-expanded="false" aria-controls="ageSettingsBody">
       <span class="age-toggle-label" id="ageCardTitle">復健評估設定</span>
-      <span class="age-toggle-value" id="ageSummaryValue">尚未設定</span>
+      <span class="age-toggle-value" id="ageSummaryValue">年齡未設定・點此設定</span>
       <span class="chev" aria-hidden="true">›</span>
-      <span class="age-toggle-sub" id="ageSummarySub">設定後依年齡推薦項目，結果出現同齡對照；未設定先顯示保守版</span>
     </button>
-    <div class="age-body" id="ageBody" hidden>
+    <div id="ageSettingsBody" hidden>
+    <div class="age-body" id="ageBody">
+    <p class="age-track-line" id="ageSummarySub">設定後依年齡推薦項目，結果出現同齡對照；未設定先顯示保守版</p>
     <div class="age-row">
       <div class="seg" role="group" aria-label="年齡輸入方式">
         <button type="button" id="segBirth" aria-pressed="true">填出生年月</button>
@@ -821,10 +839,10 @@
     <div class="profile-summary" id="profileSummary" role="status" hidden></div>
     <p class="note" id="ageNote">只填出生年月即可，不用完整生日；不填性別顯示男女範圍。</p>
     </div>
-    <!-- bottom of the age card: 安全篩檢 (rehab home); in fitness,
-         訓練設定 (standing settings, adjusted beforehand; tapping
-         a 今日訓練 / 動作庫 exercise starts set 1 with them
-         directly) above 體重與活動趨勢 -->
+    <!-- inside the fold, below the age inputs: 安全篩檢 (rehab
+         home); in fitness, 訓練設定 (standing settings, adjusted
+         beforehand; tapping a 今日訓練 / 動作庫 exercise starts
+         set 1 with them directly) above 體重與活動趨勢 -->
     <button type="button" class="screen-row" id="btnScreening">
       <span>安全篩檢</span>
       <span class="screen-sub" id="screeningSub">測之前先回答 5 題，確認今天適不適合測</span>
@@ -832,6 +850,7 @@
     </button>
     <section class="age-setup" id="fitSetupCard" aria-label="訓練設定" hidden></section>
     <section class="age-weight" id="fitWeightCard" aria-label="體重與活動趨勢" hidden></section>
+    </div>
   </section>
 
   <!-- ===== view 1: catalog, pick this session's item ===== -->
@@ -2063,9 +2082,44 @@
         " 對照，僅供參考，不是你這個年齡的常模。</p>"
       : "";
   }
+  /* the settings card's fold: expanded state is never saved —
+     showCatalog / showFitness / openItem fold it back to the one
+     summary line, only a tap on the row (or goToAgeSetup from a
+     result) opens it */
+  function setAgeSettingsOpen(open){
+    $("ageSettingsBody").hidden=!open;
+    $("ageToggle").setAttribute("aria-expanded", open?"true":"false");
+  }
+  /* the one-line status summary, kept short enough to fit a phone
+     row beside the title. Unset age wins in both modes and reads
+     as needing setup; rehab then shows track + age, with a
+     screening warning — companion or stop — ahead of the age so
+     it is never the part truncated; fitness shows the standing
+     settings (weight only when set or locked to bodyweight —
+     blank means last weight, stated inside the fold) */
+  function renderAgeSummary(){
+    var value=$("ageSummaryValue"), toggle=$("ageToggle");
+    if(!hasAgeProfile()){
+      value.textContent="年齡未設定・點此設定";
+      toggle.classList.add("needs-setup");
+      return;
+    }
+    toggle.classList.remove("needs-setup");
+    if(appMode==="fitness"){
+      var w=fitWeightLocked()||fitPrefs.weight===0 ? "徒手・"
+        : fitPrefs.weight==null ? "" : fitPrefs.weight+"公斤・";
+      value.textContent=w+fitPrefs.sets+"組・休"+fitPrefs.rest+"秒・"+
+        (fitPrefs.method==="manual"?"手動計次":"鏡頭計次");
+    }else{
+      var p=profile();
+      var scr=screening&&screening.level==="stop" ? "先不要測・"
+        : screening&&screening.level==="companion" ? "需有人陪・" : "";
+      value.textContent=(p.track==="plus"?"加強扶持":p.trackLabel)+"・"+scr+
+        (ageMode==="range" ? p.ageLabel.replace(" 歲","歲") : p.age+"歲");
+    }
+  }
   function goToAgeSetup(){
-    $("ageBody").hidden=false;
-    $("ageToggle").setAttribute("aria-expanded","true");
+    setAgeSettingsOpen(true);
     var bar=$("ageBar");
     var reduced = window.matchMedia &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -2080,11 +2134,10 @@
       try{ target.focus({preventScroll:true}); }catch(e){ target.focus(); }
     }, reduced?60:500);
   }
-  /* age/track state is stated once, in the collapsed age row:
-     value = track + age (or 尚未設定), sub-line = the unset hint or
-     the track's one-line positioning. The expanded area adds only
-     the inputs, one status line (comparison group + threshold/norm
-     source in brief), and one short note. */
+  /* age/track state is stated once, in the collapsed settings
+     row (renderAgeSummary). The expanded area adds the track's
+     one-line positioning, the inputs, one status line (comparison
+     group + threshold/norm source in brief), and one short note. */
   function renderProfile(){
     saveState(); /* birth year/month, age band, sex persist on this phone */
     var summary=$("profileSummary");
@@ -2092,15 +2145,12 @@
       ? "選區間即可；不填性別顯示男女範圍。"
       : "只填出生年月即可，不用完整生日；不填性別顯示男女範圍。";
     if(!hasAgeProfile()){
-      $("ageSummaryValue").textContent="尚未設定";
       $("ageSummarySub").textContent=
         "設定後依年齡推薦項目，結果出現同齡對照；未設定先顯示保守版";
       summary.hidden=true;
       summary.innerHTML="";
     }else{
       var p=profile(), th=threshold(), sex=$("selSex").value;
-      $("ageSummaryValue").textContent = p.trackLabel+" · "+
-        (ageMode==="range" ? p.ageLabel : p.age+" 歲");
       /* child trackLine's 家長陪同 is already the guardianBanner's job */
       $("ageSummarySub").textContent = p.isChild
         ? p.trackLine.replace(/^家長陪同一起動：/,"")
@@ -2116,6 +2166,7 @@
             "：<strong>"+th.text+"</strong>。")+
         (p.clamped?"（"+p.outLabel+"，低於 6 歲分軌起點，借用 "+p.bandLabel+" 對照，僅供參考）":"");
     }
+    renderAgeSummary();
     if(todayReady){ renderToday(); renderReady(); renderChips(); renderItems(); }
     /* age just set (or changed) after a test: refill that result's
        same-age layer in place, no retest and no duplicate record */
@@ -10052,12 +10103,13 @@
     btn.classList.remove("level-stop","level-companion");
     if(!screening){
       sub.textContent="測之前先回答 5 題，確認今天適不適合測";
-      return;
+    }else{
+      var lv=SCREEN_LEVELS[screening.level];
+      if(screening.level!=="self") btn.classList.add("level-"+screening.level);
+      sub.textContent=lv.label+"（"+formatRecordWhen(screening)+" 填答）"+
+        (screeningIsToday()?"":"・今天狀況可能不同，點進來重填")+"・點進來可重填";
     }
-    var lv=SCREEN_LEVELS[screening.level];
-    if(screening.level!=="self") btn.classList.add("level-"+screening.level);
-    sub.textContent=lv.label+"（"+formatRecordWhen(screening)+" 填答）"+
-      (screeningIsToday()?"":"・今天狀況可能不同，點進來重填")+"・點進來可重填";
+    renderAgeSummary(); /* screening state is part of the one line */
   }
   /* reminder prepended to a rehab test page's safety line
      (fitness sets skip it: no screening in fitness mode) */
@@ -11131,6 +11183,7 @@
   }
   function openItem(id){
     var it=itemById(id); if(!it) return;
+    setAgeSettingsOpen(false); /* detail page keeps the one line */
     var fitSet=typeof fitSession!=="undefined" && fitSession &&
       fitSession.awaitingCamera && fitSession.exId===id;
     if(itemVis(id)==="hidden" && !fitSet) return; /* not suitable for this age */
@@ -11284,6 +11337,7 @@
     stopSource();          /* camera off while choosing the next item */
     renderDemoMedia(null); /* drop the muscle animation */
     phase="idle";
+    setAgeSettingsOpen(false); /* home always starts folded to one line */
     $("fitBanner").hidden=true;
     $("viewDetail").hidden=true;
     $("viewFitness").hidden=true;
@@ -11328,7 +11382,7 @@
       }
     });
   }
-  wireToggle("ageToggle","ageBody");
+  wireToggle("ageToggle","ageSettingsBody");
   wireToggle("readyToggle","readyBody");
   wireToggle("fitLibToggle","fitLibBody");
   wireToggle("howtoToggle","howtoBody");
@@ -12285,14 +12339,16 @@
         ? Math.round(weight*10)/10 : null;
     }
     saveState();
+    renderAgeSummary(); /* training settings are the fitness one line */
   }
   /* tap an exercise, start set 1: snapshot the standing settings
-     (later edits in the age card apply to the next exercise, not
-     this session); manual-only exercises stay manual */
+     (later edits in the settings card apply to the next exercise,
+     not this session); manual-only exercises stay manual */
   function startFitExercise(exId){
     var ex=fitExById(exId); if(!ex||fitSession) return;
     unlockVoice();
     syncFitPrefsFromForm();
+    setAgeSettingsOpen(false); /* training starts, settings fold away */
     var pb=fitPB(exId);
     var weight=fitWeightLocked()?0
       : fitPrefs.weight!=null?fitPrefs.weight
@@ -12561,18 +12617,20 @@
   }
 
   /* ---------- mode switching ---------- */
-  /* 安全篩檢, 訓練設定 and 體重與活動趨勢 sit at the bottom of
-     the shared age card, so gate them by mode and home view:
-     screening only on the rehab home; the standing training
-     settings and weight only on the fitness home (so they never
-     leak into rehab/detail; weight never for child/teen tracks,
-     matching renderWeightCard) */
-  /* the shared age card is named for the mode it is setting up:
-     復健評估設定 in rehab, 健身訓練設定 in fitness */
+  /* 安全篩檢, 訓練設定 and 體重與活動趨勢 sit inside the folded
+     settings card, so gate them by mode and home view: screening
+     only on the rehab home; the standing training settings and
+     weight only on the fitness home (so they never leak into
+     rehab/detail; weight never for child/teen tracks, matching
+     renderWeightCard) */
+  /* the shared settings card is named for the mode it is setting
+     up: 復健評估設定 in rehab, 健身訓練設定 in fitness; the
+     one-line summary follows the mode too */
   function syncAgeCardTitle(){
     var title=appMode==="fitness"?"健身訓練設定":"復健評估設定";
     $("ageCardTitle").textContent=title;
     $("ageBar").setAttribute("aria-label",title);
+    renderAgeSummary();
   }
   function syncAgeExtras(){
     syncAgeCardTitle();
@@ -12588,6 +12646,7 @@
   function showFitness(msg,keepScroll){
     cancelActiveTest(); stopSource(); phase="idle";
     renderDemoMedia(null); /* drop the muscle animation */
+    setAgeSettingsOpen(false); /* home always starts folded to one line */
     $("fitBanner").hidden=true;
     $("viewDetail").hidden=true;
     $("viewCatalog").hidden=true;
