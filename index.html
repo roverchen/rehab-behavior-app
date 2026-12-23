@@ -250,11 +250,17 @@
      head and feet at the frame edge stay visible; a portrait
      stream fills the stage width (or height) and letterboxes the
      rest. layoutStageImage() also sets the video element's exact
-     px rect to that contain rect on every camera entry — CSS
-     percentages alone left iOS Safari's video layer stuck at the
-     in-page card size when fullscreen was re-entered after a test
-     ended (stage/HUD/guide went fullscreen, picture stayed small
-     in the middle). A stream that still arrives landscape is
+     px rect to that contain rect on every camera entry. Even that
+     was not enough on iOS Safari: after a test ended (stage back
+     to the in-page card) and fullscreen was re-entered, the stage,
+     HUD and guide went fullscreen but the video layer stayed at
+     the small central size, ignoring both CSS percentages and the
+     explicit px rect. So every entry into fullscreen now rebuilds
+     the <video> element itself (rebuildVideoElement): a fresh
+     element, preset to the fullscreen contain rect before it is
+     inserted and before the stream is attached, so its layer is
+     born at fullscreen size and never has a small size to stick
+     at. A stream that still arrives landscape is
      either shown whole or rotated 90° on the overlay canvas
      (.rotate-display hides the raw video element; drawSkeleton
      redraws it rotated, skeleton and framing in upright coords). */
@@ -353,7 +359,8 @@
     padding:2px 10px;border-radius:999px;background:rgba(8,30,36,.55);
     color:rgba(255,255,255,.85);font-size:12.5px;font-weight:700;
     font-variant-numeric:tabular-nums;pointer-events:none;
-    white-space:nowrap;max-width:92vw}
+    white-space:nowrap;max-width:94vw;overflow:hidden;
+    text-overflow:ellipsis}
   body.cam-full .stream-diag:empty{display:none}
   /* landscape phone: image fills the height, overlays shrink to fit */
   @media (orientation:landscape) and (max-height:500px){
@@ -2816,23 +2823,32 @@
     return null;
   }
   /* diagnostic small print under the exit button: stream size and
-     displayed size/orientation, so a screenshot confirms the
-     portrait picture (e.g. stream 1280x720 -> display 720x1280) */
+     displayed size/orientation, plus the stage's and the video
+     element's actual on-screen px sizes, so one screenshot shows
+     whether the picture really fills the fullscreen stage (e.g.
+     「720×1280 直立・舞台393×852・影像393×699」) or is stuck small */
+  function diagSuffix(){
+    var sr=stage.getBoundingClientRect();
+    var vr=video.getBoundingClientRect();
+    if(!sr.width||!vr.width) return "";
+    return "・舞台"+Math.round(sr.width)+"×"+Math.round(sr.height)+
+      "・影像"+Math.round(vr.width)+"×"+Math.round(vr.height);
+  }
   function updateStreamDiag(){
     var el=$("streamDiag");
     if(!el) return;
     if(!stream){ el.textContent=""; return; }
     var vw=video.videoWidth, vh=video.videoHeight;
     if(!vw||!vh){ var sz=streamSize(stream);
-      el.textContent=sz ? sz.w+"×"+sz.h : ""; return; }
+      el.textContent=sz ? sz.w+"×"+sz.h+diagSuffix() : ""; return; }
     var portrait=windowPortrait();
     if(rotating()){
       el.textContent="串流 "+vw+"×"+vh+" → 顯示 "+vh+"×"+vw+
-        (portrait?" 直立":" 橫式");
+        (portrait?" 直立":" 橫式")+diagSuffix();
     }else if(shapeMismatch()){
-      el.textContent="串流 "+vw+"×"+vh+" → 完整顯示（不裁切）";
+      el.textContent="串流 "+vw+"×"+vh+" → 完整顯示（不裁切）"+diagSuffix();
     }else{
-      el.textContent=vw+"×"+vh+(vh>=vw?" 直立":" 橫式");
+      el.textContent=vw+"×"+vh+(vh>=vw?" 直立":" 橫式")+diagSuffix();
     }
   }
   /* the part of the displayed image actually on screen, in upright
@@ -3034,17 +3050,19 @@
      stage shrinks back to the in-page card; re-entering fullscreen
      (再測一次／auto re-arm／cancel-and-reopen／item change) restored
      the stage, HUD and guide to fullscreen on iOS Safari, but the
-     video layer stayed at a small central size — width/height:100%
-     + object-fit did not resize it a second time. An explicit px
+     video layer stayed at a small central size. An explicit px
      rect, cleared and re-applied with a reflow on every entry
-     (force), resizes the layer every time. The per-frame call in
-     drawSkeleton is key-guarded and self-heals any missed
+     (force), was tried next and the layer STILL stayed small on a
+     real device — so the element itself is now rebuilt on every
+     fullscreen entry (rebuildVideoElement below) and this pinning
+     is the geometry it is born with and kept at. The per-frame
+     call in drawSkeleton is key-guarded and self-heals any missed
      transition (stage resized without a resize event, stream
      shape arriving late). In rotate mode the element is hidden
      and the canvas draws the same rect, so geometry still agrees. */
   var stageImageKey="";
   function layoutStageImage(force){
-    if(source!=="sync" || !displaySize()){
+    if(source!=="sync"){
       if(stageImageKey!==""){
         stageImageKey="";
         video.style.left=video.style.top="";
@@ -3053,6 +3071,11 @@
       }
       return;
     }
+    /* stream attached but frame size not known yet (the fresh
+       element rebuildVideoElement just made): keep the rect it was
+       preset with instead of clearing it back to CSS size; the
+       loadedmetadata/playing handlers re-pin once dims arrive */
+    if(!displaySize()) return;
     var r=stage.getBoundingClientRect();
     if(!r.width||!r.height) return;
     var ir=imageRectIn(r.width,r.height);
@@ -3071,6 +3094,71 @@
     video.style.left=ir.x+"px"; video.style.top=ir.y+"px";
     video.style.width=ir.w+"px"; video.style.height=ir.h+"px";
     video.style.right="auto"; video.style.bottom="auto";
+    updateStreamDiag(); /* 舞台/影像 px in the label follow the pin */
+  }
+  /* Rebuild the <video> element from scratch, born at the
+     fullscreen contain rect. This is the strong fix for the iOS
+     Safari layer that stayed small after a test ended and
+     fullscreen was re-entered: resizing the old element (CSS %
+     or explicit px) did not move its layer, so the old element
+     is discarded entirely. The fresh element gets its px rect
+     BEFORE insertion and BEFORE the stream is attached, so the
+     layer is created at fullscreen size; it never exists at the
+     in-page card size. Called on every entry into fullscreen
+     (syncCamFull transition: first open, 再測一次, auto re-arm,
+     cancel-and-reopen, item change) and from enterSync as a
+     backstop. The stream itself is untouched (same tracks, no
+     new getUserMedia, no permission re-prompt); pose input,
+     skeleton and guide all read the `video` variable, so they
+     follow the new element automatically. */
+  var lastVideoRebuildAt=-10000;
+  function rebuildVideoElement(){
+    if(!stream || source!=="sync") return;
+    var old=video;
+    var fresh=document.createElement("video");
+    fresh.id="video";
+    fresh.muted=true; fresh.playsInline=true; fresh.autoplay=true;
+    fresh.setAttribute("playsinline","");
+    fresh.setAttribute("webkit-playsinline","");
+    fresh.setAttribute("muted","");
+    fresh.setAttribute("autoplay","");
+    /* preset the exact contain rect while still detached, using
+       the outgoing element's frame size (displaySize reads it) */
+    var r=stage.getBoundingClientRect();
+    if(r.width&&r.height&&displaySize()){
+      var ir=imageRectIn(r.width,r.height);
+      fresh.style.left=ir.x+"px"; fresh.style.top=ir.y+"px";
+      fresh.style.width=ir.w+"px"; fresh.style.height=ir.h+"px";
+      fresh.style.right="auto"; fresh.style.bottom="auto";
+    }
+    stage.insertBefore(fresh,canvas); /* same slot: under overlay */
+    video=fresh;
+    fresh.addEventListener("resize",onViewportResize);
+    fresh.addEventListener("loadedmetadata",function(){
+      layoutStageImage(true); updateStreamDiag();
+    });
+    fresh.addEventListener("playing",function(){
+      layoutStageImage(true); updateStreamDiag();
+    });
+    fresh.srcObject=stream;
+    var p=fresh.play();
+    if(p&&p.catch) p.catch(function(){
+      /* muted + playsInline autoplay should not be blocked; one
+         delayed retry in case the swap raced the old element */
+      setTimeout(function(){
+        if(video!==fresh) return;
+        var q=fresh.play(); if(q&&q.catch) q.catch(function(){});
+      },300);
+    });
+    if(old&&old!==fresh){
+      try{ old.pause(); }catch(e){}
+      old.srcObject=null; /* detach only; tracks keep running */
+      if(old.parentNode) old.parentNode.removeChild(old);
+    }
+    stageImageKey=""; displayModeKey=""; guideKey="";
+    lastVideoRebuildAt=performance.now();
+    layoutStageImage(true);
+    updateStreamDiag();
   }
   function layoutFrameGuide(){
     if(source!=="sync"){ guideKey=""; return; }
@@ -3718,8 +3806,15 @@
       layoutStageImage(false); /* key-guarded self-heal */
       return;
     }
+    /* entering fullscreen from the shrunken in-page card (first
+       open, 再測一次 after a result, auto re-arm): the video
+       element that lived at card size is the one whose layer
+       stuck small on iOS, so it is replaced wholesale below,
+       after the class makes the stage fullscreen */
+    var reentering=want && !applied;
     camFull=want;
     document.body.classList.toggle("cam-full",want);
+    if(reentering) rebuildVideoElement();
     if(!want){
       var fg=$("frameGuide");
       fg.style.left=fg.style.top=fg.style.width=fg.style.height="";
@@ -3781,7 +3876,11 @@
     camEnteredAt=performance.now(); lastSeenAt=0;
     resetRotateState(); displayModeKey="";
     applySourceUI(); sizeCanvas(); updateStreamDiag();
-    syncCamFull(true); /* fullscreen + pinned video rect, every entry */
+    syncCamFull(true); /* fullscreen + fresh video element, every entry */
+    /* backstop: if fullscreen was somehow already applied (no
+       transition for syncCamFull to rebuild on), still replace
+       the element the stream was first attached to at card size */
+    if(performance.now()-lastVideoRebuildAt>100) rebuildVideoElement();
     refreshStatus();
   }
   function showCamError(msg){
