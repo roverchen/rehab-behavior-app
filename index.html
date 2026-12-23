@@ -138,6 +138,13 @@
   /* inside a today card the toggle is an inset row, not a second card */
   .today-card .others-toggle{background:var(--bg);box-shadow:none;border-radius:14px;margin-top:14px}
   .today-card .list-body .ready-list{box-shadow:none;border-radius:14px}
+  /* the in-progress training block lives inside the 今日訓練 card
+     as an inset panel, not a second card above it: flat fill, no
+     shadow of its own */
+  #fitTodayCard{scroll-margin-top:16px}
+  .fit-session{margin-top:14px;background:var(--bg);border:1px solid var(--line);
+    border-radius:16px;padding:16px}
+  .fit-session h3{margin:0 0 8px;font-size:22px;font-weight:900;line-height:1.35}
   /* other items: bottom section inside the folded 為你推薦 block */
   .others-section{margin-top:22px}
   .others-section .others-count{color:var(--muted);font-size:15px;font-weight:700}
@@ -918,12 +925,15 @@
   <main id="viewFitness" hidden>
     <p class="fit-msg" id="fitMsg" role="status" hidden></p>
     <p class="today-warn" id="fitAgeNote" hidden></p>
-    <section class="card fit-card" id="fitSessionCard" aria-label="進行中的訓練" hidden></section>
-    <section class="card today-card" aria-label="今日訓練">
+    <section class="card today-card" id="fitTodayCard" aria-label="今日訓練">
       <div class="today-head">
         <h2>今日訓練</h2>
         <span class="week-dots" id="fitWeekDots" aria-label="本週訓練天數"></span>
       </div>
+      <!-- the in-progress training (set x/y, start this set, rest
+           countdown, back to list) shows inside this card, above
+           today's exercise list, not as its own card -->
+      <section class="fit-session" id="fitSessionCard" aria-label="進行中的訓練" hidden></section>
       <div id="fitToday"></div>
       <!-- 動作庫 folds at the bottom of the 今日訓練 card,
            after the today exercises -->
@@ -12197,7 +12207,7 @@
         tempo:!!fitDraft.tempo,method:fitDraft.method,
         sets:fitDraft.sets.slice(),phase:"ready",awaitingCamera:false};
       renderFitness();
-      $("fitSessionCard").scrollIntoView();
+      $("fitTodayCard").scrollIntoView();
     });
     var drop=$("btnFitDropDraft");
     if(drop) drop.addEventListener("click",function(){
@@ -12357,7 +12367,7 @@
       sets:[],phase:"ready",awaitingCamera:false};
     saveFitDraft(); saveState();
     renderFitness();
-    $("fitSessionCard").scrollIntoView({block:"start"});
+    $("fitTodayCard").scrollIntoView({block:"start"});
     var head=$("fitSessionTitle");
     if(head){ try{ head.focus({preventScroll:true}); }catch(e){} }
   }
@@ -12378,10 +12388,10 @@
     if(!fitSession){ card.hidden=true; card.innerHTML=""; return; }
     var ex=fitExById(fitSession.exId);
     card.hidden=false;
-    var html='<h2 id="fitSessionTitle" tabindex="-1">'+
+    var html='<h3 id="fitSessionTitle" tabindex="-1">'+
       escapeHtml(fitSession.name)+"・第 "+
       Math.min(fitSession.sets.length+1,fitSession.targetSets)+"／"+
-      fitSession.targetSets+" 組</h2>"+
+      fitSession.targetSets+" 組</h3>"+
       '<p class="fit-vs">'+(fitSession.weight>0?fitSession.weight+" 公斤":"徒手")+
       "・組間休息 "+fitSession.rest+" 秒"+
       "・"+(fitSession.method==="camera"?"鏡頭計次":"手動填"+(ex&&ex.timed?"秒數":"次數"))+
@@ -12505,7 +12515,7 @@
       renderFitness();
       startFitRest();
     }
-    $("fitSessionCard").scrollIntoView();
+    $("fitTodayCard").scrollIntoView();
   }
   function startFitRest(){
     stopFitRest();
@@ -12535,7 +12545,7 @@
     fitSession.phase="ready";
     if(announce){ beep(990,200,0); speak("休息結束，下一組準備"); }
     renderFitness();
-    $("fitSessionCard").scrollIntoView();
+    $("fitTodayCard").scrollIntoView();
   }
   /* camera set finished (intercepted in endTest): read the count
      from whichever analyzer was running, write no rehab record */
