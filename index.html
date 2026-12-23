@@ -165,7 +165,7 @@
   .signal-meter>div{height:100%;width:0;background:var(--teal-2);border-radius:999px;transition:width .12s}
   .signal-text{font-size:15px;color:var(--muted);font-weight:700;margin-top:6px}
   /* phone-sensor stage: no camera image, the phase/step/timer IS the stage */
-  .stage.phone-stage video,.stage.phone-stage canvas,.stage.phone-stage .demo-bg,
+  .stage.phone-stage video,.stage.phone-stage canvas,
   .stage.phone-stage .frame-guide{display:none!important}
   .phone-phases{position:absolute;z-index:5;left:10px;right:10px;bottom:96px;display:none;
     flex-wrap:wrap;gap:6px;justify-content:center;pointer-events:none}
@@ -275,16 +275,10 @@
   .stage.rotate-display video{opacity:0}
   .stage video{transform:scaleX(-1)}
   .stage canvas{z-index:2}
-  .stage .demo-bg{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:none}
   /* sync mode: the camera image IS the main stage, with the real
-     skeleton overlaid on the body; the demo skeleton is only a small
-     corner window for reference. The camera only ever opens from an
-     explicit button press, and the labels say so on screen. */
-  .stage.sync .demo-bg{
-    display:block;inset:auto;left:12px;top:112px;width:26%;max-width:150px;
-    height:auto;aspect-ratio:3/3.4;border-radius:14px;z-index:3;
-    border:2px solid rgba(255,255,255,.7);box-shadow:0 8px 24px rgba(0,0,0,.35);
-  }
+     skeleton overlaid on the body — one number, one prompt, exit.
+     The camera only ever opens from an explicit button press, and
+     the labels say so on screen. */
   .stage.sync canvas{z-index:4}
   .stage.sync .frame-guide .tag{display:none}
   /* one main number: the mode picks which box is the number
@@ -326,9 +320,6 @@
     padding:8px 18px 14px;background:rgba(8,30,36,.78);
     backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
   body.cam-full .stage.sync .hud .big .num,body.cam-full .stage.sync .hud .clock .t{font-size:56px}
-  body.cam-full .stage.sync .demo-bg{left:calc(50% - var(--fs-col)/2);
-    top:calc(132px + env(safe-area-inset-top,0px));
-    width:min(24vw,124px);max-width:124px}
   /* cue stays translucent enough that feet behind it still show:
      framing is judged by the feet, the prompt must not hide them */
   body.cam-full .stage.sync .cue{left:50%;right:auto;transform:translateX(-50%);
@@ -375,8 +366,6 @@
     body.cam-full .stage.sync .hud .big,body.cam-full .stage.sync .hud .clock{min-width:108px;
       padding:4px 14px 10px}
     body.cam-full .stage.sync .hud .big .num,body.cam-full .stage.sync .hud .clock .t{font-size:40px}
-    body.cam-full .stage.sync .demo-bg{
-      top:calc(104px + env(safe-area-inset-top,0px));width:min(20vw,104px)}
     body.cam-full .stage.sync .cue{font-size:19px;padding:8px 14px;
       bottom:calc(92px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
     body.cam-full .stage.sync .auto-progress{
@@ -435,8 +424,8 @@
   }
   .countdown.show{display:flex}
   /* the long auto-start countdown: lighter veil and the number up top,
-     so the person can still see themselves (and the demo window) while
-     they walk back, sit down, or get into position */
+     so the person can still see themselves while they walk back,
+     sit down, or get into position */
   .countdown.prep{background:rgba(8,30,36,.22);align-items:flex-start;padding-top:9%}
   .countdown .cd-label{font-size:24px;font-weight:900;line-height:1.35;margin-top:10px;
     background:rgba(8,30,36,.88);border-radius:999px;padding:8px 20px}
@@ -1000,27 +989,6 @@
       <section class="manual-panel" id="manualPanel" aria-label="手動記錄" hidden></section>
       <section class="stage-card" id="stageCard" aria-label="量測畫面">
         <div class="stage" id="stage">
-          <svg class="demo-bg" viewBox="0 0 300 340" preserveAspectRatio="none" aria-hidden="true">
-            <rect width="300" height="340" fill="#17434e"/>
-            <rect y="262" width="300" height="78" fill="#0f323c"/>
-            <line x1="0" y1="262" x2="300" y2="262" stroke="#2a5a66" stroke-width="2"/>
-            <!-- chair-stand: chair behind the model, seat under the hips -->
-            <g id="demoChairSit" stroke="#d9a441" stroke-width="7" stroke-linecap="round" fill="none">
-              <line x1="126" y1="128" x2="126" y2="262"/>
-              <line x1="126" y1="198" x2="184" y2="198"/>
-              <line x1="180" y1="198" x2="180" y2="262"/>
-            </g>
-            <!-- single-leg: chair beside the model; its backrest top (52,132)
-                 is where the model's left hand rests (0.175, 0.39) -->
-            <g id="demoChairSide" stroke="#d9a441" stroke-width="7" stroke-linecap="round" fill="none" style="display:none">
-              <line x1="42" y1="132" x2="42" y2="262"/>
-              <line x1="66" y1="132" x2="66" y2="198"/>
-              <line x1="42" y1="132" x2="66" y2="132"/>
-              <line x1="42" y1="165" x2="66" y2="165"/>
-              <line x1="42" y1="198" x2="98" y2="198"/>
-              <line x1="94" y1="198" x2="94" y2="262"/>
-            </g>
-          </svg>
           <video id="video" playsinline muted></video>
           <canvas id="overlay"></canvas>
           <div class="frame-guide" id="frameGuide" aria-hidden="true">
@@ -1042,7 +1010,7 @@
               <circle cx="12" cy="4.4" r="2.1"/>
               <path d="M12 6.8v5.4M12 8.6l-3.6 2.2M12 8.6l3.6 2.2M12 12.2l-2.8 4.4-1 4.6M12 12.2l2.8 4.4 1 4.6"/>
             </svg>
-            <p id="stageEmptyText">手機靠牆或放在桌上，退到約 2–3 公尺外。全身入鏡、保持不動 2 秒，會自動倒數 8 秒開始，倒數時再就定位；示範在角落小窗，跟著做就好。</p>
+            <p id="stageEmptyText">手機靠牆或放在桌上，退到約 2–3 公尺外。全身入鏡、保持不動 2 秒，會自動倒數 8 秒開始，倒數時再就定位。</p>
             <p id="camError" role="alert" style="color:#ffb4a8;font-weight:700;font-size:16px;line-height:1.55;display:none"></p>
           </div>
         </div>
@@ -1463,11 +1431,10 @@
 
   /* ---------- state ---------- */
   var mode = "chair";           // chair | leg — whichever ready item is open
-  var source = "none";          // none | sync — the only mode: demo PiP + camera
+  var source = "none";          // none | sync — the only mode: camera + real skeleton
   var phase = "idle";           // idle | countdown | waiting | running | done
   var landmarks = null;         // measured person: always the camera-detected body
   var worldLandmarks = null;    // 3D landmarks, for true joint angles
-  var demoLm = null;            // demo model in the corner window, never measured
   var lastSeenAt = 0;
   var stream = null, pose = null, poseBusy = false, rafId = null;
   /* portrait display guarantee: when the stream's shape disagrees
@@ -1482,7 +1449,6 @@
   var axisStreakKind="", axisStreakN=0;
   var poseInputTag={rotate:false,dir:-1}; /* what the in-flight pose.send saw */
   var poseCanvas=null; /* rotated copy fed to MediaPipe in rotate mode */
-  var demoStart = 0;
   /* last finished result, so setting the age afterwards can fill in the
      same-age layer in place instead of forcing a retest */
   var lastResultKind = null, lastResultCompleted = false, lastTrend = null;
@@ -3245,18 +3211,6 @@
     fg.style.width=w+"px"; fg.style.height=h+"px";
     fg.style.right="auto"; fg.style.bottom="auto";
   }
-  /* sync demo window: measured from the .demo-bg element itself, so
-     the demo skeleton aligns with its corner box in every layout
-     (in-page, fullscreen portrait, fullscreen landscape) */
-  function pipRect(){
-    var demo=stage.querySelector(".demo-bg");
-    var r=stage.getBoundingClientRect();
-    var d=demo?demo.getBoundingClientRect():null;
-    if(!d||!r.width||!r.height||!d.width) return {x:0,y:0,w:0,h:0};
-    var sx=canvas.width/r.width, sy=canvas.height/r.height;
-    return {x:(d.left-r.left)*sx, y:(d.top-r.top)*sy,
-            w:d.width*sx, h:d.height*sy};
-  }
   /* draw clipped to a rect: pose landmarks are estimates and can land
      outside the frame (feet below the image, a limb past the edge);
      those bones must stop at the image edge, not spill across
@@ -3282,7 +3236,6 @@
       var rect=videoRect();
       if(rotating()) drawRotatedVideo(rect); /* upright picture under skeleton */
       drawClipped(landmarks,rect,true);      /* real person, main stage */
-      drawClipped(demoLm,pipRect(),false);   /* demo model, corner window */
     }
   }
   function sizeCanvas(){
@@ -3435,422 +3388,6 @@
     /* phase done + full + spent arm: keep the completion cue */
   }
 
-  /* ---------- demo skeleton (synthetic landmarks, same analyzer) ---------- */
-  /* single-leg demo: how far the lifted foot is raised, 0..1, eased toward
-     its target each frame so raising/lowering is a smooth transition */
-  var demoLift=0, demoLastT=0;
-  function demoLandmarks(now){
-    var t=(now-demoStart)/1000;
-    var lm=[]; for(var i=0;i<33;i++) lm.push({x:.5,y:.5,visibility:1});
-    var sway=0, hipY, hipX=.5, kneeL, kneeR, ankL, ankR, shoY, lean=0,
-        wristL, wristR, elbowL, elbowR, toeL=null, toeR=null;
-    function cyc(p,a,b,c,d){ /* smooth 0->1->0 over cycle fractions */
-      var s;
-      if(p<a||p>d) s=0;
-      else if(p<b) s=(p-a)/(b-a);
-      else if(p<c) s=1;
-      else s=1-(p-c)/(d-c);
-      return s*s*(3-2*s);
-    }
-    if(mode==="chair"){
-      demoLift=0;
-      var cycle=2.6, p=(t%cycle)/cycle, s; /* s: 1 seated, 0 standing */
-      if(p<0.18) s=1;
-      else if(p<0.45) s=1-(p-0.18)/0.27;
-      else if(p<0.63) s=0;
-      else if(p<0.90) s=(p-0.63)/0.27;
-      else s=1;
-      s=s*s*(3-2*s);
-      hipY=.47+.13*s; shoY=.27+.10*s; lean=.05*s;
-      kneeL={x:.455+.105*s,y:.69-.07*s}; kneeR={x:.545+.105*s,y:.69-.07*s};
-      ankL={x:.46,y:.92}; ankR={x:.54,y:.92};
-      elbowL={x:hipX-.115+lean,y:shoY+.13}; elbowR={x:hipX+.115+lean,y:shoY+.13};
-      wristL={x:.545+lean,y:shoY+.10}; wristR={x:.455+lean,y:shoY+.10}; /* crossed arms */
-    }else if(mode==="heel"){
-      /* both heels rise, toes stay planted; left hand on the side chair */
-      var eh=cyc((t%2.4)/2.4,.08,.34,.58,.88);
-      hipY=.47-.028*eh; shoY=.27-.028*eh;
-      kneeL={x:.465,y:.69-.02*eh}; kneeR={x:.535,y:.69-.02*eh};
-      ankL={x:.47,y:.92-.038*eh}; ankR={x:.53,y:.92-.038*eh};
-      toeL={x:.45,y:.935}; toeR={x:.55,y:.935};
-      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
-      elbowR={x:.665,y:.40}; wristR={x:.705,y:.53};
-    }else if(mode==="side"){
-      /* right leg lifts out to the side, trunk stays upright */
-      var es=cyc((t%3.0)/3.0,.06,.34,.58,.90);
-      hipY=.47; shoY=.27; hipX=.5-.018*es;
-      kneeL={x:.465,y:.69}; ankL={x:.47,y:.92};
-      kneeR={x:.545+.095*es,y:.69-.065*es};
-      ankR={x:.54+.20*es,y:.92-.15*es};
-      toeR={x:ankR.x+.02,y:ankR.y+.015};
-      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
-      elbowR={x:.665+.05*es,y:.40-.03*es}; wristR={x:.705+.07*es,y:.53-.06*es};
-    }else if(mode==="tandem"){
-      /* left foot in front, heel to toe, gentle sway, hand on chair */
-      sway=.008*Math.sin(t*1.5)+.004*Math.sin(t*3.3);
-      hipY=.47; shoY=.27; hipX=.5+sway;
-      kneeL={x:.485+sway*.7,y:.70}; ankL={x:.49,y:.94}; toeL={x:.47,y:.955};
-      kneeR={x:.52+sway*.7,y:.68}; ankR={x:.515,y:.885}; toeR={x:.535,y:.90};
-      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
-      elbowR={x:.665+sway,y:.40}; wristR={x:.705+sway,y:.53};
-    }else if(mode==="knee"){
-      /* seated, legs extend alternately, hands hold the seat sides */
-      var pk=(t%3.6)/3.6;
-      var eL=cyc(pk,.04,.20,.34,.48), eR=cyc(pk,.54,.70,.84,.98);
-      hipY=.60; shoY=.37; lean=.03;
-      kneeL={x:.42+.015*eL,y:.63-.015*eL};
-      ankL={x:.43+.005*eL,y:.92-.29*eL};
-      toeL={x:ankL.x,y:ankL.y+.015-.045*eL};
-      kneeR={x:.58-.015*eR,y:.63-.015*eR};
-      ankR={x:.57-.005*eR,y:.92-.29*eR};
-      toeR={x:ankR.x,y:ankR.y+.015-.045*eR};
-      elbowL={x:.36,y:.48}; wristL={x:.385,y:.60};
-      elbowR={x:.64,y:.48}; wristR={x:.615,y:.60};
-    }else if(mode==="toe"){
-      /* heels stay planted, toes curl up off the floor */
-      var et=cyc((t%2.4)/2.4,.08,.34,.58,.88);
-      hipY=.47+.004*et; shoY=.27+.004*et;
-      kneeL={x:.465,y:.69}; kneeR={x:.535,y:.69};
-      ankL={x:.47,y:.92}; ankR={x:.53,y:.92};
-      toeL={x:.45,y:.935-.05*et}; toeR={x:.55,y:.935-.05*et};
-      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
-      elbowR={x:.665,y:.40}; wristR={x:.705,y:.53};
-    }else if(mode==="squat"){
-      /* mini squat: hips drop, knees bend out over the toes, trunk tall */
-      var eq=cyc((t%3.0)/3.0,.06,.34,.58,.90);
-      hipY=.47+.09*eq; shoY=.27+.09*eq; lean=.04*eq;
-      kneeL={x:.465-.05*eq,y:.69+.05*eq}; kneeR={x:.535+.05*eq,y:.69+.05*eq};
-      ankL={x:.47,y:.92}; ankR={x:.53,y:.92};
-      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
-      elbowR={x:.665,y:.40+.05*eq}; wristR={x:.705,y:.53+.02*eq};
-    }else if(mode==="shift"){
-      /* hips travel side to side over planted feet, trunk stays upright */
-      var off=-.045*Math.sin(t*Math.PI*2/4.8);
-      hipY=.47+.008*Math.abs(off)/.045; shoY=.27; hipX=.5+off; lean=-off*.35;
-      kneeL={x:.465+off*.55,y:.695}; kneeR={x:.535+off*.55,y:.695};
-      ankL={x:.47,y:.92}; ankR={x:.53,y:.92};
-      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
-      elbowR={x:.665+off,y:.40}; wristR={x:.705+off,y:.53};
-    }else if(mode==="hop"||mode==="verticaljump"){
-      var ej=Math.abs(Math.sin(t*Math.PI*1.6));
-      hipY=.47-.07*ej; shoY=.27-.07*ej;
-      kneeL={x:.465,y:.69-.05*ej}; kneeR={x:.535,y:.69-.05*ej};
-      ankL={x:.47,y:.92-.10*ej}; ankR={x:.53,y:.92-.10*ej};
-      elbowL={x:.36,y:.40-.08*ej}; wristL={x:.33,y:.52-.16*ej};
-      elbowR={x:.64,y:.40-.08*ej}; wristR={x:.67,y:.52-.16*ej};
-    }else if(mode==="agility"){
-      var ea=Math.sin(t*Math.PI*1.4);
-      hipX=.5+.09*ea; hipY=.50; shoY=.30; lean=.04*ea;
-      kneeL={x:hipX-.06,y:.71}; kneeR={x:hipX+.06,y:.71};
-      ankL={x:hipX-.09,y:.92}; ankR={x:hipX+.09,y:.92};
-      elbowL={x:hipX-.13,y:.43}; wristL={x:hipX-.16,y:.55};
-      elbowR={x:hipX+.13,y:.43}; wristR={x:hipX+.16,y:.55};
-    }else if(mode==="deepsquat"){
-      var ed=cyc((t%3.0)/3.0,.06,.34,.58,.90);
-      hipY=.47+.15*ed; shoY=.27+.13*ed; lean=.07*ed;
-      kneeL={x:.465-.07*ed,y:.69+.06*ed}; kneeR={x:.535+.07*ed,y:.69+.06*ed};
-      ankL={x:.47,y:.92}; ankR={x:.53,y:.92};
-      elbowL={x:.36,y:.42+.08*ed}; wristL={x:.40,y:.54+.02*ed};
-      elbowR={x:.64,y:.42+.08*ed}; wristR={x:.60,y:.54+.02*ed};
-    }else if(mode==="situp"){
-      var esu=cyc((t%2.8)/2.8,.08,.36,.60,.92);
-      hipY=.78; shoY=.78-.30*esu; hipX=.55; lean=-.34*(1-esu);
-      kneeL={x:.68,y:.66}; kneeR={x:.70,y:.68};
-      ankL={x:.82,y:.84}; ankR={x:.84,y:.86};
-      elbowL={x:hipX-.10+lean,y:shoY+.10}; wristL={x:hipX+.02+lean,y:shoY+.08};
-      elbowR={x:hipX+.02+lean,y:shoY+.12}; wristR={x:hipX-.08+lean,y:shoY+.08};
-    }else if(mode==="pushup"||mode==="plank"){
-      var ep=mode==="plank"?0.25:cyc((t%2.6)/2.6,.08,.36,.60,.92);
-      hipY=.62+.05*ep; shoY=.58+.07*ep; hipX=.52; lean=.30;
-      kneeL={x:.70,y:.70+.03*ep}; kneeR={x:.72,y:.72+.03*ep};
-      ankL={x:.88,y:.82}; ankR={x:.90,y:.84};
-      elbowL={x:.30,y:.72}; wristL={x:.28,y:.86};
-      elbowR={x:.36,y:.74}; wristR={x:.34,y:.86};
-    }else if(mode==="fourstage"){
-      /* the four stances in order, easing between ankle poses:
-         feet together -> semi-tandem -> tandem -> single leg */
-      var poses=[
-        {al:{x:.475,y:.92},ar:{x:.525,y:.92},kr:{x:.535,y:.69}},
-        {al:{x:.485,y:.935},ar:{x:.52,y:.90},kr:{x:.53,y:.685}},
-        {al:{x:.49,y:.94},ar:{x:.515,y:.885},kr:{x:.52,y:.68}},
-        {al:{x:.47,y:.92},ar:{x:.56,y:.83},kr:{x:.69,y:.64}}];
-      var cycT=(t%16)/4, seg=Math.min(3,Math.floor(cycT)), fr=cycT-seg;
-      var nxt=poses[(seg+1)%4], cur=poses[seg];
-      var mix=fr<0.72?0:(fr-0.72)/0.28; mix=mix*mix*(3-2*mix);
-      function lerpPt(a,b){ return {x:a.x+(b.x-a.x)*mix,y:a.y+(b.y-a.y)*mix}; }
-      sway=.006*Math.sin(t*1.6);
-      hipY=.47; shoY=.27; hipX=.5+sway;
-      kneeL={x:.465+sway*.7,y:.69};
-      ankL=lerpPt(cur.al,nxt.al); ankR=lerpPt(cur.ar,nxt.ar);
-      kneeR=lerpPt(cur.kr,nxt.kr);
-      toeL={x:ankL.x-.02,y:ankL.y+.015}; toeR={x:ankR.x+.02,y:ankR.y+.015};
-      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
-      elbowR={x:.665+sway,y:.40}; wristR={x:.705+sway,y:.53};
-    }else if(mode==="march"){
-      var pm=(t%2.0)/2.0;
-      var mL=cyc(pm,.02,.18,.32,.48), mR=cyc(pm,.52,.68,.82,.98);
-      hipY=.47-.008*Math.max(mL,mR); shoY=.27-.008*Math.max(mL,mR);
-      hipX=.5+.012*mL-.012*mR;
-      kneeL={x:.465+.01*mL,y:.69-.11*mL}; kneeR={x:.535-.01*mR,y:.69-.11*mR};
-      ankL={x:.47,y:.92-.15*mL}; ankR={x:.53,y:.92-.15*mR};
-      toeL={x:ankL.x-.02,y:ankL.y+.015-.03*mL};
-      toeR={x:ankR.x+.02,y:ankR.y+.015-.03*mR};
-      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
-      elbowR={x:.665,y:.40-.04*mL}; wristR={x:.705,y:.53-.07*mL};
-    }else if(mode==="backleg"){
-      /* side profile: one leg swings back, trunk tall, hand on chair */
-      var eb=cyc((t%3.0)/3.0,.06,.34,.58,.90);
-      hipY=.47; shoY=.27; hipX=.52;
-      kneeL={x:.515,y:.69}; ankL={x:.515,y:.92};
-      kneeR={x:.525-.075*eb,y:.69-.045*eb};
-      ankR={x:.53-.17*eb,y:.92-.16*eb};
-      toeR={x:ankR.x-.02,y:ankR.y+.02};
-      elbowL={x:.44,y:.42}; wristL={x:.40,y:.53};
-      elbowR={x:.47,y:.40}; wristR={x:.44,y:.53};
-    }else if(mode==="stepup"||mode==="obstacle"){
-      /* alternating high steps up and over, hand on support */
-      var ps=(t%3.2)/3.2;
-      var sL=cyc(ps,.02,.18,.32,.48), sR=cyc(ps,.52,.68,.82,.98);
-      hipY=.47-.02*Math.max(sL,sR); shoY=.27-.02*Math.max(sL,sR);
-      hipX=.5+.01*sL-.01*sR;
-      kneeL={x:.465+.01*sL,y:.69-.14*sL}; kneeR={x:.535-.01*sR,y:.69-.14*sR};
-      ankL={x:.47,y:.92-.19*sL}; ankR={x:.53,y:.92-.19*sR};
-      toeL={x:ankL.x-.02,y:ankL.y+.015}; toeR={x:ankR.x+.02,y:ankR.y+.015};
-      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
-      elbowR={x:.665,y:.40}; wristR={x:.705,y:.53};
-    }else if(mode==="mobility"){
-      /* shoulder raise, then knee lift, cycling through the sequence */
-      var pm2=(t%6.4)/6.4;
-      var arm=cyc(pm2,.02,.20,.38,.50), legUp=cyc(pm2,.54,.70,.84,.98);
-      hipY=.47; shoY=.27;
-      kneeL={x:.465,y:.69}; ankL={x:.47,y:.92};
-      kneeR={x:.545+.02*legUp,y:.69-.16*legUp};
-      ankR={x:.54+.03*legUp,y:.92-.20*legUp};
-      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
-      elbowR={x:.665+.03*arm,y:.40-.20*arm};
-      wristR={x:.705+.02*arm,y:.53-.42*arm};
-    }else if(mode==="stretch"){
-      /* calf stretch stance: one foot back, heel down, gentle lean */
-      var est=.5+.5*Math.sin(t*Math.PI*2/5);
-      hipY=.47+.008*est; shoY=.27+.012*est; lean=.03*est;
-      kneeL={x:.465,y:.69}; ankL={x:.47,y:.92};
-      kneeR={x:.545+.03*est,y:.70}; ankR={x:.56+.07*est,y:.92};
-      toeR={x:ankR.x+.02,y:ankR.y+.015};
-      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
-      elbowR={x:.665,y:.40}; wristR={x:.705,y:.53};
-    }else if(mode==="shouldermob"){
-      /* one arm raises overhead to the side and lowers, other hand
-         rests on the side chair; then the raising arm swaps */
-      var psh=(t%6.4)/6.4;
-      var aR=cyc(psh,.02,.20,.36,.50), aL=cyc(psh,.52,.70,.86,.98);
-      hipY=.47; shoY=.27;
-      kneeL={x:.465,y:.69}; ankL={x:.47,y:.92};
-      kneeR={x:.535,y:.69}; ankR={x:.53,y:.92};
-      elbowL={x:.335-.05*aL,y:.42-.22*aL};
-      wristL={x:.295-.01*aL,y:.55-.47*aL};
-      elbowR={x:.665+.05*aR,y:.42-.22*aR};
-      wristR={x:.705+.01*aR,y:.55-.47*aR};
-    }else if(mode==="wallpush"){
-      /* side profile leaning on a wall to the left: hands planted,
-         elbows bend and push straight, body stays one line */
-      var ewp=cyc((t%2.8)/2.8,.08,.36,.60,.92);
-      hipY=.50+.015*ewp; shoY=.32+.035*ewp; hipX=.56; lean=-.20-.055*ewp;
-      kneeL={x:.66,y:.71}; kneeR={x:.68,y:.73};
-      ankL={x:.78,y:.92}; ankR={x:.80,y:.92};
-      elbowL={x:.335,y:.36+.11*ewp}; wristL={x:.255,y:.315};
-      elbowR={x:.365,y:.38+.11*ewp}; wristR={x:.285,y:.335};
-    }else if(mode==="curl"){
-      /* forearms curl up one side at a time, elbows pinned to the
-         trunk; the resting arm hangs straight */
-      var pcu=(t%6.4)/6.4;
-      var cL=cyc(pcu,.02,.20,.32,.48), cR=cyc(pcu,.52,.70,.82,.98);
-      hipY=.47; shoY=.27;
-      kneeL={x:.465,y:.69}; ankL={x:.47,y:.92};
-      kneeR={x:.535,y:.69}; ankR={x:.53,y:.92};
-      elbowL={x:.335,y:.42}; wristL={x:.295+.075*cL,y:.55-.25*cL};
-      elbowR={x:.665,y:.42}; wristR={x:.705-.075*cR,y:.55-.25*cR};
-    }else if(mode==="trunkrot"){
-      /* seated, arms crossed, shoulders and head turn together while
-         hips and feet stay planted (shoulder width narrows in the
-         post-adjust below, like the real projection) */
-      var rotT=Math.sin(t*Math.PI*2/6.4);
-      hipY=.60; shoY=.37; lean=rotT*.02;
-      kneeL={x:.42,y:.63}; ankL={x:.43,y:.92};
-      kneeR={x:.58,y:.63}; ankR={x:.57,y:.92};
-      elbowL={x:.40+rotT*.03,y:.48}; wristL={x:.56+rotT*.05,y:.405};
-      elbowR={x:.60+rotT*.03,y:.48}; wristR={x:.44+rotT*.05,y:.405};
-    }else if(mode==="neckrot"){
-      /* standing tall, only the head turns (nose offset below);
-         shoulders stay square, one hand rests on the chair */
-      hipY=.47; shoY=.27;
-      kneeL={x:.465,y:.69}; ankL={x:.47,y:.92};
-      kneeR={x:.535,y:.69}; ankR={x:.53,y:.92};
-      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
-      elbowR={x:.665,y:.40}; wristR={x:.705,y:.53};
-    }else if(mode==="shoulderpress"){
-      /* both arms press overhead and lower back to shoulder height */
-      var esp=cyc((t%2.8)/2.8,.08,.36,.60,.92);
-      hipY=.47; shoY=.27;
-      kneeL={x:.465,y:.69}; ankL={x:.47,y:.92};
-      kneeR={x:.535,y:.69}; ankR={x:.53,y:.92};
-      elbowL={x:.335-.02*esp,y:.40-.20*esp}; wristL={x:.345,y:.30-.24*esp};
-      elbowR={x:.665+.02*esp,y:.40-.20*esp}; wristR={x:.655,y:.30-.24*esp};
-    }else if(mode==="lunge"){
-      /* alternating forward step and sink, trunk tall */
-      var plu=(t%3.6)/3.6;
-      var lL=cyc(plu,.02,.20,.34,.48), lR=cyc(plu,.52,.70,.84,.98);
-      var sink=Math.max(lL,lR);
-      hipY=.47+.07*sink; shoY=.27+.07*sink;
-      kneeL={x:.465-.06*lL,y:.69+.05*lL}; ankL={x:.47-.13*lL,y:.92};
-      kneeR={x:.535+.06*lR,y:.69+.05*lR}; ankR={x:.53+.13*lR,y:.92};
-      elbowL={x:.36,y:.42+.05*sink}; wristL={x:.40,y:.54};
-      elbowR={x:.64,y:.42+.05*sink}; wristR={x:.60,y:.54};
-    }else if(mode==="crunch"){
-      /* lying side-on, shoulders curl a short way off the mat */
-      var ecr=cyc((t%2.6)/2.6,.08,.36,.60,.92);
-      hipY=.78; shoY=.78-.14*ecr; hipX=.55; lean=-.34+.16*ecr;
-      kneeL={x:.68,y:.66}; kneeR={x:.70,y:.68};
-      ankL={x:.82,y:.84}; ankR={x:.84,y:.86};
-      elbowL={x:hipX-.10+lean,y:shoY+.10}; wristL={x:hipX+.02+lean,y:shoY+.08};
-      elbowR={x:hipX+.02+lean,y:shoY+.12}; wristR={x:hipX-.08+lean,y:shoY+.08};
-    }else if(mode==="bridge"){
-      /* lying side-on, hips lift until shoulder-hip-knee is one line */
-      var ebr=cyc((t%3.0)/3.0,.08,.36,.60,.92);
-      hipY=.80-.16*ebr; shoY=.80; hipX=.52; lean=-.30;
-      kneeL={x:.68,y:.68}; kneeR={x:.70,y:.70};
-      ankL={x:.82,y:.86}; ankR={x:.84,y:.88};
-      elbowL={x:.36,y:.82}; wristL={x:.44,y:.86};
-      elbowR={x:.38,y:.84}; wristR={x:.46,y:.88};
-    }else if(mode==="bandrow"){
-      /* side profile hinged at the hips, elbows pull back and extend */
-      var erw=cyc((t%2.8)/2.8,.08,.36,.60,.92);
-      hipY=.50; shoY=.36; hipX=.56; lean=-.26;
-      kneeL={x:.64,y:.71}; kneeR={x:.66,y:.73};
-      ankL={x:.74,y:.92}; ankR={x:.76,y:.92};
-      elbowL={x:.38+.10*erw,y:.52-.06*erw}; wristL={x:.30+.06*erw,y:.62-.14*erw};
-      elbowR={x:.41+.10*erw,y:.54-.06*erw}; wristR={x:.33+.06*erw,y:.64-.14*erw};
-    }else if(mode==="frog"||mode==="butterfly"){
-      /* seated/kneeling wide knees, gentle bounce of the knees */
-      var ebf=.5+.5*Math.sin(t*Math.PI*2/3.2);
-      hipY=mode==="frog"?.66:.62; shoY=mode==="frog"?.44:.40;
-      kneeL={x:.30,y:.78-.03*ebf}; kneeR={x:.70,y:.78-.03*ebf};
-      ankL={x:.44,y:.90}; ankR={x:.56,y:.90};
-      elbowL={x:.36,y:shoY+.14}; wristL={x:.40,y:shoY+.26};
-      elbowR={x:.64,y:shoY+.14}; wristR={x:.60,y:shoY+.26};
-    }else if(mode==="hip9090"||mode==="russiantwist"){
-      /* seated, knees/shoulders swing side to side together */
-      var esw=Math.sin(t*Math.PI*2/3.6);
-      hipY=.62; shoY=.40; lean=esw*.05;
-      kneeL={x:.42+esw*.10,y:.70}; kneeR={x:.58+esw*.10,y:.70};
-      ankL={x:.40+esw*.13,y:.90}; ankR={x:.60+esw*.13,y:.90};
-      elbowL={x:.36+esw*.06,y:.52}; wristL={x:.46+esw*.10,y:.58};
-      elbowR={x:.64+esw*.06,y:.52}; wristR={x:.54+esw*.10,y:.58};
-    }else if(mode==="pigeon"){
-      /* side profile: front leg folded, back leg long, trunk tall */
-      hipY=.66; shoY=.42; hipX=.52; lean=-.06;
-      kneeL={x:.40,y:.76}; ankL={x:.52,y:.88};
-      kneeR={x:.68,y:.80}; ankR={x:.86,y:.88};
-      elbowL={x:.40,y:.56}; wristL={x:.36,y:.70};
-      elbowR={x:.44,y:.58}; wristR={x:.40,y:.72};
-    }else if(mode==="wallsit"||mode==="sumosquat"){
-      var ews=mode==="wallsit"?.75:cyc((t%3.0)/3.0,.06,.34,.58,.90);
-      hipY=.47+.13*ews; shoY=.27+.11*ews; lean=.05*ews;
-      var wide=mode==="sumosquat"?.10:.03;
-      kneeL={x:.465-wide-.04*ews,y:.69+.05*ews};
-      kneeR={x:.535+wide+.04*ews,y:.69+.05*ews};
-      ankL={x:.47-wide,y:.92}; ankR={x:.53+wide,y:.92};
-      elbowL={x:.36,y:.42+.06*ews}; wristL={x:.40,y:.54};
-      elbowR={x:.64,y:.42+.06*ews}; wristR={x:.60,y:.54};
-    }else if(mode==="sidelunge"){
-      var psl=(t%3.6)/3.6;
-      var sL2=cyc(psl,.02,.20,.34,.48), sR2=cyc(psl,.52,.70,.84,.98);
-      hipY=.47+.06*Math.max(sL2,sR2); shoY=.27+.06*Math.max(sL2,sR2);
-      hipX=.5-.07*sL2+.07*sR2;
-      kneeL={x:hipX-.05-.10*sL2,y:.69+.04*sL2}; ankL={x:.40-.06*sL2,y:.92};
-      kneeR={x:hipX+.05+.10*sR2,y:.69+.04*sR2}; ankR={x:.60+.06*sR2,y:.92};
-      elbowL={x:hipX-.13,y:.43}; wristL={x:hipX-.10,y:.55};
-      elbowR={x:hipX+.13,y:.43}; wristR={x:hipX+.10,y:.55};
-    }else if(mode==="deadbug"||mode==="legraise"){
-      /* lying side-on: legs up, one/both lower and return */
-      var pdl=(t%3.2)/3.2;
-      var dL=cyc(pdl,.02,.20,.34,.48), dR=cyc(pdl,.52,.70,.84,.98);
-      var both=mode==="legraise"?cyc(pdl,.06,.36,.60,.92):null;
-      hipY=.80; shoY=.80; hipX=.52; lean=-.30;
-      kneeL={x:.62,y:.62+.10*(both!=null?both:dL)};
-      kneeR={x:.64,y:.64+.10*(both!=null?both:dR)};
-      ankL={x:.66,y:.48+.34*(both!=null?both:dL)};
-      ankR={x:.68,y:.50+.34*(both!=null?both:dR)};
-      elbowL={x:.38,y:.66}; wristL={x:.36,y:.52};
-      elbowR={x:.40,y:.68}; wristR={x:.38,y:.54};
-    }else if(mode==="climber"){
-      /* plank profile, knees drive alternately toward the chest */
-      var pcl=(t%1.6)/1.6;
-      var cL2=cyc(pcl,.02,.20,.34,.48), cR2=cyc(pcl,.52,.70,.84,.98);
-      hipY=.60; shoY=.56; hipX=.52; lean=.30;
-      kneeL={x:.70-.16*cL2,y:.70-.04*cL2};
-      kneeR={x:.72-.16*cR2,y:.72-.04*cR2};
-      ankL={x:.88-.10*cL2,y:.82-.06*cL2};
-      ankR={x:.90-.10*cR2,y:.84-.06*cR2};
-      elbowL={x:.30,y:.70}; wristL={x:.28,y:.86};
-      elbowR={x:.36,y:.72}; wristR={x:.34,y:.86};
-    }else{
-      /* idle demo already shows the single-leg pose; the foot lowers for the
-         countdown, raises again once the test waits for it, and lowers when
-         the test ends — always through the eased demoLift, never a jump */
-      var dt=demoLastT ? Math.min(.05,(now-demoLastT)/1000) : 0;
-      var target=1;
-      if(phase==="countdown"||phase==="done") target=0;
-      else if(phase==="waiting" && leg && now-leg.waitStart<700) target=0;
-      demoLift += (target-demoLift)*Math.min(1,dt*2.6);
-      if(Math.abs(target-demoLift)<.001) demoLift=target;
-      var e=demoLift*demoLift*(3-2*demoLift); /* smoothstep */
-      sway=(.013*Math.sin(t*1.4)+.006*Math.sin(t*3.1))*e;
-      hipY=.47; shoY=.27; hipX=.5-.015*e+sway; /* weight over the standing foot */
-      kneeL={x:.465+sway*.7,y:.69}; ankL={x:.47,y:.92};
-      /* lifted leg bends at the knee with segment lengths kept: thigh
-         hip(.545,.47)->knee(.69,.64) and shin knee->ankle(.56,.83) match the
-         standing leg's lengths; the sine bow keeps them full mid-transition */
-      kneeR={x:.545+.145*e+Math.sin(e*Math.PI)*.025+sway*.7, y:.69-.05*e};
-      ankR={x:.54+.02*e, y:.92-.09*e};
-      /* left hand rests on the side chair's backrest top; right arm hangs
-         slightly out for balance instead of touching air */
-      elbowL={x:.32,y:.42}; wristL={x:.175,y:.39};
-      elbowR={x:.665+sway,y:.40}; wristR={x:.705+sway,y:.53};
-    }
-    demoLastT=now;
-    lm[0]={x:hipX+lean,y:shoY-.085,visibility:1};
-    lm[11]={x:hipX-.075+lean,y:shoY,visibility:1};
-    lm[12]={x:hipX+.075+lean,y:shoY,visibility:1};
-    lm[13]=Object.assign({visibility:1},elbowL);
-    lm[14]=Object.assign({visibility:1},elbowR);
-    lm[15]=Object.assign({visibility:1},wristL);
-    lm[16]=Object.assign({visibility:1},wristR);
-    lm[23]={x:hipX-.045,y:hipY,visibility:1};
-    lm[24]={x:hipX+.045,y:hipY,visibility:1};
-    lm[25]=Object.assign({visibility:1},kneeL);
-    lm[26]=Object.assign({visibility:1},kneeR);
-    lm[27]=Object.assign({visibility:1},ankL);
-    lm[28]=Object.assign({visibility:1},ankR);
-    lm[31]=Object.assign({visibility:1},toeL||{x:ankL.x-.02,y:ankL.y+.015});
-    lm[32]=Object.assign({visibility:1},toeR||{x:ankR.x+.02,y:ankR.y+.015});
-    if(mode==="backleg"||mode==="wallpush"||mode==="bandrow"){
-      /* profile: shoulders/hips nearly overlap, nose ahead of trunk */
-      lm[11].x=hipX+lean-.018; lm[12].x=hipX+lean+.018;
-      lm[23].x=hipX-.014; lm[24].x=hipX+.014;
-      lm[0].x=hipX+lean+(mode==="wallpush"?.01:.035);
-    }
-    if(mode==="trunkrot"){
-      var rotT2=Math.sin(t*Math.PI*2/6.4);
-      var halfW=.075*(1-.38*Math.abs(rotT2)), cX=hipX+rotT2*.02;
-      lm[11].x=cX-halfW; lm[12].x=cX+halfW;
-      lm[0].x=hipX+rotT2*.055;
-    }
-    if(mode==="neckrot"){
-      lm[0].x=hipX+Math.sin(t*Math.PI*2/6.4)*.045;
-    }
-    return lm;
-  }
-
   /* ---------- camera + MediaPipe ---------- */
   /* fullscreen while the camera is live and the test has not ended:
      framing, countdown and measuring get the whole window; a finished
@@ -3915,7 +3452,7 @@
     displayModeKey="";
     $("streamDiag").textContent="";
     if(source==="sync"){
-      source="none"; landmarks=null; worldLandmarks=null; demoLm=null;
+      source="none"; landmarks=null; worldLandmarks=null;
       layoutStageImage(false); /* drop the pinned rect with the stream */
       drawSkeleton();
     }
@@ -3927,14 +3464,13 @@
     stopPhoneSensor();
     refreshStatus();
   }
-  /* the single entry: camera image + real skeleton, demo in the corner */
+  /* the single entry: camera image + real skeleton overlay */
   function enterSync(){
-    source="sync"; demoStart=performance.now();
+    source="sync";
     /* a fresh entry is framing again, never the previous result:
        a leftover phase "done" would keep syncCamFull out of
        fullscreen for the whole reopened session */
     if(phase==="done") phase="idle";
-    demoLift=0; demoLastT=0; demoLm=null;
     /* a fresh camera entry arms the auto start: walk back, hold still
        in frame, and the countdown begins without touching the phone */
     autoArmed=true; stableMs=0; notFullMs=0; fullAnnounced=false;
@@ -4217,7 +3753,7 @@
   /* ---------- test flow (the open ready item decides the mode) ---------- */
   var MODE_UI={
     chair:{howto:"howtoChair",title:"做法：30 秒反覆站起坐下",unit:"次",clock:"30.0",clockUnit:"剩下秒數",
-      mainK:"站起次數",midK:"平均一次（秒）",sideK:"有用手扶（次）",sitChair:true},
+      mainK:"站起次數",midK:"平均一次（秒）",sideK:"有用手扶（次）"},
     leg:{howto:"howtoLeg",title:"做法：抬起一隻腳站穩",unit:"秒",clock:"0.0",clockUnit:"已站秒數",
       mainK:"站立秒數",midK:"身體晃動",sideK:"站立腳"},
     heel:{howto:"howtoHeel",title:"做法：30 秒反覆提踵（墊腳尖）",unit:"次",clock:"30.0",clockUnit:"剩下秒數",
@@ -4227,7 +3763,7 @@
     tandem:{howto:"howtoTandem",title:"做法：前後腳站穩計時",unit:"秒",clock:"0.0",clockUnit:"已站秒數",
       mainK:"站立秒數",midK:"身體晃動",sideK:"前腳"},
     knee:{howto:"howtoKnee",title:"做法：30 秒坐姿伸膝（左右交替）",unit:"次",clock:"30.0",clockUnit:"剩下秒數",
-      mainK:"伸直總次數",midK:"左腳／右腳次數",sideK:"最大伸直角度",sitChair:true},
+      mainK:"伸直總次數",midK:"左腳／右腳次數",sideK:"最大伸直角度"},
     toe:{howto:"howtoToe",title:"做法：30 秒反覆勾腳尖",unit:"次",clock:"30.0",clockUnit:"剩下秒數",
       mainK:"勾腳尖次數",midK:"平均勾起幅度",sideK:"最高幅度"},
     squat:{howto:"howtoSquat",title:"做法：30 秒扶牆微蹲",unit:"次",clock:"30.0",clockUnit:"剩下秒數",
@@ -4301,7 +3837,7 @@
     curl:{howto:"howtoCurl",title:"做法：左右手各彎舉 30 秒，手肘貼身",unit:"次",clock:"30.0",clockUnit:"這一邊剩下秒數",
       mainK:"彎舉總次數",midK:"左／右次數",sideK:"最彎手肘角度"},
     trunkrot:{howto:"howtoTrunkrot",title:"做法：坐姿抱胸，左右轉身各停 8 秒",unit:"度",clock:"8.0",clockUnit:"這個方向剩下秒數",
-      mainK:"目前方向最大角度",midK:"向左角度",sideK:"向右角度",sitChair:true},
+      mainK:"目前方向最大角度",midK:"向左角度",sideK:"向右角度"},
     neckrot:{howto:"howtoNeckrot",title:"做法：慢慢左右轉頭，各停 8 秒",unit:"度",clock:"8.0",clockUnit:"這個方向剩下秒數",
       mainK:"目前方向最大角度",midK:"向左角度",sideK:"向右角度"},
     grip:{howto:"howtoGrip",title:"做法：握力器左右手各量一次，填公斤數",unit:"公斤",clock:"–",clockUnit:"手動記錄",
@@ -4361,12 +3897,6 @@
     $("mMidK").textContent  = ui.midK;
     $("mSideK").textContent = ui.sideK;
     $("mMain").textContent="–"; $("mMid").textContent="–"; $("mSide").textContent="–";
-    demoStart=performance.now();
-    demoLift=0; demoLastT=0;
-    /* demo backdrop chair matches the item: behind for seated items,
-       beside the model (hand support) for standing items */
-    $("demoChairSit").style.display = ui.sitChair ? "" : "none";
-    $("demoChairSide").style.display = ui.sitChair ? "none" : "";
     /* phone-sensor items: no camera stage, pocket instructions instead */
     var phone=isPhoneMode(), manual=isManualMode();
     var variantBox=$("variantSetup");
@@ -4435,25 +3965,25 @@
       $("stageEmptyText").textContent="";
     }else{
       $("stageEmptyText").textContent=
-        mode==="backleg" ? "這一項要側身對鏡頭：手機靠牆或放桌上，退到約 2–3 公尺外，身體轉 90 度讓鏡頭看到側面，扶好椅子全身入鏡保持不動，會自動倒數 8 秒開始；示範在角落小窗。"
-        : mode==="stepup" ? "低矮穩固踏階（約 10–15 公分）放牆邊，手扶牆或椅背，請有人陪。全身入鏡保持不動，會自動倒數 8 秒開始；示範在角落小窗。"
-        : mode==="obstacle" ? "低矮障礙物放地面，旁邊有家具可扶，請有人陪。全身入鏡保持不動，會自動倒數 8 秒開始；示範在角落小窗。"
-        : mode==="situp"||mode==="pushup"||mode==="plank" ? "先站著全身入鏡保持不動，會自動倒數 8 秒；倒數時側身到墊子上就定位（身體側面對鏡頭），示範在角落小窗。"
-        : mode==="hop"||mode==="verticaljump" ? "地面防滑淨空、頭上方不要有吊燈，退到全身入鏡保持不動，會自動倒數 8 秒開始；兒童請家長陪同，示範在角落小窗。"
-        : mode==="wallpush" ? "這一項要側身對鏡頭：手機放側邊，退到約 2–3 公尺外，面對牆壁雙手撐牆、手臂伸直、身體成一直線，全身入鏡保持不動，會自動倒數 8 秒開始；倒數最後幾秒保持手臂伸直，鏡頭會記住你的伸直基準。示範在角落小窗。"
-        : mode==="trunkrot" ? "先站著全身入鏡保持不動，會自動倒數 8 秒；倒數時坐到穩固椅子前半部、雙腳踩地、雙手交叉抱胸、面向鏡頭坐正，鏡頭會記住你坐正的肩寬基準。示範在角落小窗。"
-        : mode==="shouldermob" ? "頭上方淨空，退到全身入鏡保持不動、雙手垂在身側，會自動倒數 8 秒開始；聽語音左右手依序上舉、外展，做到不痛的範圍。示範在角落小窗。"
-        : mode==="curl" ? "先選好重量（上方選填），拿好水瓶或空手，退到全身入鏡保持不動、雙手垂在身側手肘伸直，會自動倒數 8 秒開始；倒數最後幾秒手臂伸直不動，鏡頭會記住你的伸直基準。示範在角落小窗。"
-        : mode==="neckrot" ? "退到全身入鏡保持不動、肩膀放鬆面向鏡頭，會自動倒數 8 秒開始；聽語音慢慢左右轉頭，肩膀不要跟著轉。示範在角落小窗。"
-        : mode==="shoulderpress" ? "拿好啞鈴或水瓶，退到全身入鏡保持不動、啞鈴停在肩膀高度，會自動倒數 8 秒開始；往上推直再慢慢放回肩膀。示範在角落小窗。"
-        : mode==="lunge" ? "退到全身入鏡保持不動、旁邊有可扶物，會自動倒數 8 秒開始；左右腳交替向前跨、下沉再推回站直。示範在角落小窗。"
-        : mode==="crunch"||mode==="bridge" ? "先站著全身入鏡保持不動，會自動倒數 8 秒；倒數時側身躺到墊子上就定位（身體側面對鏡頭），示範在角落小窗。"
-        : mode==="bandrow" ? "彈力帶固定在前方低處，側身對鏡頭、雙手握帶、髖部微彎背打直，全身入鏡保持不動，會自動倒數 8 秒開始；手肘往後拉再慢慢放回。示範在角落小窗。"
-        : mode==="frog"||mode==="butterfly"||mode==="hip9090"||mode==="russiantwist" ? "在墊子上就定位面對鏡頭、全身入鏡保持不動，會自動倒數 8 秒開始；做到有伸展感就好，不要硬壓。示範在角落小窗。"
-        : mode==="pigeon"||mode==="deadbug"||mode==="legraise"||mode==="climber" ? "先站著全身入鏡保持不動，會自動倒數 8 秒；倒數時側身到墊子上就定位（身體側面對鏡頭），示範在角落小窗。"
-        : mode==="wallsit" ? "背靠牆、雙腳往前，全身入鏡保持不動，會自動倒數 8 秒開始；慢慢下滑停住，膝蓋痛就站高一點。示範在角落小窗。"
-        : mode==="sumosquat"||mode==="sidelunge" ? "退到全身入鏡保持不動、左右留一步空間，會自動倒數 8 秒開始；膝蓋朝腳尖，痛就縮小幅度。示範在角落小窗。"
-        : "手機靠牆或放在桌上，退到約 2–3 公尺外。全身入鏡、保持不動 2 秒，會自動倒數 8 秒開始，倒數時再就定位；示範在角落小窗，跟著做就好。";
+        mode==="backleg" ? "這一項要側身對鏡頭：手機靠牆或放桌上，退到約 2–3 公尺外，身體轉 90 度讓鏡頭看到側面，扶好椅子全身入鏡保持不動，會自動倒數 8 秒開始。"
+        : mode==="stepup" ? "低矮穩固踏階（約 10–15 公分）放牆邊，手扶牆或椅背，請有人陪。全身入鏡保持不動，會自動倒數 8 秒開始。"
+        : mode==="obstacle" ? "低矮障礙物放地面，旁邊有家具可扶，請有人陪。全身入鏡保持不動，會自動倒數 8 秒開始。"
+        : mode==="situp"||mode==="pushup"||mode==="plank" ? "先站著全身入鏡保持不動，會自動倒數 8 秒；倒數時側身到墊子上就定位（身體側面對鏡頭）。"
+        : mode==="hop"||mode==="verticaljump" ? "地面防滑淨空、頭上方不要有吊燈，退到全身入鏡保持不動，會自動倒數 8 秒開始；兒童請家長陪同。"
+        : mode==="wallpush" ? "這一項要側身對鏡頭：手機放側邊，退到約 2–3 公尺外，面對牆壁雙手撐牆、手臂伸直、身體成一直線，全身入鏡保持不動，會自動倒數 8 秒開始；倒數最後幾秒保持手臂伸直，鏡頭會記住你的伸直基準。"
+        : mode==="trunkrot" ? "先站著全身入鏡保持不動，會自動倒數 8 秒；倒數時坐到穩固椅子前半部、雙腳踩地、雙手交叉抱胸、面向鏡頭坐正，鏡頭會記住你坐正的肩寬基準。"
+        : mode==="shouldermob" ? "頭上方淨空，退到全身入鏡保持不動、雙手垂在身側，會自動倒數 8 秒開始；聽語音左右手依序上舉、外展，做到不痛的範圍。"
+        : mode==="curl" ? "先選好重量（上方選填），拿好水瓶或空手，退到全身入鏡保持不動、雙手垂在身側手肘伸直，會自動倒數 8 秒開始；倒數最後幾秒手臂伸直不動，鏡頭會記住你的伸直基準。"
+        : mode==="neckrot" ? "退到全身入鏡保持不動、肩膀放鬆面向鏡頭，會自動倒數 8 秒開始；聽語音慢慢左右轉頭，肩膀不要跟著轉。"
+        : mode==="shoulderpress" ? "拿好啞鈴或水瓶，退到全身入鏡保持不動、啞鈴停在肩膀高度，會自動倒數 8 秒開始；往上推直再慢慢放回肩膀。"
+        : mode==="lunge" ? "退到全身入鏡保持不動、旁邊有可扶物，會自動倒數 8 秒開始；左右腳交替向前跨、下沉再推回站直。"
+        : mode==="crunch"||mode==="bridge" ? "先站著全身入鏡保持不動，會自動倒數 8 秒；倒數時側身躺到墊子上就定位（身體側面對鏡頭）。"
+        : mode==="bandrow" ? "彈力帶固定在前方低處，側身對鏡頭、雙手握帶、髖部微彎背打直，全身入鏡保持不動，會自動倒數 8 秒開始；手肘往後拉再慢慢放回。"
+        : mode==="frog"||mode==="butterfly"||mode==="hip9090"||mode==="russiantwist" ? "在墊子上就定位面對鏡頭、全身入鏡保持不動，會自動倒數 8 秒開始；做到有伸展感就好，不要硬壓。"
+        : mode==="pigeon"||mode==="deadbug"||mode==="legraise"||mode==="climber" ? "先站著全身入鏡保持不動，會自動倒數 8 秒；倒數時側身到墊子上就定位（身體側面對鏡頭）。"
+        : mode==="wallsit" ? "背靠牆、雙腳往前，全身入鏡保持不動，會自動倒數 8 秒開始；慢慢下滑停住，膝蓋痛就站高一點。"
+        : mode==="sumosquat"||mode==="sidelunge" ? "退到全身入鏡保持不動、左右留一步空間，會自動倒數 8 秒開始；膝蓋朝腳尖，痛就縮小幅度。"
+        : "手機靠牆或放在桌上，退到約 2–3 公尺外。全身入鏡、保持不動 2 秒，會自動倒數 8 秒開始，倒數時再就定位。";
     }
     /* a previous item's camera/sensor error must not leak into this one */
     $("camError").style.display="none";
@@ -11747,9 +11277,6 @@
   function loop(now){
     rafId=requestAnimationFrame(loop);
     if(source==="sync"){
-      /* demo animates in the corner window; only camera landmarks feed
-         the analyzer, so the measured record is the real person's */
-      demoLm=demoLandmarks(now);
       rotateTimeoutFallback(now);
       if(pose && !poseBusy && video.readyState>=2){
         poseBusy=true;
