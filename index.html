@@ -644,6 +644,14 @@
   .screen-row .screen-sub{flex:1;color:var(--muted);font-size:15.5px;font-weight:700}
   .screen-row.level-stop{border-color:var(--red);background:var(--red-soft)}
   .screen-row.level-companion{border-color:var(--amber);background:var(--amber-soft)}
+  /* mode extras at the bottom of the age card, below the folded
+     age inputs so the entry stays visible: 安全篩檢 in rehab,
+     體重與活動趨勢 in fitness (syncAgeExtras gates which shows) */
+  .age-bar .screen-row{margin:0;border:0;border-top:1px solid var(--line);
+    border-radius:0;box-shadow:none;padding:16px 20px;background:none}
+  .age-bar .screen-row.level-stop{background:var(--red-soft)}
+  .age-bar .screen-row.level-companion{background:var(--amber-soft)}
+  .age-weight{border-top:1px solid var(--line);padding:18px 20px 20px}
   .today-card{margin:0 0 16px}
   .today-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
   .today-head h2{margin:0}
@@ -815,16 +823,19 @@
     <div class="profile-summary" id="profileSummary" role="status" hidden></div>
     <p class="note" id="ageNote">只填出生年月即可，不用完整生日；不填性別顯示男女範圍。</p>
     </div>
+    <!-- bottom of the age card: 安全篩檢 (rehab home) and
+         體重與活動趨勢 (fitness home) live here, one per mode -->
+    <button type="button" class="screen-row" id="btnScreening">
+      <span>安全篩檢</span>
+      <span class="screen-sub" id="screeningSub">測之前先回答 5 題，確認今天適不適合測</span>
+      <span class="chev" aria-hidden="true">›</span>
+    </button>
+    <section class="age-weight" id="fitWeightCard" aria-label="體重與活動趨勢" hidden></section>
   </section>
 
   <!-- ===== view 1: catalog, pick this session's item ===== -->
   <main id="viewCatalog">
     <section class="catalog" aria-label="肌力與平衡逐項分析">
-      <button type="button" class="screen-row" id="btnScreening">
-        <span>安全篩檢</span>
-        <span class="screen-sub" id="screeningSub">測之前先回答 5 題，確認今天適不適合測</span>
-        <span class="chev" aria-hidden="true">›</span>
-      </button>
       <section class="card today-card" id="todayCard" aria-label="今日練習">
         <div class="today-head">
           <h2>今日練習</h2>
@@ -900,7 +911,6 @@
     <p class="fit-msg" id="fitMsg" role="status" hidden></p>
     <p class="today-warn" id="fitAgeNote" hidden></p>
     <section class="card fit-card" id="fitSessionCard" aria-label="進行中的訓練" hidden></section>
-    <section class="card fit-card" id="fitWeightCard" aria-label="體重與活動趨勢" hidden></section>
     <section class="card today-card" aria-label="今日訓練">
       <div class="today-head">
         <h2>今日訓練</h2>
@@ -11622,6 +11632,7 @@
     $("viewCatalog").hidden=true;
     $("viewFitness").hidden=true;
     $("viewDetail").hidden=false;
+    syncAgeExtras(); /* age-card extras belong to the home views */
     $("viewDetail").scrollIntoView();
     sizeCanvas();
     refreshStatus();
@@ -11667,6 +11678,7 @@
     }
     renderSession();
     renderScreeningHome(); renderToday();
+    syncAgeExtras();
     window.scrollTo(0,0);
   }
   $("btnBackTop").addEventListener("click",function(){ showCatalog(true); });
@@ -12929,6 +12941,18 @@
   }
 
   /* ---------- mode switching ---------- */
+  /* 安全篩檢 and 體重與活動趨勢 sit at the bottom of the shared
+     age card, so gate them by mode and home view: screening only
+     on the rehab home, weight only on the fitness home (and never
+     for child/teen tracks, matching renderWeightCard) */
+  function syncAgeExtras(){
+    $("btnScreening").hidden=
+      !(appMode==="rehab" && !$("viewCatalog").hidden);
+    var trk=currentTrack();
+    $("fitWeightCard").hidden=
+      !(appMode==="fitness" && !$("viewFitness").hidden &&
+        trk!=="child" && trk!=="teen");
+  }
   function showFitness(msg,keepScroll){
     cancelActiveTest(); stopSource(); phase="idle";
     renderDemoMedia(null); /* drop the muscle animation */
@@ -12942,6 +12966,7 @@
     var m=$("fitMsg");
     if(msg){ m.hidden=false; m.textContent=msg; } else m.hidden=true;
     renderFitness();
+    syncAgeExtras();
     if(!keepScroll) window.scrollTo(0,0);
   }
   function applyAppMode(m){
