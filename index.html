@@ -121,6 +121,9 @@
     background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
     padding:16px 18px;min-height:64px;font-size:18px;font-weight:900;color:var(--ink);text-align:left}
   .others-toggle .others-count{flex:1;color:var(--muted);font-size:15.5px;font-weight:700}
+  /* inside a today card the toggle is an inset row, not a second card */
+  .today-card .others-toggle{background:var(--bg);box-shadow:none;border-radius:14px;margin-top:14px}
+  .today-card .list-body .ready-list{box-shadow:none;border-radius:14px}
   /* other items: bottom section inside the folded 為你推薦 block */
   .others-section{margin-top:22px}
   .others-section .others-count{color:var(--muted);font-size:15px;font-weight:700}
@@ -742,7 +745,7 @@
     font-size:17px;font-weight:700;margin:0 0 16px}
   /* 今日訓練 mirrors 今日練習: same today-card head, week dots,
      practice-list rows and check-in pill. Each row is one button
-     into setup — the library below is only for free choice. */
+     into setup — the library at the card bottom is for free choice. */
   .fit-practice-go{display:flex;align-items:center;gap:10px;width:100%}
   .fit-practice-go .fit-practice-main{flex:1;min-width:0}
   .fit-practice-go[disabled]{opacity:.5;cursor:not-allowed}
@@ -829,33 +832,36 @@
         </div>
         <p class="today-warn" id="todayWarn" hidden></p>
         <ul class="practice-list" id="practiceList"></ul>
+        <!-- 為你推薦 folds at the bottom of the 今日練習 card,
+             after the today rows; 其他項目 stays at the very
+             bottom of the expanded recommendation list -->
+        <button type="button" class="others-toggle" id="readyToggle" aria-expanded="false" aria-controls="readyBody">
+          <span id="readyLabel">為你推薦</span>
+          <span class="others-count toggle-hint">點開展開</span>
+          <span class="chev" aria-hidden="true">›</span>
+        </button>
+        <div class="list-body" id="readyBody" hidden>
+          <h3 class="sensor-label" id="cameraLabel">鏡頭量測（16 項）</h3>
+          <p class="sensor-note" id="cameraNote">原地做的動作，手機放桌上拍全身。</p>
+          <div class="ready-list" id="readyList"></div>
+          <h3 class="sensor-label" id="phoneLabel">手機放口袋量測（10 項）</h3>
+          <p class="sensor-note" id="phoneNote">手機放口袋即可，不用開鏡頭；量不到的部分測完手動確認。</p>
+          <div class="ready-list" id="phoneList"></div>
+          <h3 class="sensor-label" id="manualLabel">手動記錄（2 項）</h3>
+          <p class="sensor-note" id="manualNote">由你選填或打卡，紀錄會標示「手動記錄」。</p>
+          <div class="ready-list" id="manualList"></div>
+          <!-- other items live at the bottom of this same folded
+               block: expanding 為你推薦 shows them after the
+               recommended list, folding hides both together -->
+          <div class="others-section">
+            <h3 class="sensor-label">其他項目 <span class="others-count" id="othersCount"></span></h3>
+            <div class="chips" id="catChips" role="group" aria-label="分類"></div>
+            <div class="item-grid" id="itemGrid"></div>
+            <p class="all-open" id="othersNote" hidden></p>
+          </div>
+        </div>
       </section>
       <p class="today-warn" id="guardianBanner" hidden>兒童項目請家長全程在旁邊陪同：先確認地面淨空、防滑，跳躍落地膝蓋微彎；孩子說痛、頭暈或不舒服就停下。兒童的紀錄只存在這支手機，需要家長同意後再使用。</p>
-      <button type="button" class="others-toggle" id="readyToggle" aria-expanded="false" aria-controls="readyBody">
-        <span id="readyLabel">為你推薦</span>
-        <span class="others-count toggle-hint">點開展開</span>
-        <span class="chev" aria-hidden="true">›</span>
-      </button>
-      <div class="list-body" id="readyBody" hidden>
-        <h3 class="sensor-label" id="cameraLabel">鏡頭量測（16 項）</h3>
-        <p class="sensor-note" id="cameraNote">原地做的動作，手機放桌上拍全身。</p>
-        <div class="ready-list" id="readyList"></div>
-        <h3 class="sensor-label" id="phoneLabel">手機放口袋量測（10 項）</h3>
-        <p class="sensor-note" id="phoneNote">手機放口袋即可，不用開鏡頭；量不到的部分測完手動確認。</p>
-        <div class="ready-list" id="phoneList"></div>
-        <h3 class="sensor-label" id="manualLabel">手動記錄（2 項）</h3>
-        <p class="sensor-note" id="manualNote">由你選填或打卡，紀錄會標示「手動記錄」。</p>
-        <div class="ready-list" id="manualList"></div>
-        <!-- other items live at the bottom of this same folded
-             block: expanding 為你推薦 shows them after the
-             recommended list, folding hides both together -->
-        <div class="others-section">
-          <h3 class="sensor-label">其他項目 <span class="others-count" id="othersCount"></span></h3>
-          <div class="chips" id="catChips" role="group" aria-label="分類"></div>
-          <div class="item-grid" id="itemGrid"></div>
-          <p class="all-open" id="othersNote" hidden></p>
-        </div>
-      </div>
       <section class="card session-card" id="sessionCard" aria-label="我的紀錄">
         <h2>我的紀錄</h2>
         <p class="empty" id="recordsEmpty">還沒有紀錄。完成一次量測後，結果會保存在這支手機裡，關閉頁面再打開還在。</p>
@@ -901,18 +907,20 @@
         <span class="week-dots" id="fitWeekDots" aria-label="本週訓練天數"></span>
       </div>
       <div id="fitToday"></div>
+      <!-- 動作庫 folds at the bottom of the 今日訓練 card,
+           after the today exercises -->
+      <button type="button" class="others-toggle" id="fitLibToggle" aria-expanded="false" aria-controls="fitLibBody">
+        <span id="fitLibLabel">動作庫</span>
+        <span class="others-count toggle-hint">點開展開</span>
+        <span class="chev" aria-hidden="true">›</span>
+      </button>
+      <div class="list-body" id="fitLibBody" hidden>
+        <div class="ready-list" id="fitLib"></div>
+      </div>
     </section>
     <!-- setup sits right under 今日訓練: tapping a today exercise
-         lands here directly, never via the library below -->
+         lands here directly, never via the library -->
     <section class="card fit-card" id="fitSetupCard" aria-label="訓練設定" hidden></section>
-    <button type="button" class="others-toggle" id="fitLibToggle" aria-expanded="false" aria-controls="fitLibBody">
-      <span id="fitLibLabel">動作庫</span>
-      <span class="others-count toggle-hint">點開展開</span>
-      <span class="chev" aria-hidden="true">›</span>
-    </button>
-    <div class="list-body" id="fitLibBody" hidden>
-      <div class="ready-list" id="fitLib"></div>
-    </div>
     <section class="card fit-card" aria-label="訓練紀錄">
       <h2>訓練紀錄</h2>
       <!-- weekly volume sits inside the records card, above the
