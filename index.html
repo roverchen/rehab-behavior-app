@@ -646,8 +646,9 @@
   .screen-row.level-companion{border-color:var(--amber);background:var(--amber-soft)}
   /* mode extras at the bottom of the age card, below the folded
      age inputs so the entry stays visible: 安全篩檢 in rehab;
-     in fitness, 訓練設定 (when an exercise is picked, above the
-     trend block so 開始訓練 is reached first) and 體重與活動趨勢
+     in fitness, 訓練設定 (always there to adjust beforehand;
+     tapping an exercise starts set 1 with these values, no
+     confirmation step) above 體重與活動趨勢
      (syncAgeExtras gates which shows) */
   .age-bar .screen-row{margin:0;border:0;border-top:1px solid var(--line);
     border-radius:0;box-shadow:none;padding:16px 20px;background:none}
@@ -655,6 +656,10 @@
   .age-bar .screen-row.level-companion{background:var(--amber-soft)}
   .age-weight,.age-setup{border-top:1px solid var(--line);padding:18px 20px 20px}
   .age-setup{scroll-margin-top:16px}
+  /* standing settings stay compact: two columns even on phones,
+     so 今日訓練 below is not pushed far down the home screen */
+  .age-setup .fit-form{grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:10px}
+  .age-setup .fit-vs{margin:0}
   .today-card{margin:0 0 16px}
   .today-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
   .today-head h2{margin:0}
@@ -756,10 +761,11 @@
     font-size:17px;font-weight:700;margin:0 0 16px}
   /* 今日訓練 mirrors 今日練習: same today-card head, week dots,
      practice-list rows and check-in pill. Each row is one button
-     into setup — the library at the card bottom is for free choice. */
+     straight into set 1 — the library at the card bottom is for
+     free choice, same direct start. */
   .fit-practice-go{display:flex;align-items:center;gap:10px;width:100%}
   .fit-practice-go .fit-practice-main{flex:1;min-width:0}
-  .fit-practice-go[disabled]{opacity:.5;cursor:not-allowed}
+  .fit-practice-go[disabled],.item-row[disabled]{opacity:.5;cursor:not-allowed}
   .fit-practice-go .btn-checkin{display:inline-flex;align-items:center;justify-content:center}
   .btn-checkin.done{background:var(--green-soft);border-color:var(--green);color:var(--green)}
   @media (prefers-reduced-motion:reduce){*{transition:none!important}.age-bar.flash{animation:none;box-shadow:0 0 0 5px var(--amber),var(--shadow)}}
@@ -778,9 +784,9 @@
   </div>
 
   <!-- ===== age: the one place age/track state is stated ===== -->
-  <section class="card age-bar" id="ageBar" aria-label="年齡與同齡對照">
+  <section class="card age-bar" id="ageBar" aria-label="復健評估設定">
     <button type="button" class="age-toggle" id="ageToggle" aria-expanded="false" aria-controls="ageBody">
-      <span class="age-toggle-label">年齡分軌與同齡對照</span>
+      <span class="age-toggle-label" id="ageCardTitle">復健評估設定</span>
       <span class="age-toggle-value" id="ageSummaryValue">尚未設定</span>
       <span class="chev" aria-hidden="true">›</span>
       <span class="age-toggle-sub" id="ageSummarySub">設定後依年齡推薦項目，結果出現同齡對照；未設定先顯示保守版</span>
@@ -827,8 +833,9 @@
     <p class="note" id="ageNote">只填出生年月即可，不用完整生日；不填性別顯示男女範圍。</p>
     </div>
     <!-- bottom of the age card: 安全篩檢 (rehab home); in fitness,
-         訓練設定 (appears when a 今日訓練 / 動作庫 exercise is
-         picked, page scrolls here) above 體重與活動趨勢 -->
+         訓練設定 (standing settings, adjusted beforehand; tapping
+         a 今日訓練 / 動作庫 exercise starts set 1 with them
+         directly) above 體重與活動趨勢 -->
     <button type="button" class="screen-row" id="btnScreening">
       <span>安全篩檢</span>
       <span class="screen-sub" id="screeningSub">測之前先回答 5 題，確認今天適不適合測</span>
@@ -1507,7 +1514,10 @@
   var appMode="rehab";     /* rehab | fitness */
   var fitRecords=[];       /* [{id,ts,exId,name,muscle,weight,sets,volume,rpe}] */
   var fitDraft=null;       /* unfinished session, resumed from 今日訓練 */
-  var fitPrefs={rest:90,tempo:false};
+  /* standing training settings (age card): tapping an exercise
+     starts set 1 with these; weight null = use that exercise's
+     last weight (bodyweight if never done) */
+  var fitPrefs={rest:90,tempo:false,sets:3,method:"camera",weight:null};
   /* weight tracking (adults only in UI): manual kg + optional waist */
   var weightLog=[];        /* [{ts,kg,waist}] newest first */
   var weightGoal=null;     /* kg or null */
@@ -1572,6 +1582,15 @@
              data.fitPrefs.rest>=30 && data.fitPrefs.rest<=180)
             fitPrefs.rest=Math.round(data.fitPrefs.rest);
           fitPrefs.tempo=!!data.fitPrefs.tempo;
+          if(typeof data.fitPrefs.sets==="number" &&
+             data.fitPrefs.sets>=1 && data.fitPrefs.sets<=6)
+            fitPrefs.sets=Math.round(data.fitPrefs.sets);
+          if(data.fitPrefs.method==="camera"||
+             data.fitPrefs.method==="manual")
+            fitPrefs.method=data.fitPrefs.method;
+          if(typeof data.fitPrefs.weight==="number" &&
+             data.fitPrefs.weight>=0 && data.fitPrefs.weight<=300)
+            fitPrefs.weight=Math.round(data.fitPrefs.weight*10)/10;
         }
         if(Array.isArray(data.weightLog))
           weightLog=data.weightLog.filter(function(w){
@@ -12131,7 +12150,6 @@
   }
   function fitWeightLocked(){ return currentTrack()==="child"; }
   var fitSession=null;   /* active session or null */
-  var fitSetupEx=null;   /* exercise open in the setup card */
   var fitRestIv=null, fitTempoIv=null;
 
   function fitVolume(sets){
@@ -12356,6 +12374,7 @@
       note.hidden=false;
       note.textContent="高齡健身：輕重量或徒手、扶穩再做，累了就休息；疼痛、頭暈或胸悶立刻停下。";
     }else note.hidden=true; /* unset age: the age card's hint already says it */
+    renderFitSetup();
     renderFitToday(); renderFitWeek(); renderWeightCard();
     renderFitLib(); renderFitSession(); renderFitHistory();
   }
@@ -12366,8 +12385,9 @@
      same combination (see daily rotation above). Yesterday's
      exercises are skipped, relaxing only when a muscle has no
      other candidate. Either way the list itself is the entry:
-     tapping an exercise (or the start button) opens its setup
-     directly; the library below is only for free choice. */
+     tapping an exercise starts set 1 directly with the standing
+     settings in the age card; the library below is only for
+     free choice. */
   function fitTodayList(doneIds,forDate){
     forDate=forDate||new Date();
     var visible=fitVisibleEx();
@@ -12520,9 +12540,9 @@
         '<span class="btn-checkin'+(isDone?" done":"")+'">'+
         (isDone?"今天已完成 ✓":"開始訓練")+'</span>';
       b.querySelector(".pname").textContent=ex.name;
-      b.querySelector(".pdose").textContent=fitLastText(ex)+"（點進去設定）";
+      b.querySelector(".pdose").textContent=fitLastText(ex);
       b.querySelector(".pwhy").textContent=ex.muscle+"肌群・本週練得較少";
-      b.addEventListener("click",function(){ openFitSetup(ex.id); });
+      b.addEventListener("click",function(){ startFitExercise(ex.id); });
       li.appendChild(b);
       todayList.appendChild(li);
     });
@@ -12595,102 +12615,107 @@
     exs.forEach(function(ex){
       var b=document.createElement("button");
       b.type="button"; b.className="item-row";
-      b.setAttribute("aria-pressed", fitSetupEx===ex.id);
+      b.setAttribute("aria-pressed",
+        !!(fitSession && fitSession.exId===ex.id));
+      b.disabled=!!fitSession;
       b.innerHTML='<span class="row-main"><span class="name"></span>'+
         '<span class="meta"></span></span><span class="arrow" aria-hidden="true">›</span>';
       b.querySelector(".name").textContent=ex.name;
       b.querySelector(".meta").textContent=ex.muscle+"・"+
         (ex.method==="manual"?"手動填次數":"鏡頭計次或手動")+"・"+
         fitLastText(ex)+(fitGoalText(ex)?"｜"+fitGoalText(ex):"");
-      b.addEventListener("click",function(){ openFitSetup(ex.id); });
+      b.addEventListener("click",function(){ startFitExercise(ex.id); });
       list.appendChild(b);
     });
   }
-  /* keep: sets/rest/method/tempo carried over when the exercise
-     is changed inside setup, so swapping never restarts the form */
-  function openFitSetup(exId,keep){
-    var ex=fitExById(exId); if(!ex) return;
-    fitSetupEx=exId;
-    var pb=fitPB(exId), trk=currentTrack();
-    var defWeight=fitWeightLocked()?0:(pb.last?pb.last.weight:0);
-    var defSets=keep?keep.sets:3;
-    var defRest=keep?keep.rest:fitPrefs.rest;
-    var defMethod=keep?keep.method:"camera";
-    var defTempo=keep?keep.tempo:fitPrefs.tempo;
-    var card=$("fitSetupCard");
-    card.hidden=false;
-    card.innerHTML='<h2 id="fitSetupTitle" tabindex="-1">'+
-      escapeHtml(ex.name)+"・訓練設定</h2>"+
-      '<p class="fit-vs">'+escapeHtml(fitLastText(ex))+
-      (fitGoalText(ex)?"<br>"+escapeHtml(fitGoalText(ex)):"")+"</p>"+
+  /* standing training settings in the age card: adjust any time
+     beforehand, every change saves at once; tapping a 今日訓練 /
+     動作庫 exercise then starts set 1 with these values directly,
+     no confirmation step. Weight left blank means that
+     exercise's last weight (bodyweight if never done); a filled
+     weight (0 = bodyweight) is used as-is. The form is built
+     once and left alone by re-renders so typing is never
+     clobbered; it rebuilds only when the child weight lock
+     flips with the age track. */
+  function renderFitSetup(){
+    var card=$("fitSetupCard"), locked=fitWeightLocked();
+    if(card.dataset.built && card.dataset.locked===String(locked)) return;
+    card.dataset.built="1"; card.dataset.locked=String(locked);
+    var trk=currentTrack();
+    card.innerHTML='<h2>訓練設定</h2>'+
+      '<p class="fit-vs">點今日訓練或動作庫的動作，直接用這裡的設定開始第 1 組。</p>'+
       '<div class="fit-form">'+
-      '<div class="field"><label for="fitExSelect">動作（可更換）</label>'+
-      '<select id="fitExSelect">'+fitVisibleEx().map(function(e){
-        return '<option value="'+e.id+'"'+
-          (e.id===ex.id?" selected":"")+">"+escapeHtml(e.name)+
-          "（"+e.muscle+"）</option>";
-      }).join("")+"</select></div>"+
-      '<div class="field"><label for="fitWeight">重量（公斤，徒手填 0）</label>'+
-      '<input id="fitWeight" type="number" inputmode="decimal" min="0" max="300" step="0.5" value="'+
-        defWeight+'"'+(fitWeightLocked()?" disabled":"")+">"+
-      (fitWeightLocked()?'<span class="note">兒童只做徒手，不加重。</span>'
-        :trk==="teen"?'<span class="note">青少年徒手為主，要加請用輕重量。</span>'
-        :trk==="rehab"||trk==="plus"?'<span class="note">輕重量或徒手，扶穩再做。</span>':"")+
+      '<div class="field"><label for="fitWeight">重量（公斤，選填）</label>'+
+      '<input id="fitWeight" type="number" inputmode="decimal" min="0" max="300" step="0.5" '+
+        'placeholder="留空＝上次重量" value="'+
+        (fitPrefs.weight!=null?fitPrefs.weight:"")+'"'+
+        (locked?" disabled":"")+">"+
+      (locked?'<span class="note">兒童只做徒手，不加重。</span>'
+        :trk==="teen"?'<span class="note">徒手為主，加重用輕的；留空＝上次重量，徒手填 0。</span>'
+        :trk==="rehab"||trk==="plus"?'<span class="note">輕重量或徒手，扶穩再做；留空＝上次重量，徒手填 0。</span>'
+        :'<span class="note">留空＝上次重量，徒手填 0。</span>')+
       "</div>"+
       '<div class="field"><label for="fitSets">目標組數</label>'+
       '<select id="fitSets">'+[1,2,3,4,5,6].map(function(n){
-        return '<option value="'+n+'"'+(n===defSets?" selected":"")+">"+n+" 組</option>";
+        return '<option value="'+n+'"'+(n===fitPrefs.sets?" selected":"")+">"+n+" 組</option>";
       }).join("")+"</select></div>"+
       '<div class="field"><label for="fitRest">組間休息（秒）</label>'+
       '<select id="fitRest">'+[30,45,60,90,120,180].map(function(n){
-        return '<option value="'+n+'"'+(n===defRest?" selected":"")+">"+n+" 秒</option>";
+        return '<option value="'+n+'"'+(n===fitPrefs.rest?" selected":"")+">"+n+" 秒</option>";
       }).join("")+"</select></div>"+
       '<div class="field"><label for="fitMethod">計次方式</label>'+
       '<select id="fitMethod">'+
-      (ex.method==="manual"
-        ? '<option value="manual" selected>手動填次數（鏡頭數不到）</option>'
-        : '<option value="camera"'+(defMethod==="camera"?" selected":"")+'>鏡頭自動計次</option>'+
-          '<option value="manual"'+(defMethod==="manual"?" selected":"")+'>手動填'+(ex.timed?"秒數":"次數")+"</option>")+
+      '<option value="camera"'+(fitPrefs.method==="camera"?" selected":"")+'>鏡頭自動計次</option>'+
+      '<option value="manual"'+(fitPrefs.method==="manual"?" selected":"")+'>手動填次數／秒數</option>'+
       "</select></div>"+
       "</div>"+
       '<div class="toggles"><label class="toggle"><input type="checkbox" id="fitTempo"'+
-      (defTempo?" checked":"")+"> 節奏提示（離心 3 秒／向心 1 秒嗶聲）</label></div>"+
-      '<div class="fit-actions"><button type="button" class="btn btn-primary" id="btnFitStart">開始訓練</button>'+
-      '<button type="button" class="btn btn-ghost" id="btnFitSetupCancel">先不練</button></div>'+
-      '<p class="note">鏡頭計次每組最長 60 秒（棒式撐到姿勢垮掉或自己停）；做完一組按「停下來」，次數會帶回來休息倒數。</p>';
-    renderFitToday(); renderFitLib();
-    /* setup lives in the age card above 今日訓練 now: bring it
-       into view when it first appears; swapping the exercise
-       inside setup (keep) stays put */
-    if(!keep) card.scrollIntoView({block:"start"});
-    try{ $(keep?"fitExSelect":"fitSetupTitle").focus({preventScroll:true}); }catch(e){}
-    $("fitExSelect").addEventListener("change",function(){
-      openFitSetup(this.value,{sets:+$("fitSets").value,
-        rest:+$("fitRest").value,method:$("fitMethod").value,
-        tempo:$("fitTempo").checked});
+      (fitPrefs.tempo?" checked":"")+"> 節奏提示（離心 3 秒／向心 1 秒嗶聲）</label></div>";
+    ["fitWeight","fitSets","fitRest","fitMethod","fitTempo"].forEach(function(id){
+      $(id).addEventListener("input",syncFitPrefsFromForm);
+      $(id).addEventListener("change",syncFitPrefsFromForm);
     });
-    $("btnFitSetupCancel").addEventListener("click",function(){
-      card.hidden=true; fitSetupEx=null;
-      renderFitToday(); renderFitLib();
-      /* back to the list the exercise was picked from */
-      $("fitToday").scrollIntoView({block:"start"});
-    });
-    $("btnFitStart").addEventListener("click",function(){
-      unlockVoice();
-      var weight=fitWeightLocked()?0:parseFloat($("fitWeight").value);
-      if(!(weight>=0&&weight<=300)) weight=0;
-      fitPrefs.rest=+$("fitRest").value;
-      fitPrefs.tempo=$("fitTempo").checked;
-      fitSession={exId:ex.id,name:ex.name,muscle:ex.muscle,
-        weight:Math.round(weight*10)/10,targetSets:+$("fitSets").value,
-        rest:fitPrefs.rest,tempo:fitPrefs.tempo,
-        method:$("fitMethod").value,sets:[],phase:"ready",
-        awaitingCamera:false};
-      saveFitDraft(); saveState();
-      card.hidden=true; fitSetupEx=null;
-      renderFitness();
-      $("fitSessionCard").scrollIntoView();
-    });
+  }
+  /* read the form into fitPrefs (also called right before an
+     exercise starts, so a value typed but not yet committed
+     still takes effect) */
+  function syncFitPrefsFromForm(){
+    if(!$("fitSets")) return;
+    var sets=+$("fitSets").value, rest=+$("fitRest").value;
+    if(sets>=1&&sets<=6) fitPrefs.sets=sets;
+    if(rest>=30&&rest<=180) fitPrefs.rest=rest;
+    fitPrefs.method=$("fitMethod").value==="manual"?"manual":"camera";
+    fitPrefs.tempo=$("fitTempo").checked;
+    var w=$("fitWeight").value;
+    if(w===""||w==null) fitPrefs.weight=null;
+    else{
+      var weight=parseFloat(w);
+      fitPrefs.weight=(weight>=0&&weight<=300)
+        ? Math.round(weight*10)/10 : null;
+    }
+    saveState();
+  }
+  /* tap an exercise, start set 1: snapshot the standing settings
+     (later edits in the age card apply to the next exercise, not
+     this session); manual-only exercises stay manual */
+  function startFitExercise(exId){
+    var ex=fitExById(exId); if(!ex||fitSession) return;
+    unlockVoice();
+    syncFitPrefsFromForm();
+    var pb=fitPB(exId);
+    var weight=fitWeightLocked()?0
+      : fitPrefs.weight!=null?fitPrefs.weight
+      : (pb.last?pb.last.weight:0);
+    fitSession={exId:ex.id,name:ex.name,muscle:ex.muscle,
+      weight:Math.round(weight*10)/10,targetSets:fitPrefs.sets,
+      rest:fitPrefs.rest,tempo:fitPrefs.tempo,
+      method:ex.method==="manual"?"manual":fitPrefs.method,
+      sets:[],phase:"ready",awaitingCamera:false};
+    saveFitDraft(); saveState();
+    renderFitness();
+    $("fitSessionCard").scrollIntoView({block:"start"});
+    var head=$("fitSessionTitle");
+    if(head){ try{ head.focus({preventScroll:true}); }catch(e){} }
   }
   function saveFitDraft(){
     if(!fitSession){ fitDraft=null; return; }
@@ -12709,11 +12734,13 @@
     if(!fitSession){ card.hidden=true; card.innerHTML=""; return; }
     var ex=fitExById(fitSession.exId);
     card.hidden=false;
-    var html="<h2>"+escapeHtml(fitSession.name)+"・第 "+
+    var html='<h2 id="fitSessionTitle" tabindex="-1">'+
+      escapeHtml(fitSession.name)+"・第 "+
       Math.min(fitSession.sets.length+1,fitSession.targetSets)+"／"+
       fitSession.targetSets+" 組</h2>"+
       '<p class="fit-vs">'+(fitSession.weight>0?fitSession.weight+" 公斤":"徒手")+
       "・組間休息 "+fitSession.rest+" 秒"+
+      "・"+(fitSession.method==="camera"?"鏡頭計次":"手動填"+(ex&&ex.timed?"秒數":"次數"))+
       (fitSession.tempo?"・節奏提示開":"")+"</p>";
     if(fitSession.sets.length)
       html+='<ul class="fit-setlist">'+fitSession.sets.map(function(x,i){
@@ -12757,7 +12784,7 @@
       }
     }
     html+='<div class="fit-actions">'+
-      '<button type="button" class="btn btn-ghost" id="btnFitAbandon">結束訓練（不儲存）</button></div>';
+      '<button type="button" class="btn btn-ghost" id="btnFitAbandon">返回清單（結束訓練，不儲存）</button></div>';
     card.innerHTML=html;
     wireFitSession(ex);
   }
@@ -12945,16 +12972,24 @@
   /* ---------- mode switching ---------- */
   /* 安全篩檢, 訓練設定 and 體重與活動趨勢 sit at the bottom of
      the shared age card, so gate them by mode and home view:
-     screening only on the rehab home; setup and weight only on
-     the fitness home (setup only while an exercise is picked, so
-     it never leaks into rehab/detail; weight never for child/teen
-     tracks, matching renderWeightCard) */
+     screening only on the rehab home; the standing training
+     settings and weight only on the fitness home (so they never
+     leak into rehab/detail; weight never for child/teen tracks,
+     matching renderWeightCard) */
+  /* the shared age card is named for the mode it is setting up:
+     復健評估設定 in rehab, 健身訓練設定 in fitness */
+  function syncAgeCardTitle(){
+    var title=appMode==="fitness"?"健身訓練設定":"復健評估設定";
+    $("ageCardTitle").textContent=title;
+    $("ageBar").setAttribute("aria-label",title);
+  }
   function syncAgeExtras(){
+    syncAgeCardTitle();
     $("btnScreening").hidden=
       !(appMode==="rehab" && !$("viewCatalog").hidden);
     var trk=currentTrack();
     $("fitSetupCard").hidden=
-      !(appMode==="fitness" && !$("viewFitness").hidden && fitSetupEx);
+      !(appMode==="fitness" && !$("viewFitness").hidden);
     $("fitWeightCard").hidden=
       !(appMode==="fitness" && !$("viewFitness").hidden &&
         trk!=="child" && trk!=="teen");
@@ -12979,6 +13014,7 @@
     appMode=m; saveState();
     $("modeRehab").setAttribute("aria-pressed", m==="rehab");
     $("modeFitness").setAttribute("aria-pressed", m==="fitness");
+    syncAgeCardTitle();
     if(m==="fitness"){
       $("introTitle").textContent="健身訓練";
       $("introSub").innerHTML="記組數、次數與重量，跟上次的自己比；"+
