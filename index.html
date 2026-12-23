@@ -116,12 +116,14 @@
   .item-row .name{font-size:20px;font-weight:900;line-height:1.3}
   .item-row .meta{font-size:15.5px;color:var(--muted);font-weight:700}
   .item-row .arrow{font-size:30px;line-height:1;color:var(--teal);font-weight:900}
-  /* the other 22 stay complete but folded away until asked for */
+  /* folded list title buttons （為你推薦 / 動作庫） */
   .others-toggle{display:flex;align-items:center;gap:10px;width:100%;margin-top:16px;
     background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
     padding:16px 18px;min-height:64px;font-size:18px;font-weight:900;color:var(--ink);text-align:left}
   .others-toggle .others-count{flex:1;color:var(--muted);font-size:15.5px;font-weight:700}
-  .others-body{margin-top:14px}
+  /* other items: bottom section inside the folded 為你推薦 block */
+  .others-section{margin-top:22px}
+  .others-section .others-count{color:var(--muted);font-size:15px;font-weight:700}
   /* recommended / library lists fold behind their title button too,
      so the home screen stays short until the list is asked for */
   .list-body{margin-top:14px}
@@ -692,6 +694,9 @@
     border-radius:12px;padding:12px 6px;font-size:19px;font-weight:900;min-height:56px}
   .mode-switch button[aria-pressed="true"]{background:var(--teal);color:#fff}
   .fit-card{margin:0 0 16px}
+  /* weekly volume block at the top of the 訓練紀錄 card */
+  .fit-week-block{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:6px}
+  .fit-week-block .fit-sub{margin-top:2px}
   .fit-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 6px}
   .fit-stat{background:var(--teal-soft);border-radius:14px;padding:12px 8px;text-align:center}
   .fit-stat .v{font-size:30px;font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums}
@@ -751,7 +756,7 @@
 <body>
 <div class="wrap">
   <header class="intro" id="introHeader">
-    <h1 id="introTitle">選本次要測的項目</h1>
+    <h1 id="introTitle">復健評估</h1>
     <p id="introSub">依年齡推薦適合項目，不適合的隱藏；原地動作<strong>用鏡頭</strong>、走動項目<strong>手機放口袋</strong>、量不到的<strong>手動記錄</strong>。</p>
   </header>
 
@@ -843,16 +848,15 @@
         <h3 class="sensor-label" id="manualLabel">手動記錄（2 項）</h3>
         <p class="sensor-note" id="manualNote">由你選填或打卡，紀錄會標示「手動記錄」。</p>
         <div class="ready-list" id="manualList"></div>
-      </div>
-      <button type="button" class="others-toggle" id="othersToggle" aria-expanded="false" aria-controls="othersBody">
-        <span>其他項目</span>
-        <span class="others-count" id="othersCount"></span>
-        <span class="chev" aria-hidden="true">›</span>
-      </button>
-      <div class="others-body" id="othersBody" hidden>
-        <div class="chips" id="catChips" role="group" aria-label="分類"></div>
-        <div class="item-grid" id="itemGrid"></div>
-        <p class="all-open" id="othersNote" hidden></p>
+        <!-- other items live at the bottom of this same folded
+             block: expanding 為你推薦 shows them after the
+             recommended list, folding hides both together -->
+        <div class="others-section">
+          <h3 class="sensor-label">其他項目 <span class="others-count" id="othersCount"></span></h3>
+          <div class="chips" id="catChips" role="group" aria-label="分類"></div>
+          <div class="item-grid" id="itemGrid"></div>
+          <p class="all-open" id="othersNote" hidden></p>
+        </div>
       </div>
       <section class="card session-card" id="sessionCard" aria-label="我的紀錄">
         <h2>我的紀錄</h2>
@@ -913,12 +917,14 @@
     <div class="list-body" id="fitLibBody" hidden>
       <div class="ready-list" id="fitLib"></div>
     </div>
-    <section class="card fit-card" aria-label="本週訓練統計">
-      <h2>本週訓練量</h2>
-      <div id="fitWeek"></div>
-    </section>
     <section class="card fit-card" aria-label="訓練紀錄">
       <h2>訓練紀錄</h2>
+      <!-- weekly volume sits inside the records card, above the
+           record list, not as its own card above it -->
+      <div class="fit-week-block">
+        <h3 class="fit-sub">本週訓練量</h3>
+        <div id="fitWeek"></div>
+      </div>
       <div id="fitHistory"></div>
       <p class="note">紀錄只存在這支手機，不會上傳。總訓練量＝每組次數×重量加總（徒手重量 0，訓練量以組數與次數看）。</p>
       <div class="records-actions">
@@ -10603,9 +10609,10 @@
   $("btnScreenDone").addEventListener("click",closeScreening);
 
   /* ---------- daily practice loop (assess -> practice -> retest) ----------
-     Picks the three weakest measured items against the same targets
-     their result pages use, fills with starter items when there is no
-     record yet. Doses are conservative supported versions and labelled
+     Picks from the weakest measured items against the same targets
+     their result pages use, rotating daily by date (see
+     pickPractice) and filling from the recommended list when there
+     is no record yet. Doses are conservative supported versions and labelled
      general practice advice, not a personalised prescription. */
   var PRACTICE={
     chair:{dose:"扶椅面慢慢站起坐下 2 組 × 8 次，組間休息 1 分鐘"},
@@ -10781,30 +10788,133 @@
     return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+
            String(d.getDate()).padStart(2,"0");
   }
-  function pickPractice(){
-    var scored=[];
+  /* ---------- daily rotation (今日練習 / 今日訓練) ----------
+     Picks are seeded by the calendar date: the same day always
+     yields the same combination (reload-stable, and checking in
+     today never reshuffles today's list), while the next day
+     rotates. Weakness (rehab) / least-trained muscle (fitness)
+     still decides the pool — the seed only shuffles near-ties, so
+     a clearly weaker item or a clearly neglected muscle stays
+     first. Items done yesterday are skipped unless the pool is
+     too small to fill three slots without them; items done
+     2–6 days ago are deprioritised, and an exact combination
+     already done within the week swaps one pick out, so a
+     week's combinations do not repeat. */
+  function dayNumber(d){
+    d=d||new Date();
+    return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),
+      d.getDate())/864e5);
+  }
+  function dayUnit(seed,key){
+    var h=Math.imul((seed^0x9e3779b9)>>>0,2654435761), s=String(key);
+    for(var i=0;i<s.length;i++)
+      h=Math.imul(h^s.charCodeAt(i),16777619);
+    h^=h>>>16; h=Math.imul(h,2246822519);
+    h^=h>>>13; h=Math.imul(h,3266489917); h^=h>>>16;
+    return (h>>>0)/4294967296;
+  }
+  function daysAgoKey(forDate,n){
+    return todayKey(new Date(forDate.getFullYear(),
+      forDate.getMonth(),forDate.getDate()-n));
+  }
+  /* rehab items done yesterday / 2–6 days ago (recent maps id to
+     days ago, most recent wins), from practice check-ins and
+     measurement records alike */
+  function practiceDoneSets(forDate){
+    var yesterday={}, recent={}, seed=dayNumber(forDate), n;
+    (checkins[daysAgoKey(forDate,1)]||[]).forEach(function(id){
+      yesterday[id]=1; });
+    for(n=6;n>=2;n--)
+      (checkins[daysAgoKey(forDate,n)]||[]).forEach(function(id){
+        recent[id]=n; });
+    records.forEach(function(r){
+      if(!r.ts||!r.itemId) return;
+      var diff=seed-dayNumber(new Date(r.ts));
+      if(diff===1) yesterday[r.itemId]=1;
+      else if(diff>=2&&diff<=6&&
+              (recent[r.itemId]==null||diff<recent[r.itemId]))
+        recent[r.itemId]=diff;
+    });
+    return {yesterday:yesterday,recent:recent};
+  }
+  function pickPractice(forDate){
+    forDate=forDate||new Date();
+    var seed=dayNumber(forDate), done=practiceDoneSets(forDate);
+    var scored=[], scoredIds={};
     Object.keys(PRACTICE).forEach(function(id){
       if(itemVis(id)==="hidden") return;
       var r=latestComparable(id);
-      if(r) scored.push({id:id,ratio:practiceRatio(id,r.num),rec:r});
+      if(!r) return;
+      var ratio=practiceRatio(id,r.num);
+      scoredIds[id]=1;
+      scored.push({id:id,ratio:ratio,rec:r,
+        /* ±0.15 of seeded jitter: near-equal weakness rotates
+           daily, a clearly weaker item keeps its place; done
+           2–6 days ago rests with a decaying penalty */
+        eff:ratio+(dayUnit(seed,"rehab:"+id)-0.5)*0.3+
+            ([0,0,0.4,0.3,0.2,0.12,0.06][done.recent[id]]||0)});
     });
-    scored.sort(function(a,b){ return a.ratio-b.ratio; });
-    var picks=scored.slice(0,3).map(function(x){
+    scored.sort(function(a,b){
+      return a.eff-b.eff||(a.id<b.id?-1:1); });
+    /* fillers rotate through the age-appropriate recommended
+       list instead of a fixed starter three; high-risk items
+       and the therapist-directed band never fill in unmeasured */
+    var fill=VIS[visTrack()].rec.filter(function(id){
+      return PRACTICE[id]&&!scoredIds[id]&&id!=="band"&&
+             HIGH_RISK.indexOf(id)<0;
+    }).map(function(id){
+      return {id:id,key:dayUnit(seed,"starter:"+id)+
+              (done.recent[id]?0.6:0)};
+    }).sort(function(a,b){
+      return a.key-b.key||(a.id<b.id?-1:1); });
+    var ordered=[], queued={};
+    function queue(list,skipYesterday,make){
+      list.forEach(function(x){
+        if(queued[x.id]) return;
+        if(skipYesterday&&done.yesterday[x.id]) return;
+        queued[x.id]=1; ordered.push(make(x));
+      });
+    }
+    function scoredPick(x){
       return {id:x.id,why:"最近量測 "+x.rec.val+
         (x.ratio<1?"，還沒到這一項的目標，先練這個"
                   :"，維持練習把表現穩住")};
-    });
-    (currentTrack()==="child" ? ["hop","longjump","leg"]
-      : currentTrack()==="teen"||currentTrack()==="young"
-        ? ["pushup","deepsquat","plank"]
-        : ["chair","heelraise","leg"]).forEach(function(id){
-      if(picks.length>=3) return;
-      if(picks.some(function(p){ return p.id===id; })) return;
-      picks.push({id:id,why:records.length
+    }
+    function fillPick(x){
+      return {id:x.id,why:records.length
         ?"還沒測過這一項，先從入門練習開始"
-        :"入門練習：還沒有量測紀錄，先從這三項開始"});
-    });
-    return picks.slice(0,3);
+        :"還沒有量測紀錄，先從入門項目開始"};
+    }
+    /* weakest first, then rotating fillers — both skipping
+       yesterday's items; only relax that skip when the pool
+       cannot fill three slots without them */
+    queue(scored,true,scoredPick);
+    queue(fill,true,fillPick);
+    queue(scored,false,scoredPick);
+    queue(fill,false,fillPick);
+    var picks=ordered.slice(0,3);
+    /* if that exact combination was already done 2–6 days ago,
+       swap the last pick for the next candidate so the week
+       does not repeat a combination */
+    var pastCombos=[];
+    for(var n=2;n<=6;n++){
+      var ids=checkins[daysAgoKey(forDate,n)]||[];
+      if(ids.length===3) pastCombos.push(ids.slice().sort().join(","));
+    }
+    function isPast(list){
+      return pastCombos.indexOf(list.map(function(p){
+        return p.id; }).sort().join(","))>=0;
+    }
+    if(picks.length===3&&isPast(picks)){
+      var swapped=false;
+      for(var pass=0;pass<2&&!swapped;pass++)
+        for(var i=3;i<ordered.length;i++){
+          if(pass===0&&done.yesterday[ordered[i].id]) continue;
+          var trial=picks.slice(0,2).concat(ordered[i]);
+          if(!isPast(trial)){ picks=trial; swapped=true; break; }
+        }
+    }
+    return picks;
   }
   function renderToday(){
     var list=$("practiceList"); if(!list) return;
@@ -11508,8 +11618,9 @@
     /* coming back from an item: unfold the list that holds it so the
        highlighted row is visible; a plain mode switch stays folded */
     if(fromItem && activeItem){
-      if(itemVis(activeItem)==="rec") expandList("readyToggle","readyBody");
-      else if(itemVis(activeItem)==="other") expandList("othersToggle","othersBody");
+      /* both lists live in the one folded 為你推薦 block now */
+      if(itemVis(activeItem)==="rec"||itemVis(activeItem)==="other")
+        expandList("readyToggle","readyBody");
     }
     renderSession();
     renderScreeningHome(); renderToday();
@@ -11541,7 +11652,6 @@
   wireToggle("ageToggle","ageBody");
   wireToggle("readyToggle","readyBody");
   wireToggle("fitLibToggle","fitLibBody");
-  wireToggle("othersToggle","othersBody");
   wireToggle("howtoToggle","howtoBody");
 
   /* ---------- main loop ---------- */
@@ -12191,32 +12301,119 @@
     renderFitLib(); renderFitSession(); renderFitHistory();
   }
   /* today's exercises: the user's own plan if they made one, else
-     a recommendation — one exercise each from the three muscle
-     groups trained least this week, rotated daily within the
-     age-visible set. Either way the list itself is the entry:
+     a recommendation — one exercise each from three muscle groups
+     trained least this week, date-seeded so near-tied muscles and
+     same-muscle exercises rotate daily instead of repeating the
+     same combination (see daily rotation above). Yesterday's
+     exercises are skipped, relaxing only when a muscle has no
+     other candidate. Either way the list itself is the entry:
      tapping an exercise (or the start button) opens its setup
      directly; the library below is only for free choice. */
-  function fitTodayList(doneIds){
+  function fitTodayList(doneIds,forDate){
+    forDate=forDate||new Date();
     var visible=fitVisibleEx();
     var planned=fitPlan.map(fitExById).filter(function(ex){
       return ex && visible.indexOf(ex)>=0; });
     if(planned.length) return {exs:planned,planned:true};
-    var monday=fitWeekStart().getTime();
+    var seed=dayNumber(forDate);
+    var monday=fitWeekStart(forDate).getTime();
     var week=fitAggregate(monday,monday+7*864e5);
-    var muscles=["腿","推","拉","核心","髖"].filter(function(m){
-      return visible.some(function(ex){ return ex.muscle===m; });
-    }).sort(function(a,b){ return week.muscle[a]-week.muscle[b]; });
-    var day=Math.floor(new Date().setHours(0,0,0,0)/864e5);
-    var exs=[];
-    muscles.slice(0,3).forEach(function(m,mi){
-      var cands=visible.filter(function(ex){ return ex.muscle===m; });
-      for(var k=0;k<cands.length;k++){
-        var ex=cands[(day+mi+k)%cands.length];
-        if(doneIds.indexOf(ex.id)<0 || k===cands.length-1){
-          exs.push(ex); break;
-        }
+    var yesterday={}, recent={}, yesterdayMuscle={}, recentMuscle={};
+    fitRecords.forEach(function(r){
+      var diff=seed-dayNumber(new Date(r.ts));
+      if(diff===1){ yesterday[r.exId]=1; yesterdayMuscle[r.muscle]=1; }
+      else if(diff>=2&&diff<=6){
+        if(recent[r.exId]==null||diff<recent[r.exId]) recent[r.exId]=diff;
+        if(recentMuscle[r.muscle]==null||diff<recentMuscle[r.muscle])
+          recentMuscle[r.muscle]=diff;
       }
     });
+    /* least-trained first; ±0.8 sets of seeded jitter rotates
+       tied / near-tied muscles daily, a muscle trained several
+       sets more stays out, and yesterday's muscles rest a day
+       when the week boundary would otherwise reset them */
+    var muscles=["腿","推","拉","核心","髖"].filter(function(m){
+      return visible.some(function(ex){ return ex.muscle===m; });
+    }).map(function(m){
+      return {m:m,eff:week.muscle[m]+
+        (dayUnit(seed,"muscle:"+m)-0.5)*1.6+
+        (yesterdayMuscle[m]?0.7:0)+
+        ([0,0,0.45,0.25,0.12,0,0][recentMuscle[m]]||0)};
+    }).sort(function(a,b){
+      return a.eff-b.eff||(a.m<b.m?-1:1);
+    }).map(function(x){ return x.m; });
+    var exs=[], picked={}, usedMuscle={};
+    function pickFrom(m,skipYesterday,skipToday,allowReuse){
+      if(usedMuscle[m]&&!allowReuse) return false;
+      var cands=visible.filter(function(ex){
+        return ex.muscle===m&&!picked[ex.id]&&
+          !(skipYesterday&&yesterday[ex.id])&&
+          !(skipToday&&doneIds.indexOf(ex.id)>=0);
+      }).map(function(ex){
+        return {ex:ex,key:dayUnit(seed,"fit:"+ex.id)*1.4+
+                ([0,0,0.6,0.45,0.3,0.18,0.09][recent[ex.id]]||0)};
+      }).sort(function(a,b){
+        return a.key-b.key||(a.ex.id<b.ex.id?-1:1); });
+      if(!cands.length) return false;
+      picked[cands[0].ex.id]=1; usedMuscle[m]=1;
+      exs.push(cands[0].ex);
+      return true;
+    }
+    /* walk muscles in priority order, skipping any whose only
+       candidates were done yesterday / today; relax those skips
+       (then muscle diversity) only when fewer than three
+       exercises could be filled */
+    muscles.forEach(function(m){
+      if(exs.length<3) pickFrom(m,true,true,false);
+    });
+    muscles.forEach(function(m){
+      if(exs.length<3) pickFrom(m,false,true,false);
+    });
+    muscles.forEach(function(m){
+      if(exs.length<3) pickFrom(m,false,false,false);
+    });
+    muscles.forEach(function(m){
+      if(exs.length<3) pickFrom(m,false,false,true);
+    });
+    exs=exs.slice(0,3);
+    /* same anti-repeat swap as rehab: an exact combination done
+       2–6 days ago trades one exercise for the next best
+       alternative, keeping yesterday avoidance and muscle
+       diversity ahead of the swap */
+    var byDay={};
+    fitRecords.forEach(function(r){
+      var diff=seed-dayNumber(new Date(r.ts));
+      if(diff>=2&&diff<=6){
+        var k=seed-diff;
+        byDay[k]=byDay[k]||{}; byDay[k][r.exId]=1;
+      }
+    });
+    var pastFit=Object.keys(byDay).map(function(k){
+      return Object.keys(byDay[k]).sort().join(","); })
+      .filter(function(c){ return c.split(",").length===3; });
+    function fitIsPast(list){
+      return pastFit.indexOf(list.map(function(e){
+        return e.id; }).sort().join(","))>=0;
+    }
+    if(exs.length===3&&fitIsPast(exs)){
+      var trials=[];
+      for(var pos=2;pos>=0;pos--)
+        visible.forEach(function(ex){
+          if(picked[ex.id]) return;
+          var trial=exs.slice(); trial[pos]=ex;
+          var mus={}; trial.forEach(function(e){ mus[e.muscle]=1; });
+          trials.push({trial:trial,score:
+            (yesterday[ex.id]||doneIds.indexOf(ex.id)>=0?100:0)+
+            (Object.keys(mus).length<3?50:0)+
+            (ex.muscle!==exs[pos].muscle?10:0)+
+            dayUnit(seed,"fit:"+ex.id)});
+        });
+      trials.sort(function(a,b){ return a.score-b.score; });
+      for(var ti=0;ti<trials.length;ti++)
+        if(!fitIsPast(trials[ti].trial)){
+          exs=trials[ti].trial; break;
+        }
+    }
     return {exs:exs,planned:false};
   }
   function renderFitToday(){
@@ -12723,7 +12920,7 @@
         "鏡頭自動計次或手動填，組間休息語音提醒。";
       showFitness();
     }else{
-      $("introTitle").textContent="選本次要測的項目";
+      $("introTitle").textContent="復健評估";
       $("introSub").innerHTML="依年齡推薦適合項目，不適合的隱藏；原地動作"+
         "<strong>用鏡頭</strong>、走動項目<strong>手機放口袋</strong>、"+
         "量不到的<strong>手動記錄</strong>。";
