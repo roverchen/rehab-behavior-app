@@ -575,16 +575,11 @@
   .records-actions .btn{flex:1;min-width:200px}
   .btn-export{background:var(--teal);color:#fff}
   .btn-export:active{background:var(--teal-2)}
-  .btn-clear{background:transparent;color:var(--red);border:2.5px solid var(--red)}
-  .btn-clear-yes{background:var(--red);color:#fff}
-  @media (prefers-color-scheme:dark){.btn-clear-yes{color:#2a0f0d}}
   .export-hint{margin:12px 0 0;background:var(--amber-soft);border-radius:14px;
     padding:12px 16px;font-size:17px;font-weight:700}
   .export-hint.ok{background:var(--green-soft)}
   .storage-warn{background:var(--amber-soft);border-radius:14px;padding:12px 16px;
     font-size:16.5px;font-weight:700;color:var(--ink)}
-  .clear-confirm{margin-top:14px;background:var(--red-soft);border-radius:16px;padding:16px 18px}
-  .clear-confirm p{margin:0;font-size:18px}
   .privacy-row{display:flex;align-items:center;gap:10px;width:100%;margin-top:16px;
     background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
     padding:16px 18px;min-height:64px;font-size:18px;font-weight:900;color:var(--ink);text-align:left}
@@ -902,16 +897,8 @@
         <p class="note storage-warn" id="storageWarn" hidden>這支手機的瀏覽器目前不允許保存（例如無痕模式）：紀錄和年齡設定只會保留到關閉這個頁面為止，關掉就清除。想跨天保存，請用一般模式開啟。</p>
         <div class="records-actions">
           <button type="button" class="btn btn-export" id="btnExport">匯出報告（PDF）</button>
-          <button type="button" class="btn btn-clear" id="btnClearRecords">清除全部紀錄</button>
         </div>
         <p class="export-hint" id="exportHint" role="status" hidden></p>
-        <div class="clear-confirm" id="clearConfirm" hidden>
-          <p><strong>確定要清除嗎？</strong>全部量測紀錄、健身訓練與體重紀錄、年齡設定、安全篩檢答案、練習打卡和步行目標／打卡會一起歸零，清除後無法復原。</p>
-          <div class="records-actions">
-            <button type="button" class="btn btn-clear-yes" id="btnClearYes">確定清除</button>
-            <button type="button" class="btn btn-ghost" id="btnClearNo">取消</button>
-          </div>
-        </div>
       </section>
       <div class="pwa-hint" id="pwaHint" hidden>
         <p>把這個頁面加入主畫面，下次不用記網址：iPhone 用 Safari 開啟後，點「分享」→「加入主畫面」；Android 用 Chrome 選單「安裝應用程式」。</p>
@@ -1395,14 +1382,14 @@
       <div class="privacy-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="7" y="2.8" width="10" height="18.4" rx="2.2"/><path d="M10.8 18.4h2.4"/></svg></div>
       <div>
         <h3>紀錄只存在這支手機</h3>
-        <p>量測紀錄和出生年月保存在這支手機的瀏覽器裡，不會傳到任何伺服器。想刪掉時，首頁「我的紀錄」裡有「清除全部紀錄」。</p>
+        <p>量測紀錄和出生年月保存在這支手機的瀏覽器裡，不會傳到任何伺服器。紀錄只存在這支手機；健身訓練與體重紀錄可在各自的紀錄列表裡個別刪除。</p>
       </div>
     </section>
     <section class="privacy-point">
       <div class="privacy-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.6-3.4 2.8-5 5.5-5s4.9 1.6 5.5 5"/><circle cx="17.5" cy="9.5" r="2.4"/><path d="M16 15.2c2.3.2 4 1.7 4.5 4.3"/></svg></div>
       <div>
         <h3>兒童使用需家長同意與陪同</h3>
-        <p>6–12 歲兒童的項目請家長同意後、全程在旁邊陪同使用。兒童的年齡與量測紀錄同樣只存在這支手機，不上傳、不建立帳號；想刪掉一樣用首頁「清除全部紀錄」。</p>
+        <p>6–12 歲兒童的項目請家長同意後、全程在旁邊陪同使用。兒童的年齡與量測紀錄同樣只存在這支手機，不上傳、不建立帳號。</p>
       </div>
     </section>
     <p class="storage-warn" id="privacyStorageWarn" hidden>這支手機的瀏覽器目前不允許保存（例如無痕模式）：這頁下次開啟還會出現，紀錄也只保留到關閉頁面為止。想跨天保存，請用一般模式開啟。</p>
@@ -11702,39 +11689,6 @@
     document.body.classList.remove("printing-report");
     document.body.style.overflow="";
     (appMode==="fitness"?$("btnFitExport"):$("btnExport")).focus();
-  });
-  $("btnClearRecords").addEventListener("click",function(){
-    if(!records.length && !hasAgeProfile() && !$("selSex").value &&
-       !screening && !Object.keys(checkins).length &&
-       !fitRecords.length && !weightLog.length){
-      showExportHint("目前沒有紀錄、年齡設定和篩檢／打卡資料，不用清除。");
-      return;
-    }
-    showExportHint("");
-    $("clearConfirm").hidden=false;
-    $("btnClearYes").focus();
-  });
-  $("btnClearNo").addEventListener("click",function(){
-    $("clearConfirm").hidden=true;
-    $("btnClearRecords").focus();
-  });
-  $("btnClearYes").addEventListener("click",function(){
-    records=[]; lastRecordTs=0; lastResultKind=null; lastTrend=null;
-    companionUnlocked={};
-    fitRecords=[]; fitDraft=null; fitSession=null;
-    weightLog=[]; weightGoal=null;
-    screening=null; checkins={}; walkGoal=20; walkLog={};
-    manualDraft={}; lastManualResult=null;
-    $("selBirthYear").value=""; $("selBirthMonth").value="";
-    $("selAgeRange").value=""; $("selSex").value="";
-    setAgeMode("birth"); /* renderProfile inside saves the cleared state */
-    $("clearConfirm").hidden=true;
-    renderSession(); renderItemHistory();
-    renderReady(); renderChips(); renderItems();
-    renderScreeningHome(); renderToday();
-    if(typeof renderFitness==="function") renderFitness();
-    showExportHint("已清除全部紀錄（含健身訓練與體重）、年齡設定、篩檢答案、練習打卡和步行目標。");
-    $("btnClearRecords").focus();
   });
 
 
