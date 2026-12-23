@@ -122,6 +122,9 @@
     padding:16px 18px;min-height:64px;font-size:18px;font-weight:900;color:var(--ink);text-align:left}
   .others-toggle .others-count{flex:1;color:var(--muted);font-size:15.5px;font-weight:700}
   .others-body{margin-top:14px}
+  /* recommended / library lists fold behind their title button too,
+     so the home screen stays short until the list is asked for */
+  .list-body{margin-top:14px}
   .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
   .chip{border:2px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;
     padding:9px 18px;font-size:17px;font-weight:700;min-height:50px}
@@ -825,16 +828,22 @@
         <ul class="practice-list" id="practiceList"></ul>
       </section>
       <p class="today-warn" id="guardianBanner" hidden>兒童項目請家長全程在旁邊陪同：先確認地面淨空、防滑，跳躍落地膝蓋微彎；孩子說痛、頭暈或不舒服就停下。兒童的紀錄只存在這支手機，需要家長同意後再使用。</p>
-      <h2 class="section-label" id="readyLabel">為你推薦</h2>
-      <h3 class="sensor-label" id="cameraLabel">鏡頭量測（16 項）</h3>
-      <p class="sensor-note" id="cameraNote">原地做的動作，手機放桌上拍全身。</p>
-      <div class="ready-list" id="readyList"></div>
-      <h3 class="sensor-label" id="phoneLabel">手機放口袋量測（10 項）</h3>
-      <p class="sensor-note" id="phoneNote">手機放口袋即可，不用開鏡頭；量不到的部分測完手動確認。</p>
-      <div class="ready-list" id="phoneList"></div>
-      <h3 class="sensor-label" id="manualLabel">手動記錄（2 項）</h3>
-      <p class="sensor-note" id="manualNote">由你選填或打卡，紀錄會標示「手動記錄」。</p>
-      <div class="ready-list" id="manualList"></div>
+      <button type="button" class="others-toggle" id="readyToggle" aria-expanded="false" aria-controls="readyBody">
+        <span id="readyLabel">為你推薦</span>
+        <span class="others-count toggle-hint">點開展開</span>
+        <span class="chev" aria-hidden="true">›</span>
+      </button>
+      <div class="list-body" id="readyBody" hidden>
+        <h3 class="sensor-label" id="cameraLabel">鏡頭量測（16 項）</h3>
+        <p class="sensor-note" id="cameraNote">原地做的動作，手機放桌上拍全身。</p>
+        <div class="ready-list" id="readyList"></div>
+        <h3 class="sensor-label" id="phoneLabel">手機放口袋量測（10 項）</h3>
+        <p class="sensor-note" id="phoneNote">手機放口袋即可，不用開鏡頭；量不到的部分測完手動確認。</p>
+        <div class="ready-list" id="phoneList"></div>
+        <h3 class="sensor-label" id="manualLabel">手動記錄（2 項）</h3>
+        <p class="sensor-note" id="manualNote">由你選填或打卡，紀錄會標示「手動記錄」。</p>
+        <div class="ready-list" id="manualList"></div>
+      </div>
       <button type="button" class="others-toggle" id="othersToggle" aria-expanded="false" aria-controls="othersBody">
         <span>其他項目</span>
         <span class="others-count" id="othersCount"></span>
@@ -896,8 +905,14 @@
     <!-- setup sits right under 今日訓練: tapping a today exercise
          lands here directly, never via the library below -->
     <section class="card fit-card" id="fitSetupCard" aria-label="訓練設定" hidden></section>
-    <h2 class="section-label" id="fitLibLabel">動作庫</h2>
-    <div class="ready-list" id="fitLib"></div>
+    <button type="button" class="others-toggle" id="fitLibToggle" aria-expanded="false" aria-controls="fitLibBody">
+      <span id="fitLibLabel">動作庫</span>
+      <span class="others-count toggle-hint">點開展開</span>
+      <span class="chev" aria-hidden="true">›</span>
+    </button>
+    <div class="list-body" id="fitLibBody" hidden>
+      <div class="ready-list" id="fitLib"></div>
+    </div>
     <section class="card fit-card" aria-label="本週訓練統計">
       <h2>本週訓練量</h2>
       <div id="fitWeek"></div>
@@ -11458,7 +11473,15 @@
     sizeCanvas();
     refreshStatus();
   }
-  function showCatalog(){
+  /* open a folded list from code (returning to the list item just
+     tested) without toggling it shut if it is already open */
+  function expandList(btnId,bodyId){
+    $(bodyId).hidden=false;
+    $(btnId).setAttribute("aria-expanded","true");
+    var hint=$(btnId).querySelector(".toggle-hint");
+    if(hint) hint.textContent="點按收合";
+  }
+  function showCatalog(fromItem){
     /* leaving a fitness camera set mid-way: back to the session,
        the unfinished set is not counted */
     if(typeof fitSession!=="undefined" && fitSession &&
@@ -11482,21 +11505,29 @@
     document.body.classList.remove("has-bottom-bar");
     renderReady();         /* keep the just-tested item highlighted */
     renderItems();
+    /* coming back from an item: unfold the list that holds it so the
+       highlighted row is visible; a plain mode switch stays folded */
+    if(fromItem && activeItem){
+      if(itemVis(activeItem)==="rec") expandList("readyToggle","readyBody");
+      else if(itemVis(activeItem)==="other") expandList("othersToggle","othersBody");
+    }
     renderSession();
     renderScreeningHome(); renderToday();
     window.scrollTo(0,0);
   }
-  $("btnBackTop").addEventListener("click",showCatalog);
-  $("btnBackBottom").addEventListener("click",showCatalog);
-  $("btnBackBar").addEventListener("click",showCatalog);
+  $("btnBackTop").addEventListener("click",function(){ showCatalog(true); });
+  $("btnBackBottom").addEventListener("click",function(){ showCatalog(true); });
+  $("btnBackBar").addEventListener("click",function(){ showCatalog(true); });
   /* fullscreen 離開: same exit as 回清單 — cancels any running test
      without a partial record and turns the camera off */
-  $("btnStageExit").addEventListener("click",showCatalog);
+  $("btnStageExit").addEventListener("click",function(){ showCatalog(true); });
   function wireToggle(btnId, bodyId){
     $(btnId).addEventListener("click",function(){
       var body=$(bodyId), open=body.hidden;
       body.hidden=!open;
       $(btnId).setAttribute("aria-expanded", open);
+      var hint=$(btnId).querySelector(".toggle-hint");
+      if(hint) hint.textContent=open?"點按收合":"點開展開";
       /* muscle animation exists only while the how-to is expanded */
       if(btnId==="howtoToggle") syncDemoMedia();
       /* the how-to opens below the fixed bottom bar: bring it into view */
@@ -11508,6 +11539,8 @@
     });
   }
   wireToggle("ageToggle","ageBody");
+  wireToggle("readyToggle","readyBody");
+  wireToggle("fitLibToggle","fitLibBody");
   wireToggle("othersToggle","othersBody");
   wireToggle("howtoToggle","howtoBody");
 
