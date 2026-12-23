@@ -734,14 +734,14 @@
   .fit-hist .detail{color:var(--muted);font-size:16px;font-weight:700;margin-top:2px}
   .fit-msg{background:var(--green-soft);border-radius:14px;padding:12px 16px;
     font-size:17px;font-weight:700;margin:0 0 16px}
-  /* today list: each recommended/planned exercise is itself the
-     button into setup — the library below is only for free choice */
-  .btn-today-start{width:100%;margin-top:6px}
-  .fit-today-list{border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-top:10px}
-  .fit-today-list .item-row{padding:12px 16px;min-height:64px}
-  .fit-today-list .item-row[disabled]{opacity:.5;cursor:not-allowed}
-  .fit-today-done{flex:none;background:var(--green-soft);color:var(--green);
-    border-radius:999px;padding:2px 12px;font-size:14px;font-weight:900}
+  /* 今日訓練 mirrors 今日練習: same today-card head, week dots,
+     practice-list rows and check-in pill. Each row is one button
+     into setup — the library below is only for free choice. */
+  .fit-practice-go{display:flex;align-items:center;gap:10px;width:100%}
+  .fit-practice-go .fit-practice-main{flex:1;min-width:0}
+  .fit-practice-go[disabled]{opacity:.5;cursor:not-allowed}
+  .fit-practice-go .btn-checkin{display:inline-flex;align-items:center;justify-content:center}
+  .btn-checkin.done{background:var(--green-soft);border-color:var(--green);color:var(--green)}
   @media (prefers-reduced-motion:reduce){*{transition:none!important}.age-bar.flash{animation:none;box-shadow:0 0 0 5px var(--amber),var(--shadow)}}
 </style>
 </head>
@@ -883,8 +883,12 @@
     <p class="fit-msg" id="fitMsg" role="status" hidden></p>
     <p class="today-warn" id="fitAgeNote" hidden></p>
     <section class="card fit-card" id="fitSessionCard" aria-label="進行中的訓練" hidden></section>
-    <section class="card fit-card" aria-label="今日訓練">
-      <h2>今日訓練</h2>
+    <section class="card fit-card" id="fitWeightCard" aria-label="體重與活動趨勢" hidden></section>
+    <section class="card today-card" aria-label="今日訓練">
+      <div class="today-head">
+        <h2>今日訓練</h2>
+        <span class="week-dots" id="fitWeekDots" aria-label="本週訓練天數"></span>
+      </div>
       <div id="fitToday"></div>
       <p class="fit-sub">想自己排今日清單？點選加入／移除（選填）</p>
       <div class="fit-plan" id="fitPlan"></div>
@@ -892,13 +896,12 @@
     <!-- setup sits right under 今日訓練: tapping a today exercise
          lands here directly, never via the library below -->
     <section class="card fit-card" id="fitSetupCard" aria-label="訓練設定" hidden></section>
+    <h2 class="section-label" id="fitLibLabel">動作庫</h2>
+    <div class="ready-list" id="fitLib"></div>
     <section class="card fit-card" aria-label="本週訓練統計">
       <h2>本週訓練量</h2>
       <div id="fitWeek"></div>
     </section>
-    <section class="card fit-card" id="fitWeightCard" aria-label="體重與活動趨勢" hidden></section>
-    <h2 class="section-label" id="fitLibLabel">動作庫</h2>
-    <div class="ready-list" id="fitLib"></div>
     <section class="card fit-card" aria-label="訓練紀錄">
       <h2>訓練紀錄</h2>
       <div id="fitHistory"></div>
@@ -12185,6 +12188,23 @@
   }
   function renderFitToday(){
     var box=$("fitToday"), html="";
+    /* week dots, Monday first — same head as 今日練習 */
+    var now=new Date(), dow=(now.getDay()+6)%7;
+    var monday=new Date(now.getFullYear(),now.getMonth(),now.getDate()-dow);
+    var dots="", doneDays=0;
+    ["一","二","三","四","五","六","日"].forEach(function(label,i){
+      var from=new Date(monday.getFullYear(),monday.getMonth(),
+        monday.getDate()+i).getTime();
+      var to=new Date(monday.getFullYear(),monday.getMonth(),
+        monday.getDate()+i+1).getTime();
+      var done=fitRecords.some(function(r){
+        return r.ts>=from && r.ts<to; });
+      if(done) doneDays++;
+      dots+='<span class="'+(done?"done":"")+(i===dow?" today":"")+'">'+
+        label+"</span>";
+    });
+    $("fitWeekDots").innerHTML=dots+
+      '<span class="week-count">本週 '+doneDays+' 天</span>';
     if(fitDraft && !fitSession){
       var ex=fitExById(fitDraft.exId);
       if(ex) html+='<p class="fit-vs">上次未完成的訓練：<strong>'+
@@ -12195,48 +12215,31 @@
         '<button type="button" class="btn btn-ghost" id="btnFitDropDraft">放棄未完成</button></div>';
     }
     var today0=new Date(); today0.setHours(0,0,0,0);
-    var doneToday=fitRecords.filter(function(r){ return r.ts>=today0.getTime(); });
-    if(doneToday.length)
-      html+='<p class="fit-vs">今天已完成：'+doneToday.map(function(r){
-        return escapeHtml(r.name)+" "+r.sets.length+" 組"; }).join("、")+"。</p>";
-    var doneIds=doneToday.map(function(r){ return r.exId; });
+    var doneIds=fitRecords.filter(function(r){
+      return r.ts>=today0.getTime(); }).map(function(r){ return r.exId; });
     var today=fitTodayList(doneIds);
-    var next=null;
-    today.exs.forEach(function(ex){
-      if(!next && doneIds.indexOf(ex.id)<0) next=ex; });
-    var allDone=!next && today.exs.length>0;
-    if(allDone) next=today.exs[0];
-    if(next && !fitSession && !fitDraft)
-      html+='<button type="button" class="btn btn-primary btn-today-start" '+
-        'id="btnFitTodayStart">'+(allDone?"今日清單都完成了，再練一次：":"開始今日訓練：")+
-        escapeHtml(next.name)+'</button>';
-    else if(fitSession)
-      html+='<p class="fit-vs">目前訓練進行中，先完成或結束它，再開始下一個動作。</p>';
-    html+='<p class="fit-vs">'+(today.planned
-      ? "你的今日清單：點任一動作直接進訓練設定（重量／組數／休息），不用再去動作庫選。"
-      : "今日建議依本週較少練的肌群排：點任一動作直接進訓練設定（重量／組數／休息）；"+
-        "想換動作可在設定區更換，或從下方動作庫自由選。")+'</p>'+
-      '<div class="fit-today-list" id="fitTodayList"></div>';
+    if(fitSession)
+      html+='<p class="today-warn">目前訓練進行中，先完成或結束它，再開始下一個動作。</p>';
+    html+='<ul class="practice-list" id="fitTodayList"></ul>';
     box.innerHTML=html;
     var todayList=$("fitTodayList");
     today.exs.forEach(function(ex){
+      var isDone=doneIds.indexOf(ex.id)>=0;
+      var li=document.createElement("li");
       var b=document.createElement("button");
-      b.type="button"; b.className="item-row";
+      b.type="button"; b.className="practice-go fit-practice-go";
       b.disabled=!!fitSession;
-      b.setAttribute("aria-pressed", fitSetupEx===ex.id);
-      b.innerHTML='<span class="row-main"><span class="name"></span>'+
-        '<span class="meta"></span></span>'+
-        (doneIds.indexOf(ex.id)>=0
-          ? '<span class="fit-today-done">今天已完成</span>' : "")+
-        '<span class="arrow" aria-hidden="true">›</span>';
-      b.querySelector(".name").textContent=ex.name;
-      b.querySelector(".meta").textContent=ex.muscle+"・"+fitLastText(ex);
+      b.innerHTML='<span class="fit-practice-main"><span class="pname"></span>'+
+        '<span class="pdose"></span><span class="pwhy"></span></span>'+
+        '<span class="btn-checkin'+(isDone?" done":"")+'">'+
+        (isDone?"今天已完成 ✓":"開始訓練")+'</span>';
+      b.querySelector(".pname").textContent=ex.name;
+      b.querySelector(".pdose").textContent=fitLastText(ex)+"（點進去設定）";
+      b.querySelector(".pwhy").textContent=ex.muscle+"肌群・"+
+        (today.planned?"你的今日清單":"本週練得較少");
       b.addEventListener("click",function(){ openFitSetup(ex.id); });
-      todayList.appendChild(b);
-    });
-    var todayStart=$("btnFitTodayStart");
-    if(todayStart) todayStart.addEventListener("click",function(){
-      openFitSetup(next.id);
+      li.appendChild(b);
+      todayList.appendChild(li);
     });
     var resume=$("btnFitResume");
     if(resume) resume.addEventListener("click",function(){
