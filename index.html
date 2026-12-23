@@ -712,10 +712,6 @@
   .fit-bar>div{height:100%;background:var(--teal-2);border-radius:999px;min-width:0}
   .fit-bar-row .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
   .fit-sub{font-size:16px;font-weight:900;margin:14px 0 2px;color:var(--teal)}
-  .fit-plan{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
-  .fit-plan button{border:2px solid var(--line);background:var(--panel);color:var(--ink);
-    border-radius:999px;padding:9px 16px;font-size:16.5px;font-weight:700;min-height:50px}
-  .fit-plan button[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#fff}
   .fit-form{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin-top:12px}
   @media (max-width:560px){.fit-form{grid-template-columns:1fr}}
   .fit-form .field{flex-direction:column;align-items:stretch;gap:5px;min-width:0}
@@ -905,8 +901,6 @@
         <span class="week-dots" id="fitWeekDots" aria-label="本週訓練天數"></span>
       </div>
       <div id="fitToday"></div>
-      <p class="fit-sub">想自己排今日清單？點選加入／移除（選填）</p>
-      <div class="fit-plan" id="fitPlan"></div>
     </section>
     <!-- setup sits right under 今日訓練: tapping a today exercise
          lands here directly, never via the library below -->
@@ -1493,7 +1487,6 @@
   var appMode="rehab";     /* rehab | fitness */
   var fitRecords=[];       /* [{id,ts,exId,name,muscle,weight,sets,volume,rpe}] */
   var fitDraft=null;       /* unfinished session, resumed from 今日訓練 */
-  var fitPlan=[];          /* today's self-picked exercise ids */
   var fitPrefs={rest:90,tempo:false};
   /* weight tracking (adults only in UI): manual kg + optional waist */
   var weightLog=[];        /* [{ts,kg,waist}] newest first */
@@ -1554,9 +1547,6 @@
            Array.isArray(data.fitDraft.sets) &&
            data.fitDraft.sets.every(validFitSet))
           fitDraft=data.fitDraft;
-        if(Array.isArray(data.fitPlan))
-          fitPlan=data.fitPlan.filter(function(x){
-            return typeof x==="string"; }).slice(0,13);
         if(data.fitPrefs && typeof data.fitPrefs==="object"){
           if(typeof data.fitPrefs.rest==="number" &&
              data.fitPrefs.rest>=30 && data.fitPrefs.rest<=180)
@@ -1583,7 +1573,7 @@
         pwaHintDismissed:pwaHintDismissed,
         walkGoal:walkGoal, walkLog:walkLog,
         appMode:appMode, fitRecords:fitRecords.slice(0,500),
-        fitDraft:fitDraft, fitPlan:fitPlan, fitPrefs:fitPrefs,
+        fitDraft:fitDraft, fitPrefs:fitPrefs,
         weightLog:weightLog.slice(0,1000), weightGoal:weightGoal,
         profile:{ageMode:ageMode,
           birthYear:$("selBirthYear").value, birthMonth:$("selBirthMonth").value,
@@ -12034,7 +12024,7 @@
   $("btnClearYes").addEventListener("click",function(){
     records=[]; lastRecordTs=0; lastResultKind=null; lastTrend=null;
     companionUnlocked={};
-    fitRecords=[]; fitDraft=null; fitPlan=[]; fitSession=null;
+    fitRecords=[]; fitDraft=null; fitSession=null;
     weightLog=[]; weightGoal=null;
     screening=null; checkins={}; walkGoal=20; walkLog={};
     manualDraft={}; lastManualResult=null;
@@ -12344,8 +12334,8 @@
     renderFitToday(); renderFitWeek(); renderWeightCard();
     renderFitLib(); renderFitSession(); renderFitHistory();
   }
-  /* today's exercises: the user's own plan if they made one, else
-     a recommendation — one exercise each from three muscle groups
+  /* today's exercises: always the system recommendation — one
+     exercise each from three muscle groups
      trained least this week, date-seeded so near-tied muscles and
      same-muscle exercises rotate daily instead of repeating the
      same combination (see daily rotation above). Yesterday's
@@ -12356,9 +12346,6 @@
   function fitTodayList(doneIds,forDate){
     forDate=forDate||new Date();
     var visible=fitVisibleEx();
-    var planned=fitPlan.map(fitExById).filter(function(ex){
-      return ex && visible.indexOf(ex)>=0; });
-    if(planned.length) return {exs:planned,planned:true};
     var seed=dayNumber(forDate);
     var monday=fitWeekStart(forDate).getTime();
     var week=fitAggregate(monday,monday+7*864e5);
@@ -12458,7 +12445,7 @@
           exs=trials[ti].trial; break;
         }
     }
-    return {exs:exs,planned:false};
+    return {exs:exs};
   }
   function renderFitToday(){
     var box=$("fitToday"), html="";
@@ -12509,8 +12496,7 @@
         (isDone?"今天已完成 ✓":"開始訓練")+'</span>';
       b.querySelector(".pname").textContent=ex.name;
       b.querySelector(".pdose").textContent=fitLastText(ex)+"（點進去設定）";
-      b.querySelector(".pwhy").textContent=ex.muscle+"肌群・"+
-        (today.planned?"你的今日清單":"本週練得較少");
+      b.querySelector(".pwhy").textContent=ex.muscle+"肌群・本週練得較少";
       b.addEventListener("click",function(){ openFitSetup(ex.id); });
       li.appendChild(b);
       todayList.appendChild(li);
@@ -12531,18 +12517,6 @@
     var drop=$("btnFitDropDraft");
     if(drop) drop.addEventListener("click",function(){
       fitDraft=null; saveState(); renderFitness();
-    });
-    var plan=$("fitPlan"); plan.innerHTML="";
-    fitVisibleEx().forEach(function(ex){
-      var b=document.createElement("button");
-      b.type="button"; b.textContent=ex.name;
-      b.setAttribute("aria-pressed", fitPlan.indexOf(ex.id)>=0);
-      b.addEventListener("click",function(){
-        var i=fitPlan.indexOf(ex.id);
-        if(i>=0) fitPlan.splice(i,1); else fitPlan.push(ex.id);
-        saveState(); renderFitToday();
-      });
-      plan.appendChild(b);
     });
   }
   function renderFitWeek(){
