@@ -4171,9 +4171,13 @@
   }
   $("btnSyncStart").addEventListener("click",function(){
     unlockVoice();   /* synchronous in the tap, before camera/sensor async */
-    /* first test ever: safety screening first, then this same start
-       continues (see requireScreening); browsing items never asks */
-    requireScreening(function(){
+    /* fitness training needs no safety screening: a fitness camera
+       set starts at once. A rehab test still asks the 5 questions
+       first time ever, then this same start continues (see
+       requireScreening); browsing items never asks */
+    var fitSet=typeof fitSession!=="undefined" && fitSession &&
+      fitSession.awaitingCamera;
+    var startNow=function(){
     if(activeItem && isLocked(activeItem)){
       companionUnlocked[activeItem]=true;
       $("btnSyncStart").textContent=isManualMode()?"儲存這次紀錄"
@@ -4185,7 +4189,8 @@
     }
     if(isManualMode()) saveManualRecord();
     else if(isPhoneMode()) startPhoneSensor(); else startCamera();
-    });
+    };
+    if(fitSet) startNow(); else requireScreening(startNow);
   });
 
   /* ---------- test flow (the open ready item decides the mode) ---------- */
@@ -10503,7 +10508,8 @@
     sub.textContent=lv.label+"（"+formatRecordWhen(screening)+" 填答）"+
       (screeningIsToday()?"":"・今天狀況可能不同，點進來重填")+"・點進來可重填";
   }
-  /* reminder prepended to every test page's safety line */
+  /* reminder prepended to a rehab test page's safety line
+     (fitness sets skip it: no screening in fitness mode) */
   function screeningSafetyPrefix(){
     if(!screening)
       return "還沒做安全篩檢：按下方開始時會先回答 5 題，確認今天適不適合測。";
@@ -10552,7 +10558,9 @@
   var screenAnswers=[null,null,null,null,null];
   /* deferred screening: first launch goes straight home so the
      catalog can be browsed first. requireScreening() is called by
-     every test/training start button; with no screening on file it
+     the rehab test start button only — fitness training (start,
+     resume, camera/manual sets) begins directly, no gate. With no
+     screening on file it
      parks that start in screenPending, asks the 5 questions, and
      runs the parked start when the result is acknowledged — unless
      the result is "stop", which never auto-starts. Once screening
@@ -10613,7 +10621,7 @@
     document.body.style.overflow="";
     renderScreeningHome(); renderToday();
     /* acknowledged a self/companion result with a start parked:
-       continue that very test/training now, in this same tap */
+       continue that very rehab test now, in this same tap */
     if(next && screening && screening.level!=="stop"){
       screenReturnFocus=null;
       next();
@@ -11549,13 +11557,14 @@
         "先看做法與安全提醒，實際練習請依醫師或物理治療師指示；開放量測後，會直接在這一頁開始測。";
     }
     if(ready){
-      $("safetyLineText").textContent=screeningSafetyPrefix()+" "+
+      $("safetyLineText").textContent=
+        (fitSet?"":screeningSafetyPrefix()+" ")+
         (highRisk?"高風險項目：一定要有人陪＋全程扶持。":"")+
         (isLocked(id)?"80 歲以上加強扶持：這一項要先確認有人陪，按下方按鈕確認後才解鎖開始。":"")+
         it[6]+
         (trackSafetyNote(id)?" "+trackSafetyNote(id):"");
       document.querySelector(".safety-line").className=
-        "safety-line"+(screening&&screening.level==="stop"
+        "safety-line"+(!fitSet&&screening&&screening.level==="stop"
           ?" level-stop":"");
       $("safetyText").textContent=
         id==="turning" ? "旁邊要有可扶物，用小碎步慢慢轉、不要扭腰硬轉；頭暈就扶著停下坐好。第一次做，最好有人在旁邊。"
@@ -11824,7 +11833,8 @@
     document.body.style.overflow="";
     if(privacyReopened){ privacyReopened=false; $("btnPrivacy").focus(); }
     /* first open goes straight home to browse; the safety screening
-       is deferred to the first test/training start (requireScreening) */
+       is deferred to the first rehab test start (requireScreening);
+       fitness training never asks */
   }
   $("btnPrivacy").addEventListener("click",function(){ openPrivacy(false); });
   $("btnPrivacyOk").addEventListener("click",function(){
@@ -12517,7 +12527,6 @@
     var resume=$("btnFitResume");
     if(resume) resume.addEventListener("click",function(){
       unlockVoice();
-      requireScreening(function(){
       fitSession={exId:fitDraft.exId,name:fitExById(fitDraft.exId).name,
         muscle:fitExById(fitDraft.exId).muscle,weight:fitDraft.weight,
         targetSets:fitDraft.targetSets,rest:fitDraft.rest,
@@ -12525,7 +12534,6 @@
         sets:fitDraft.sets.slice(),phase:"ready",awaitingCamera:false};
       renderFitness();
       $("fitSessionCard").scrollIntoView();
-      });
     });
     var drop=$("btnFitDropDraft");
     if(drop) drop.addEventListener("click",function(){
@@ -12662,7 +12670,6 @@
     });
     $("btnFitStart").addEventListener("click",function(){
       unlockVoice();
-      requireScreening(function(){
       var weight=fitWeightLocked()?0:parseFloat($("fitWeight").value);
       if(!(weight>=0&&weight<=300)) weight=0;
       fitPrefs.rest=+$("fitRest").value;
@@ -12676,7 +12683,6 @@
       card.hidden=true; fitSetupEx=null;
       renderFitness();
       $("fitSessionCard").scrollIntoView();
-      });
     });
   }
   function saveFitDraft(){
@@ -12772,19 +12778,15 @@
     var cam=$("btnFitCamSet");
     if(cam) cam.addEventListener("click",function(){
       unlockVoice();
-      requireScreening(function(){
-        fitSession.awaitingCamera=true;
-        openItem(fitSession.exId);
-      });
+      fitSession.awaitingCamera=true;
+      openItem(fitSession.exId);
     });
     var man=$("btnFitManualSet");
     if(man) man.addEventListener("click",function(){
       unlockVoice();
       var v=parseInt($("fitManualReps").value,10);
       if(!(v>=0&&v<=1000)){ $("fitManualReps").focus(); return; }
-      requireScreening(function(){
-        addFitSet(ex&&ex.timed?{reps:0,secs:v}:{reps:v,secs:0},"manual");
-      });
+      addFitSet(ex&&ex.timed?{reps:0,secs:v}:{reps:v,secs:0},"manual");
     });
     var skip=$("btnFitSkipRest");
     if(skip) skip.addEventListener("click",function(){
