@@ -12233,13 +12233,9 @@
   }
   function renderWeightCard(){
     var card=$("fitWeightCard"), trk=currentTrack();
-    if(trk==="child"||trk==="teen"){ card.hidden=true; return; }
+    /* unset age hides the card too — the age card's hint covers it */
+    if(!trk||trk==="child"||trk==="teen"){ card.hidden=true; return; }
     card.hidden=false;
-    if(!trk){
-      card.innerHTML="<h2>體重與活動趨勢</h2>"+
-        '<p class="empty">先在上方設定年齡，這裡才會顯示體重追蹤與活動消耗估計（兒童與青少年不顯示體重追蹤）。</p>';
-      return;
-    }
     var avg7=weightAvg(0,7), avgPrev=weightAvg(7,14);
     var start=weightLog.length?weightLog[weightLog.length-1]:null;
     var monday=fitWeekStart().getTime();
@@ -12347,10 +12343,7 @@
     }else if(trk==="rehab"||trk==="plus"){
       note.hidden=false;
       note.textContent="高齡健身：輕重量或徒手、扶穩再做，累了就休息；疼痛、頭暈或胸悶立刻停下。";
-    }else if(!trk){
-      note.hidden=false;
-      note.textContent="尚未設定年齡，先顯示保守版動作；在上方設定年齡後，會依年齡開放適合的動作與重量。";
-    }else note.hidden=true;
+    }else note.hidden=true; /* unset age: the age card's hint already says it */
     renderFitToday(); renderFitWeek(); renderWeightCard();
     renderFitLib(); renderFitSession(); renderFitHistory();
   }
