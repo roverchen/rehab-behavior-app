@@ -685,6 +685,8 @@
   .screen-result.level-companion{background:var(--amber-soft)}
   .screen-result.level-stop{background:var(--red-soft)}
   .btn-privacy-ok[disabled]{opacity:.45;cursor:not-allowed}
+  .btn-screen-cancel{width:100%;min-height:52px;margin-top:8px;border:0;
+    background:none;color:var(--muted);font-size:17px;font-weight:900}
 
   /* ---------- fitness mode ---------- */
   .mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 16px;
@@ -1412,6 +1414,7 @@
     <div class="privacy-foot">
       <button type="button" class="btn-privacy-ok" id="btnScreenSubmit" disabled>看建議</button>
       <button type="button" class="btn-privacy-ok" id="btnScreenDone" hidden>知道了</button>
+      <button type="button" class="btn-screen-cancel" id="btnScreenCancel">先不填，回去</button>
     </div>
   </div>
 </div>
@@ -4160,6 +4163,9 @@
   }
   $("btnSyncStart").addEventListener("click",function(){
     unlockVoice();   /* synchronous in the tap, before camera/sensor async */
+    /* first test ever: safety screening first, then this same start
+       continues (see requireScreening); browsing items never asks */
+    requireScreening(function(){
     if(activeItem && isLocked(activeItem)){
       companionUnlocked[activeItem]=true;
       $("btnSyncStart").textContent=isManualMode()?"儲存這次紀錄"
@@ -4171,6 +4177,7 @@
     }
     if(isManualMode()) saveManualRecord();
     else if(isPhoneMode()) startPhoneSensor(); else startCamera();
+    });
   });
 
   /* ---------- test flow (the open ready item decides the mode) ---------- */
@@ -10491,7 +10498,7 @@
   /* reminder prepended to every test page's safety line */
   function screeningSafetyPrefix(){
     if(!screening)
-      return "還沒做安全篩檢：回首頁回答 5 題，確認今天適不適合測。";
+      return "還沒做安全篩檢：按下方開始時會先回答 5 題，確認今天適不適合測。";
     if(screening.level==="stop")
       return "安全篩檢建議今天先不要測（疼痛／頭暈／胸悶或醫師交代不能運動）：請先休息，症狀持續請就醫諮詢。";
     if(screening.level==="companion")
@@ -10534,7 +10541,22 @@
       return "80 歲以上加強扶持：請有人陪、全程扶穩，累了就休息，不用一次做完。";
     return "";
   }
-  var screenAnswers=[null,null,null,null,null], screenFirstTime=false;
+  var screenAnswers=[null,null,null,null,null];
+  /* deferred screening: first launch goes straight home so the
+     catalog can be browsed first. requireScreening() is called by
+     every test/training start button; with no screening on file it
+     parks that start in screenPending, asks the 5 questions, and
+     runs the parked start when the result is acknowledged — unless
+     the result is "stop", which never auto-starts. Once screening
+     exists (or was filled in from the home entry) starts run at
+     once and it never pops up again. */
+  var screenPending=null, screenReturnFocus=null;
+  function requireScreening(next){
+    if(screening){ next(); return; }
+    screenPending=next;
+    screenReturnFocus=document.activeElement;
+    openScreening();
+  }
   function renderScreenQuestions(){
     var box=$("screenQuestions"); box.innerHTML="";
     screenQuestions().forEach(function(item,i){
@@ -10560,8 +10582,7 @@
     $("btnScreenSubmit").disabled=
       screenAnswers.some(function(a){ return a===null; });
   }
-  function openScreening(firstTime){
-    screenFirstTime=!!firstTime;
+  function openScreening(){
     var lead=document.querySelector("#screenOverlay .privacy-lead");
     if(lead) lead.textContent=currentTrack()==="child"
       ? "請家長回答 5 題，確認孩子今天適不適合測、家長是否在旁邊陪同。這是健康促進的安全提醒，不是醫療診斷；答案只存在這支手機。"
@@ -10572,20 +10593,41 @@
     $("screenQuestions").hidden=false;
     $("btnScreenSubmit").hidden=false;
     $("btnScreenDone").hidden=true;
+    $("btnScreenCancel").hidden=false;
     renderScreenQuestions();
     $("screenOverlay").hidden=false;
     document.body.style.overflow="hidden";
     $("screenOverlay").scrollTop=0;
   }
   function closeScreening(){
+    var next=screenPending; screenPending=null;
     $("screenOverlay").hidden=true;
     document.body.style.overflow="";
     renderScreeningHome(); renderToday();
-    if(!screenFirstTime) $("btnScreening").focus();
-    screenFirstTime=false;
+    /* acknowledged a self/companion result with a start parked:
+       continue that very test/training now, in this same tap */
+    if(next && screening && screening.level!=="stop"){
+      screenReturnFocus=null;
+      next();
+      return;
+    }
+    /* "stop" result, or backed out: nothing auto-starts; refresh
+       the open item's safety line so it shows the new advice */
+    if(screening && activeItem && !$("viewDetail").hidden)
+      openItem(activeItem);
+    var back=screenReturnFocus; screenReturnFocus=null;
+    if(back && back.focus && document.contains(back)){
+      try{ back.focus({preventScroll:true}); }catch(e){}
+    }
   }
   $("btnScreening").addEventListener("click",function(){
-    unlockVoice(); openScreening(false);
+    unlockVoice();
+    screenPending=null; screenReturnFocus=$("btnScreening");
+    openScreening();
+  });
+  $("btnScreenCancel").addEventListener("click",function(){
+    screenPending=null;   /* backed out: the parked start is dropped */
+    closeScreening();
   });
   $("btnScreenSubmit").addEventListener("click",function(){
     var level=screenLevelOf(screenAnswers);
@@ -10600,9 +10642,12 @@
     box.hidden=false;
     $("screenQuestions").hidden=true;
     $("btnScreenSubmit").hidden=true;
+    $("btnScreenCancel").hidden=true;
     var done=$("btnScreenDone");
     done.hidden=false;
-    done.textContent=screenFirstTime?"知道了，開始使用":"知道了，回去";
+    done.textContent=screenPending
+      ? (level==="stop" ? "知道了，先不測" : "知道了，繼續")
+      : "知道了，回去";
     speak(lv.title);
     try{ done.focus({preventScroll:true}); }catch(e){}
   });
@@ -11764,13 +11809,12 @@
     try{ $("btnPrivacyOk").focus({preventScroll:true}); }catch(e){}
   }
   function closePrivacy(){
-    var firstTime=!privacyReopened;
     privacySeen=true; saveState();
     $("privacyOverlay").hidden=true;
     document.body.style.overflow="";
     if(privacyReopened){ privacyReopened=false; $("btnPrivacy").focus(); }
-    /* first open: privacy page, then the safety screening once */
-    else if(firstTime && !screening) openScreening(true);
+    /* first open goes straight home to browse; the safety screening
+       is deferred to the first test/training start (requireScreening) */
   }
   $("btnPrivacy").addEventListener("click",function(){ openPrivacy(false); });
   $("btnPrivacyOk").addEventListener("click",function(){
@@ -12474,6 +12518,7 @@
     var resume=$("btnFitResume");
     if(resume) resume.addEventListener("click",function(){
       unlockVoice();
+      requireScreening(function(){
       fitSession={exId:fitDraft.exId,name:fitExById(fitDraft.exId).name,
         muscle:fitExById(fitDraft.exId).muscle,weight:fitDraft.weight,
         targetSets:fitDraft.targetSets,rest:fitDraft.rest,
@@ -12481,6 +12526,7 @@
         sets:fitDraft.sets.slice(),phase:"ready",awaitingCamera:false};
       renderFitness();
       $("fitSessionCard").scrollIntoView();
+      });
     });
     var drop=$("btnFitDropDraft");
     if(drop) drop.addEventListener("click",function(){
@@ -12629,6 +12675,7 @@
     });
     $("btnFitStart").addEventListener("click",function(){
       unlockVoice();
+      requireScreening(function(){
       var weight=fitWeightLocked()?0:parseFloat($("fitWeight").value);
       if(!(weight>=0&&weight<=300)) weight=0;
       fitPrefs.rest=+$("fitRest").value;
@@ -12642,6 +12689,7 @@
       card.hidden=true; fitSetupEx=null;
       renderFitness();
       $("fitSessionCard").scrollIntoView();
+      });
     });
   }
   function saveFitDraft(){
@@ -12737,15 +12785,19 @@
     var cam=$("btnFitCamSet");
     if(cam) cam.addEventListener("click",function(){
       unlockVoice();
-      fitSession.awaitingCamera=true;
-      openItem(fitSession.exId);
+      requireScreening(function(){
+        fitSession.awaitingCamera=true;
+        openItem(fitSession.exId);
+      });
     });
     var man=$("btnFitManualSet");
     if(man) man.addEventListener("click",function(){
       unlockVoice();
       var v=parseInt($("fitManualReps").value,10);
       if(!(v>=0&&v<=1000)){ $("fitManualReps").focus(); return; }
-      addFitSet(ex&&ex.timed?{reps:0,secs:v}:{reps:v,secs:0},"manual");
+      requireScreening(function(){
+        addFitSet(ex&&ex.timed?{reps:0,secs:v}:{reps:v,secs:0},"manual");
+      });
     });
     var skip=$("btnFitSkipRest");
     if(skip) skip.addEventListener("click",function(){
