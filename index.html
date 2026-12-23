@@ -11,8 +11,8 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<meta name="apple-mobile-web-app-title" content="居家復健量測" />
-<title>鏡頭姿勢辨識原型</title>
+<meta name="apple-mobile-web-app-title" content="復健、健身紀錄" />
+<title>復健、健身紀錄</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
@@ -779,7 +779,7 @@
 <body>
 <div class="wrap">
   <header class="intro" id="introHeader">
-    <h1 id="introTitle">復健評估</h1>
+    <h1 id="introTitle">復健、健身紀錄</h1>
     <p id="introSub">依年齡推薦適合項目，不適合的隱藏；原地動作<strong>用鏡頭</strong>、走動項目<strong>手機放口袋</strong>、量不到的<strong>手動記錄</strong>。</p>
   </header>
 
@@ -12689,12 +12689,12 @@
     $("modeFitness").setAttribute("aria-pressed", m==="fitness");
     syncAgeCardTitle();
     if(m==="fitness"){
-      $("introTitle").textContent="健身訓練";
+      $("introTitle").textContent="復健、健身紀錄";
       $("introSub").innerHTML="記組數、次數與重量，跟上次的自己比；"+
         "鏡頭自動計次或手動填，組間休息語音提醒。";
       showFitness();
     }else{
-      $("introTitle").textContent="復健評估";
+      $("introTitle").textContent="復健、健身紀錄";
       $("introSub").innerHTML="依年齡推薦適合項目，不適合的隱藏；原地動作"+
         "<strong>用鏡頭</strong>、走動項目<strong>手機放口袋</strong>、"+
         "量不到的<strong>手動記錄</strong>。";
@@ -12732,7 +12732,7 @@
   $("modeRehab").setAttribute("aria-pressed", appMode==="rehab");
   $("modeFitness").setAttribute("aria-pressed", appMode==="fitness");
   if(appMode==="fitness"){
-    $("introTitle").textContent="健身訓練";
+    $("introTitle").textContent="復健、健身紀錄";
     $("introSub").innerHTML="記組數、次數與重量，跟上次的自己比；"+
       "鏡頭自動計次或手動填，組間休息語音提醒。";
     showFitness();
