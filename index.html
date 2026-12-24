@@ -988,7 +988,7 @@
       <p class="export-hint" id="fitExportHint" role="status" hidden></p>
       </div>
     </section>
-    <p class="note">健身模式跟自己比：個人最佳與上次紀錄，不做同齡常模判定。開胯、腿部、腹部動作練的是活動度與肌肉線條，不會局部瘦身——脂肪是全身一起減，成效看體重與腰圍趨勢。疼痛、頭暈或胸悶就停下休息；重量循序漸進，動作正確優先於加重。</p>
+    <p class="note">健身模式跟自己比：個人最佳與上次紀錄，不做同齡常模判定。標準次數是一般成人入門量，做到自動結束該組；做不到提前結束照實紀錄，動作正確優先於做滿。消耗以 MET×體重×實際時間估計（體重未填以 60 公斤計），是估計值。開胯、腿部、腹部動作練的是活動度與肌肉線條，不會局部瘦身——脂肪是全身一起減，成效看體重與腰圍趨勢。疼痛、頭暈或胸悶就停下休息；重量循序漸進，動作正確優先於加重。</p>
   </main>
 
   <!-- ===== view 2: one item — explanation, and the test if it is ready ===== -->
@@ -2734,7 +2734,11 @@
   function updateHudBar(){
     var frac=0, cfg=HUD_BAR[mode];
     if(phase==="running"||phase==="waiting"){
-      if(mode==="stretch")
+      if(typeof fitTargetActive==="function" && fitTargetActive()){
+        var parts=String(hudNum.textContent).split("/");
+        frac=parts.length>1&&+parts[1]>0 ? (+parts[0]||0)/(+parts[1]) : 0;
+      }
+      else if(mode==="stretch")
         frac=(parseFloat(hudNum.textContent)||0)/60;
       else if(cfg)
         frac=(parseFloat(hudClock.textContent)||0)/cfg[0];
@@ -4052,16 +4056,37 @@
       $(MODE_UI[k].howto).hidden = k!==m;
     });
     $("testTitle").textContent = ui.title;
+    /* fitness set: standard count instead of the rehab clock.
+       The how-to steps are reworded from the stored original and
+       restored verbatim for rehab, so neither mode leaks. */
+    var fitEx=(typeof fitTargetActive==="function" && fitTargetActive())
+      ? fitExById(fitSession.exId) : null;
+    var howtoOl=$(ui.howto);
+    if(howtoOl && !howtoOl.dataset.orig)
+      howtoOl.dataset.orig=howtoOl.innerHTML;
+    if(fitEx){
+      $("testTitle").textContent="做法："+fitEx.name+"，"+
+        fitTargetText(fitEx)+"，做到自動結束這一組"+
+        "（不計時拚快，動作正確優先；做不到可提前按「停下來」，照實紀錄）";
+      if(howtoOl) howtoOl.innerHTML=howtoOl.dataset.orig
+        .replace(/先用左手彎舉 30 秒/g,"先用左手彎舉 6 下")
+        .replace(/再換右手 30 秒/g,"再換右手彎舉 6 下，左右合計 12 下")
+        .replace(/在 30 秒內/g,"慢慢")
+        .replace(/30 秒內/g,"慢慢")
+        .replace(/60 秒內/g,"慢慢");
+    }else if(howtoOl) howtoOl.innerHTML=howtoOl.dataset.orig;
     $("result").className="result"; $("result").innerHTML="";
     lastResultKind=null; lostSince=0;
     autoArmed=true; stableMs=0; notFullMs=0; fullAnnounced=false; heldCueUntil=0;
     $("btnStart").hidden=false; $("btnStop").hidden=true; $("btnStop").textContent="停下來";
-    $("hud").className="hud "+(HUD_CLOCK_MAIN[m]?"main-clock":"main-num");
+    $("hud").className="hud "+(!fitEx&&HUD_CLOCK_MAIN[m]
+      ?"main-clock":"main-num");
     hudBarShown=-1; updateHudBar();
-    hudNum.textContent=m==="stretch"?"0.0":"0";
-    hudUnit.textContent = ui.unit;
-    hudClock.textContent = ui.clock;
-    hudClockUnit.textContent = ui.clockUnit;
+    hudNum.textContent=fitEx ? "0/"+fitEx.target
+      : m==="stretch"?"0.0":"0";
+    hudUnit.textContent = fitEx ? (fitEx.timed?"秒":"次") : ui.unit;
+    hudClock.textContent = fitEx ? "0.0" : ui.clock;
+    hudClockUnit.textContent = fitEx ? "已用秒數" : ui.clockUnit;
     $("mMainK").textContent = ui.mainK;
     $("mMidK").textContent  = ui.midK;
     $("mSideK").textContent = ui.sideK;
@@ -4414,6 +4439,11 @@
       phase="waiting";
       setCue("抬起一隻腳，計時就會開始");
       speak("抬起一隻腳");
+    }
+    if(fitTargetActive()){
+      var fex=fitExById(fitSession.exId);
+      if(fex) setCue(cue.textContent+"。"+fitTargetText(fex)+
+        "，做到自動結束這一組，不用趕");
     }
   }
 
@@ -5042,8 +5072,8 @@
     var elapsed=(now-heel.t0)/1000, remain=Math.max(0,30-elapsed);
     hudClock.textContent=remain.toFixed(1);
     hudNum.textContent=heel.reps;
-    if(remain<=0){ endTest(true); return; }
-    if(remain<5.05 && remain>4.95) speak("剩下五秒");
+    if(remain<=0 && !fitTargetActive()){ endTest(true); return; }
+    if(remain<5.05 && remain>4.95 && !fitTargetActive()) speak("剩下五秒");
     var r=heelRatio();
     if(heel.base==null){
       /* countdown gave too few samples: calibrate on the first
@@ -6885,7 +6915,7 @@
       return;
     }
     if(kind==="wallpush"){
-      if(elapsed>=30){ endTest(true); return; }
+      if(elapsed>=30 && !fitTargetActive()){ endTest(true); return; }
       hudClock.textContent=Math.max(0,30-elapsed).toFixed(1);
       var ea=(elbowAngle(true)+elbowAngle(false))/2;
       u.minAngle=Math.min(u.minAngle,ea);
@@ -6917,12 +6947,15 @@
       $("mMain").textContent=u.reps;
       $("mMid").textContent=u.minAngle<180?Math.round(u.minAngle)+"°":"–";
       $("mSide").textContent=u.state==="down"?"彎曲中":"手臂伸直";
-      if(30-elapsed<5.05&&30-elapsed>4.95) speak("剩下五秒");
+      if(30-elapsed<5.05&&30-elapsed>4.95&&!fitTargetActive()) speak("剩下五秒");
       return;
     }
-    /* curl: left arm 30s, then right arm 30s */
-    if(elapsed>=60){ endTest(true); return; }
-    var cseg=elapsed<30?0:1;
+    /* curl: rehab left arm 30s then right arm 30s; a fitness set
+       switches at half the standard count, ends at the full count */
+    if(elapsed>=60 && !fitTargetActive()){ endTest(true); return; }
+    var cseg=fitTargetActive()
+      ? (u.repsL>=Math.ceil(fitExById("curl").target/2)?1:0)
+      : elapsed<30?0:1;
     if(cseg!==u.seg){
       u.seg=cseg; u.state="up"; u.downFrames=0; u.upFrames=0;
       u.lastRepAt=now-500;
@@ -6966,7 +6999,7 @@
     var cmin=cseg===0?u.minL:u.minR;
     $("mSide").textContent=cmin<180?Math.round(cmin)+"°":"–";
     var crem=30-(elapsed-cseg*30);
-    if(cseg===1&&crem<5.05&&crem>4.95) speak("剩下五秒");
+    if(cseg===1&&crem<5.05&&crem>4.95&&!fitTargetActive()) speak("剩下五秒");
   }
   function sideTrend(itemId,num,unit,side){
     if(!prevRecord(itemId,side)) return "第一次正式紀錄";
@@ -7409,9 +7442,10 @@
       $("mMid").textContent=g.bestRise?Math.round(g.bestRise*100)+"% 腿長":"–";
       $("mSide").textContent=g.state==="up"?"空中":"地面";
     }
-    if(elapsed>=dur){ endTest(true); return; }
+    if(elapsed>=dur && !fitTargetActive()){ endTest(true); return; }
     var remain=dur-elapsed;
-    if(kind!=="plank"&&remain<5.05&&remain>4.95) speak("剩下五秒");
+    if(kind!=="plank"&&remain<5.05&&remain>4.95&&!fitTargetActive())
+      speak("剩下五秒");
   }
   function finishGen(completed,rerender){
     var g=gen, kind=g.kind, dur=GEN_DUR[kind];
@@ -7752,7 +7786,7 @@
       if(kind!=="pigeon") hudClock.textContent=elapsed.toFixed(1);
       hudNum.textContent=Math.floor(elapsed);
       $("mMain").textContent=elapsed.toFixed(1)+" 秒";
-      if(elapsed>=dur){ endTest(true); return; }
+      if(elapsed>=dur && !fitTargetActive()){ endTest(true); return; }
       return;
     }else if(kind==="hip9090"||kind==="russiantwist"){
       /* alternating arrivals: count each side the knees/trunk
@@ -7891,9 +7925,9 @@
       }
     }
     hudNum.textContent=g.reps;
-    if(elapsed>=dur){ endTest(true); return; }
+    if(elapsed>=dur && !fitTargetActive()){ endTest(true); return; }
     var remain=dur-elapsed;
-    if(remain<5.05&&remain>4.95) speak("剩下五秒");
+    if(remain<5.05&&remain>4.95&&!fitTargetActive()) speak("剩下五秒");
   }
   function finishFitGen(completed,rerender){
     var g=fitGen, kind=g.kind, name=FITGEN_NAME[kind];
@@ -11451,7 +11485,9 @@
     badge.className="status "+st.cls; badge.textContent=st.label;
     badge.hidden=it[3]==="ready"; /* camera items need no pill; phone items say so */
     $("detailName").textContent=it[1];
-    $("detailCats").textContent=it[2].join(" · ")+(DUR[id]?" · "+DUR[id]:"");
+    $("detailCats").textContent=it[2].join(" · ")+
+      (fitSet ? " · "+fitTargetText(fitExById(id))+"，做到自動結束"
+              : DUR[id]?" · "+DUR[id]:"");
     $("detailPurpose").textContent=it[4];
     $("readyArea").hidden=!ready;
     $("introHeader").hidden=true;
@@ -11557,11 +11593,12 @@
       fb.textContent="健身訓練・"+fitSession.name+" 第 "+
         (fitSession.sets.length+1)+"／"+fitSession.targetSets+" 組"+
         (fitSession.weight>0?"・"+fitSession.weight+" 公斤":"・徒手")+
+        "・"+fitTargetText(fitExById(id))+
         (fitSession.awaitingStart
           ? (isLocked(id)
             ? "。這一項需要有人陪：請陪同者在旁邊，按下方按鈕確認後，再按「開啟鏡頭開始」；鏡頭不會自動開啟。"
-            : "。準備好按下方「開啟鏡頭開始」，鏡頭才會開啟；做完這一組按「停下來」。")
-          : "。鏡頭自動計次，做完這一組按「停下來」；")+
+            : "。準備好按下方「開啟鏡頭開始」，鏡頭才會開啟；做到標準數自動結束這一組，也可以提前按「停下來」。")
+          : "。鏡頭自動計次，做到標準數自動結束這一組，也可以提前按「停下來」；")+
         (fitSession.tempo?"節奏提示開：三聲低音慢慢放、一聲高音推起。":"");
     }else fb.hidden=true;
     $("viewCatalog").hidden=true;
@@ -11740,6 +11777,33 @@
         else if(phase==="running" && GEN_MODES.indexOf(mode)>=0 && gen) analyzeGen(now);
         else if(phase==="running" && UPPER_MODES.indexOf(mode)>=0 && upper) analyzeUpper(now);
         else if(phase==="running" && FITGEN_MODES.indexOf(mode)>=0 && fitGen) analyzeFitGen(now);
+        /* fitness set: main number is done/target, the small clock
+           counts up (never a countdown to race); reaching the
+           standard count/seconds ends the set by itself. A generous
+           3-minute cap only stops a forgotten set. */
+        if(phase==="running" && fitTargetActive()){
+          var fex2=fitExById(fitSession.exId);
+          var fst=mode==="heel"?heel
+            : GEN_MODES.indexOf(mode)>=0?gen
+            : UPPER_MODES.indexOf(mode)>=0?upper
+            : FITGEN_MODES.indexOf(mode)>=0?fitGen:null;
+          if(fex2 && fst && fst.t0){
+            var fel=(now-fst.t0)/1000;
+            var fdone=fex2.timed?Math.floor(fel):(fst.reps||0);
+            hudNum.textContent=Math.min(fdone,fex2.target)+"/"+fex2.target;
+            hudClock.textContent=fel.toFixed(1);
+            if(fex2.timed ? fel>=fex2.target : fdone>=fex2.target){
+              fitReachedMsg="做到標準"+fex2.target+
+                (fex2.timed?"秒":"下")+"，這一組完成";
+              speak(fitReachedMsg);
+              setCue("做到標準數，這一組完成");
+              endTest(true);
+            }else if(fel>=180){
+              speak("這一組先到這裡，照實紀錄");
+              endTest(true);
+            }
+          }
+        }
       }
       refreshStatus();
     }
@@ -11933,6 +11997,7 @@
             '<td>'+escapeHtml(r.name)+'</td><td>'+
             r.sets.map(function(x){ return escapeHtml(fitSetText(ex2,x)); }).join("、")+
             '｜總訓練量 '+fitFmt(fitVolume(r.sets))+' 公斤・次'+
+            '｜消耗估計約 '+fitFmt(fitRecordKcal(r))+' 大卡（MET×體重×實際時間）'+
             (r.rpe?'｜RPE '+r.rpe:'')+'</td></tr>';
         }).join("")+'</tbody></table>';
     }
@@ -12014,35 +12079,79 @@
      Volume = sum(reps x weight); bodyweight sets count as sets and
      reps with volume 0, stated as such. Weight tracking (adults
      only) and MET activity estimates live here too. */
+  /* standard dose per set (general adult starter volume, graded
+     by intensity): rep exercises end the set automatically when
+     the camera count reaches target — no timed race, form first;
+     timed holds end at target seconds. targetLabel is the
+     per-side wording where the total is split across sides.
+     met feeds the calorie estimate (kcal = MET x kg x hours):
+     moderate resistance ~5, core ~4, stretching ~2.5, climber ~8. */
   var FIT_EX=[
-    {id:"deepsquat",name:"深蹲",muscle:"腿",method:"both"},
-    {id:"lunge",name:"弓箭步",muscle:"腿",method:"both"},
-    {id:"heelraise",name:"扶椅提踵",muscle:"腿",method:"both"},
-    {id:"bridge",name:"臀橋",muscle:"腿",method:"both"},
-    {id:"pushup",name:"伏地挺身",muscle:"推",method:"both"},
-    {id:"wallpush",name:"牆壁伏地挺身",muscle:"推",method:"both"},
-    {id:"shoulderpress",name:"啞鈴肩推",muscle:"推",method:"both"},
-    {id:"pullup",name:"引體向上",muscle:"拉",method:"manual"},
-    {id:"curl",name:"手臂彎舉",muscle:"拉",method:"both"},
-    {id:"bandrow",name:"彈力帶划船",muscle:"拉",method:"both"},
-    {id:"situp",name:"仰臥起坐",muscle:"核心",method:"both"},
-    {id:"crunch",name:"捲腹",muscle:"核心",method:"both"},
-    {id:"plank",name:"棒式",muscle:"核心",method:"both",timed:true},
-    {id:"frog",name:"青蛙趴（開胯）",muscle:"髖",method:"both",timed:true},
-    {id:"hip9090",name:"90/90 髖旋轉",muscle:"髖",method:"both"},
-    {id:"butterfly",name:"蝴蝶式（開胯）",muscle:"髖",method:"both",timed:true},
-    {id:"pigeon",name:"鴿子式伸展",muscle:"髖",method:"both",timed:true},
-    {id:"wallsit",name:"靠牆靜蹲",muscle:"腿",method:"both",timed:true},
-    {id:"sumosquat",name:"相撲深蹲",muscle:"腿",method:"both"},
-    {id:"sidelunge",name:"側弓箭步",muscle:"腿",method:"both"},
-    {id:"deadbug",name:"死蟲式",muscle:"核心",method:"both"},
-    {id:"legraise",name:"仰臥抬腿",muscle:"核心",method:"both"},
-    {id:"russiantwist",name:"俄羅斯轉體",muscle:"核心",method:"both"},
-    {id:"climber",name:"登山者",muscle:"核心",method:"both"}
+    {id:"deepsquat",name:"深蹲",muscle:"腿",method:"both",target:12,met:5},
+    {id:"lunge",name:"弓箭步",muscle:"腿",method:"both",target:12,met:5},
+    {id:"heelraise",name:"扶椅提踵",muscle:"腿",method:"both",target:15,met:4},
+    {id:"bridge",name:"臀橋",muscle:"腿",method:"both",target:15,met:4},
+    {id:"pushup",name:"伏地挺身",muscle:"推",method:"both",target:10,met:6},
+    {id:"wallpush",name:"牆壁伏地挺身",muscle:"推",method:"both",target:12,met:4},
+    {id:"shoulderpress",name:"啞鈴肩推",muscle:"推",method:"both",target:10,met:5},
+    {id:"pullup",name:"引體向上",muscle:"拉",method:"manual",target:5,met:6},
+    {id:"curl",name:"手臂彎舉",muscle:"拉",method:"both",target:12,met:5},
+    {id:"bandrow",name:"彈力帶划船",muscle:"拉",method:"both",target:12,met:5},
+    {id:"situp",name:"仰臥起坐",muscle:"核心",method:"both",target:12,met:4.5},
+    {id:"crunch",name:"捲腹",muscle:"核心",method:"both",target:15,met:4},
+    {id:"plank",name:"棒式",muscle:"核心",method:"both",timed:true,target:30,met:4},
+    {id:"frog",name:"青蛙趴（開胯）",muscle:"髖",method:"both",timed:true,target:30,met:2.5},
+    {id:"hip9090",name:"90/90 髖旋轉",muscle:"髖",method:"both",timed:true,target:30,met:2.5},
+    {id:"butterfly",name:"蝴蝶式（開胯）",muscle:"髖",method:"both",timed:true,target:30,met:2.5},
+    {id:"pigeon",name:"鴿子式伸展",muscle:"髖",method:"both",timed:true,target:60,targetLabel:"30 秒／邊（共 60 秒）",met:2.5},
+    {id:"wallsit",name:"靠牆靜蹲",muscle:"腿",method:"both",timed:true,target:30,met:4},
+    {id:"sumosquat",name:"相撲深蹲",muscle:"腿",method:"both",target:12,met:5},
+    {id:"sidelunge",name:"側弓箭步",muscle:"腿",method:"both",target:20,targetLabel:"10 下／邊（共 20 下）",met:5},
+    {id:"deadbug",name:"死蟲式",muscle:"核心",method:"both",target:20,targetLabel:"10 下／邊（共 20 下）",met:4},
+    {id:"legraise",name:"仰臥抬腿",muscle:"核心",method:"both",target:12,met:4},
+    {id:"russiantwist",name:"俄羅斯轉體",muscle:"核心",method:"both",target:16,met:4},
+    {id:"climber",name:"登山者",muscle:"核心",method:"both",target:20,met:8}
   ];
   function fitExById(id){
     for(var i=0;i<FIT_EX.length;i++) if(FIT_EX[i].id===id) return FIT_EX[i];
     return null;
+  }
+  function fitTargetText(ex){
+    if(!ex) return "";
+    return "目標 "+(ex.targetLabel||(ex.target+(ex.timed?" 秒":" 下")));
+  }
+  /* a camera set of a fitness session is on the detail stage:
+     target-rep rules apply there, rehab timing everywhere else */
+  function fitTargetActive(){
+    return typeof fitSession!=="undefined" && !!fitSession &&
+      !!fitSession.awaitingCamera;
+  }
+  /* calorie estimate for one set from its actual duration;
+     body weight unrecorded falls back to 60 kg, said out loud */
+  function fitSetKcal(ex,durSecs){
+    var kg=latestWeightKg(), assumed=kg==null;
+    if(assumed) kg=60;
+    return {kcal:Math.round((ex&&ex.met?ex.met:5)*kg*
+        Math.max(0,durSecs)/3600*10)/10,
+      kg:Math.round(kg*10)/10,assumed:assumed};
+  }
+  function fitSetsKcal(sets){
+    return Math.round(sets.reduce(function(a,x){
+      return a+(x.kcal||0); },0)*10)/10;
+  }
+  function fitRecordKcal(r){
+    if(r.kcal!=null) return r.kcal;
+    var stored=fitSetsKcal(r.sets);
+    if(stored>0) return stored;
+    /* records from before target-rep sets: ~2 min per set */
+    var ex=fitExById(r.exId);
+    return fitSetKcal(ex,r.sets.length*120).kcal;
+  }
+  function fitKcalNote(sets){
+    var assumed=sets.some(function(x){ return x.kgAssumed; });
+    var kg=sets.length&&sets[0].kgUsed?sets[0].kgUsed:null;
+    return "消耗估計約 "+fitFmt(fitSetsKcal(sets))+" 大卡（MET×體重"+
+      (assumed?"未填，以 60 公斤估計":kg?kg+" 公斤":"")+"×實際時間）";
   }
   /* age matrix for fitness: children bodyweight play only with a
      guardian, teens bodyweight-first, adults everything, older
@@ -12063,6 +12172,7 @@
   }
   function fitWeightLocked(){ return currentTrack()==="child"; }
   var fitSession=null;   /* active session or null */
+  var fitReachedMsg=null; /* 做到標準數 voice, carried into rest/done */
   var fitRestIv=null, fitTempoIv=null;
 
   function fitVolume(sets){
@@ -12117,12 +12227,7 @@
       (ex.timed?"撐 "+Math.round(pb.bestReps)+" 秒":"單組 "+pb.bestReps+" 次");
   }
   function fitGoalText(ex){
-    var pb=fitPB(ex.id);
-    if(!pb.last) return "";
-    if(ex.timed) return "今天目標：比上次多撐 5 秒，或多一組";
-    return pb.last.weight>0
-      ? "今天目標：同重量比上次多一下，或重一點點"
-      : "今天目標：比上次多一下，或加一點重量";
+    return "做到標準數自動結束這一組；做不到提前結束，照實紀錄";
   }
 
   /* ---------- weight tracking + MET activity estimate ---------- */
@@ -12146,10 +12251,11 @@
   /* MET estimate: kcal = MET x kg x hours. Sources are the records
      already kept: walking-plan minutes (3.5 MET), pocket walking
      tests (1 min, 3.5), marching in place (30s, 5), shuttle runs
-     (recorded seconds, 8), fitness sessions (about 2 min per set
-     including rest, 4-6 by RPE). Always labelled an estimate. */
+     (recorded seconds, 8), fitness sets (actual set duration x
+     the exercise MET, stored per set; older records about 2 min
+     per set). Always labelled an estimate. */
   function activityEstimate(fromTs,toTs){
-    var minutes=0,kcalPerKg=0; /* kcalPerKg = sum(MET x hours) */
+    var minutes=0,kcalPerKg=0,kcalDirect=0; /* kcalPerKg = sum(MET x hours) */
     Object.keys(walkLog).forEach(function(k){
       var d=new Date(k+"T12:00:00");
       if(d.getTime()>=fromTs&&d.getTime()<toTs&&walkLog[k]>0){
@@ -12166,13 +12272,23 @@
     });
     fitRecords.forEach(function(r){
       if(r.ts<fromTs||r.ts>=toTs) return;
-      var met=!r.rpe?5:r.rpe<=4?4:r.rpe<=7?5:6;
-      var mins=r.sets.length*2;
-      minutes+=mins; kcalPerKg+=met*mins/60;
+      var ex=fitExById(r.exId), hasDur=r.sets.some(function(x){
+        return x.dur>0; });
+      if(hasDur){
+        minutes+=r.sets.reduce(function(a,x){
+          return a+(x.dur||0); },0)/60;
+        kcalDirect+=fitRecordKcal(r);
+      }else{
+        var mins=r.sets.length*2;
+        minutes+=mins;
+        kcalPerKg+=(ex&&ex.met?ex.met:5)*mins/60;
+      }
     });
     var kg=latestWeightKg();
     return {minutes:Math.round(minutes),
-      kcal:kg!=null?Math.round(kcalPerKg*kg):null,kg:kg};
+      kcal:(kg!=null||kcalDirect>0)
+        ? Math.round(kcalPerKg*(kg!=null?kg:60)+kcalDirect) : null,
+      kg:kg};
   }
   function renderWeightCard(){
     var card=$("fitWeightCard"), trk=currentTrack();
@@ -12221,7 +12337,7 @@
         (todayAct.kcal!=null?"、消耗估計約 "+todayAct.kcal+" 大卡":"")+
         "；本週活動 "+weekAct.minutes+" 分鐘"+
         (weekAct.kcal!=null?"、消耗估計約 "+weekAct.kcal+" 大卡":"")+
-        "、訓練 "+weekFit.days+" 天。消耗用 MET×體重×時間估計（步行 3.5、訓練 4–6、折返跑 8 MET），是估計值，不是實測。");
+        "、訓練 "+weekFit.days+" 天。消耗用 MET×體重×時間估計（步行 3.5、訓練依動作 2.5–8、折返跑 8 MET；訓練以每組實際時間計），是估計值，不是實測。");
       html+='<p class="fit-vs">'+lines.map(escapeHtml).join("<br>")+"</p>";
     }
     html+='<div class="fit-form">'+
@@ -12496,7 +12612,8 @@
         '<span class="btn-checkin'+(isDone?" done":"")+'">'+
         (isDone?"今天已完成 ✓":"開始訓練")+'</span>';
       b.querySelector(".pname").textContent=ex.name;
-      b.querySelector(".pdose").textContent=fitLastText(ex);
+      b.querySelector(".pdose").textContent=fitTargetText(ex)+"・"+
+        fitLastText(ex);
       b.querySelector(".pwhy").textContent=ex.muscle+"肌群・本週練得較少";
       b.addEventListener("click",function(){ startFitExercise(ex.id); });
       li.appendChild(b);
@@ -12589,8 +12706,9 @@
         '<span class="meta"></span></span><span class="arrow" aria-hidden="true">›</span>';
       b.querySelector(".name").textContent=ex.name;
       b.querySelector(".meta").textContent=ex.muscle+"・"+
+        fitTargetText(ex)+"・"+
         (ex.method==="manual"?"手動填次數":"鏡頭計次或手動")+"・"+
-        fitLastText(ex)+(fitGoalText(ex)?"｜"+fitGoalText(ex):"");
+        fitLastText(ex);
       b.addEventListener("click",function(){ startFitExercise(ex.id); });
       list.appendChild(b);
     });
@@ -12700,9 +12818,13 @@
       sets:fitSession.sets};
   }
   function fitSetText(ex,x){
-    return (ex&&ex.timed?Math.round(x.secs||0)+" 秒":(x.reps||0)+" 次")+
+    return (ex&&ex.timed
+        ? Math.round(x.secs||0)+" 秒"+(x.reps?"（"+x.reps+" 次）":"")
+        : (x.reps||0)+" 次")+
       (x.weight>0?" × "+x.weight+" 公斤":" × 徒手")+
-      (x.method==="camera"?"（鏡頭計次）":"（手動）");
+      (x.method==="camera"?"（鏡頭計次）":"（手動）")+
+      (x.dur&&!(ex&&ex.timed)?"・"+Math.round(x.dur)+" 秒":"")+
+      (x.kcal!=null?"・約 "+fitFmt(x.kcal)+" 大卡":"");
   }
   function renderFitSession(){
     var card=$("fitSessionCard");
@@ -12714,7 +12836,7 @@
       Math.min(fitSession.sets.length+1,fitSession.targetSets)+"／"+
       fitSession.targetSets+" 組</h3>"+
       '<p class="fit-vs">'+(fitSession.weight>0?fitSession.weight+" 公斤":"徒手")+
-      "・組間休息 "+fitSession.rest+" 秒"+
+      "・"+fitTargetText(ex)+"・組間休息 "+fitSession.rest+" 秒"+
       "・"+(fitSession.method==="camera"?"鏡頭計次":"手動填"+(ex&&ex.timed?"秒數":"次數"))+
       (fitSession.tempo?"・節奏提示開":"")+"</p>";
     if(fitSession.sets.length)
@@ -12734,9 +12856,13 @@
         '<button type="button" class="btn btn-ghost" id="btnFitMoreRest">多休息 30 秒</button></div>';
     }else if(fitSession.phase==="done"){
       var vol=fitVolume(fitSession.sets);
+      var totalDur=fitSession.sets.reduce(function(a,x){
+        return a+(x.dur||0); },0);
       html+='<p class="fit-vs">全部組數完成。總訓練量 <strong>'+
         fitFmt(vol)+' 公斤・次</strong>'+
-        (vol===0?"（徒手，以組數與次數計）":"")+"。</p>"+
+        (vol===0?"（徒手，以組數與次數計）":"")+
+        "；實際訓練時間約 "+Math.round(totalDur)+" 秒，"+
+        escapeHtml(fitKcalNote(fitSession.sets))+"。</p>"+
         fixLastSetHtml(ex)+
         '<div class="fit-form"><div class="field">'+
         '<label for="fitRpe">自覺強度 RPE（1–10，選填）</label>'+
@@ -12753,12 +12879,14 @@
         html+='<div class="fit-actions">'+
           '<button type="button" class="btn btn-primary" id="btnFitCamSet">開始這一組（鏡頭計次）</button></div>'+
           '<p class="note">'+(fitSession.awaitingStart
-            ? '按開始會進項目頁，鏡頭不會自動開啟；準備好再按下方「開啟鏡頭開始」。做完這一組按「停下來」，休息完自動開始下一組。'
-            : '按開始會直接開鏡頭，全身入鏡站穩會自動倒數；做完這一組按「停下來」，休息完自動開始下一組。')+'</p>';
+            ? '按開始會進項目頁，鏡頭不會自動開啟；準備好再按下方「開啟鏡頭開始」。做到標準數自動結束這一組，也可以提前按「停下來」照實紀錄，休息完自動開始下一組。'
+            : '按開始會直接開鏡頭，全身入鏡站穩會自動倒數；做到標準數自動結束這一組，也可以提前按「停下來」照實紀錄，休息完自動開始下一組。')+'</p>';
       }else{
         html+='<div class="fit-form"><div class="field">'+
-          '<label for="fitManualReps">這一組'+(ex&&ex.timed?"撐了幾秒":"做了幾次")+"</label>"+
-          '<input id="fitManualReps" type="number" inputmode="numeric" min="0" max="1000" step="1" placeholder="例如 '+(ex&&ex.timed?"40":"12")+'"></div></div>'+
+          '<label for="fitManualReps">這一組'+(ex&&ex.timed?"撐了幾秒":"做了幾次")+
+          "（"+fitTargetText(ex)+"，預填標準數，可改）</label>"+
+          '<input id="fitManualReps" type="number" inputmode="numeric" min="0" max="1000" step="1" value="'+
+          (ex?ex.target:"")+'"></div></div>'+
           '<div class="fit-actions">'+
           '<button type="button" class="btn btn-primary" id="btnFitManualSet">完成這一組</button></div>';
       }
@@ -12803,7 +12931,15 @@
       unlockVoice();
       var v=parseInt($("fitManualReps").value,10);
       if(!(v>=0&&v<=1000)){ $("fitManualReps").focus(); return; }
-      addFitSet(ex&&ex.timed?{reps:0,secs:v}:{reps:v,secs:0},"manual");
+      /* actual time since this set was announced; a value typed
+         straight away falls back to ~3s per rep */
+      var dur=ex&&ex.timed ? v
+        : fitSession.manualStartAt
+          ? Math.min(180,(Date.now()-fitSession.manualStartAt)/1000)
+          : v*3;
+      if(!(dur>=5)) dur=Math.max(dur,v*3);
+      addFitSet(ex&&ex.timed?{reps:0,secs:v,dur:dur}
+        :{reps:v,secs:0,dur:dur},"manual");
     });
     var skip=$("btnFitSkipRest");
     if(skip) skip.addEventListener("click",function(){
@@ -12842,12 +12978,23 @@
     });
   }
   function addFitSet(vals,method){
+    var ex=fitExById(fitSession.exId);
+    var dur=Math.round(Math.max(0,vals.dur!=null?vals.dur
+      : ex&&ex.timed?(vals.secs||0):(vals.reps||0)*3)*10)/10;
+    var kc=fitSetKcal(ex,dur);
     fitSession.sets.push({reps:vals.reps||0,secs:vals.secs||0,
+      dur:dur,kcal:kc.kcal,kgUsed:kc.kg,kgAssumed:kc.assumed,
+      target:ex?ex.target:null,
       weight:fitSession.weight,method:method});
     saveFitDraft(); saveState();
+    var reached=fitReachedMsg; fitReachedMsg=null;
+    if(!reached && ex && (ex.timed
+        ? (vals.secs||0)>=ex.target : (vals.reps||0)>=ex.target))
+      reached="做到標準"+ex.target+(ex.timed?"秒":"下")+"，這一組完成";
+    fitSession.restPrefix=reached;
     if(fitSession.sets.length>=fitSession.targetSets){
       fitSession.phase="done";
-      speak("全部組數完成，記得儲存訓練紀錄");
+      speak((reached?reached+"。":"")+"全部組數完成，記得儲存訓練紀錄");
       releaseWakeLock(); /* all sets done: no rest to stay awake for */
       renderFitness();
     }else{
@@ -12870,7 +13017,8 @@
     fitSession.awaitingCamera=true;
     fitSession.awaitingStart=true;
     releaseWakeLock(); /* not started yet: screen may sleep */
-    speak(announce+"。"+(isLocked(fitSession.exId)
+    speak(announce+"。"+fitTargetText(fitExById(fitSession.exId))+
+      "，做到自動結束這一組。"+(isLocked(fitSession.exId)
       ? "這一項需要有人陪，請陪同者在旁邊，按下方按鈕確認後，再按開啟鏡頭開始"
       : "準備好，按下方開啟鏡頭開始，鏡頭才會開啟"));
     openItem(fitSession.exId);
@@ -12898,7 +13046,8 @@
       fitSession.awaitingCamera=true;
       fitFramingVoiceAt=Date.now()+4000;
       speak((opts.announce?opts.announce+"。":"第 "+setNo+" 組。")+
-        "開啟鏡頭，全身入鏡站穩，會自動倒數開始");
+        fitTargetText(fitExById(fitSession.exId))+
+        "，做到自動結束。開啟鏡頭，全身入鏡站穩，會自動倒數開始");
       openItem(fitSession.exId);
       if(isLocked(fitSession.exId)){
         /* companion confirmation must be a real tap, never faked
@@ -12911,10 +13060,12 @@
                               turns the camera off as usual */
     }else{
       fitSession.awaitingCamera=false;
+      fitSession.manualStartAt=Date.now();
       renderFitness();
       $("fitTodayCard").scrollIntoView({block:"start"});
       speak((opts.announce?opts.announce+"。":"第 "+setNo+" 組。")+
-        "開始，做完填"+(fitExById(fitSession.exId)&&
+        fitTargetText(fitExById(fitSession.exId))+
+        "，開始，做完填"+(fitExById(fitSession.exId)&&
         fitExById(fitSession.exId).timed?"秒數":"次數"));
       if(opts.focusManual){
         var input=$("fitManualReps");
@@ -12929,8 +13080,11 @@
       fitSession.restEndsAt=Date.now()+fitSession.rest*1000;
       fitSession.restWarned=false;
       fitSession.restBeepedFor=null;
-      speak("這一組完成，休息"+fitSession.rest+
+      speak((fitSession.restPrefix
+          ? fitSession.restPrefix+"，休息"
+          : "這一組完成，休息")+fitSession.rest+
         "秒，休息完自動開始下一組");
+      fitSession.restPrefix=null;
     }
     fitRestIv=setInterval(function(){
       if(!fitSession||fitSession.phase!=="rest"){ stopFitRest(); return; }
@@ -12969,14 +13123,14 @@
   function finishFitCameraSet(){
     var ex=fitExById(fitSession.exId);
     var reps=0,secs=0;
-    if(ex&&ex.timed){
-      var tState=FITGEN_MODES.indexOf(mode)>=0?fitGen:gen;
-      secs=tState?Math.round(Math.min(180,
-        (performance.now()-tState.t0)/1000)*10)/10:0;
-    }else if(FITGEN_MODES.indexOf(mode)>=0) reps=fitGen?fitGen.reps:0;
-    else if(GEN_MODES.indexOf(mode)>=0) reps=gen?gen.reps:0;
-    else if(UPPER_MODES.indexOf(mode)>=0) reps=upper?upper.reps:0;
-    else if(mode==="heel") reps=heel?heel.reps:0;
+    var cState=mode==="heel"?heel
+      : FITGEN_MODES.indexOf(mode)>=0?fitGen
+      : GEN_MODES.indexOf(mode)>=0?gen
+      : UPPER_MODES.indexOf(mode)>=0?upper:null;
+    var dur=cState&&cState.t0?Math.round(Math.min(180,
+      (performance.now()-cState.t0)/1000)*10)/10:0;
+    if(cState) reps=cState.reps||0;
+    if(ex&&ex.timed) secs=dur;
     /* more sets to go: keep stream + pose alive through the rest
        so the next set starts by itself, no camera re-ask. Last
        set: camera off now, wake lock released in addFitSet */
@@ -12987,7 +13141,7 @@
     phase="idle";
     $("fitBanner").hidden=true;
     showFitness(null,true);
-    addFitSet({reps:reps,secs:secs},"camera");
+    addFitSet({reps:reps,secs:secs,dur:dur},"camera");
   }
   function saveFitRecord(){
     var rpe=parseInt(($("fitRpe")||{}).value,10);
@@ -12995,6 +13149,9 @@
       ts:Date.now(),exId:fitSession.exId,name:fitSession.name,
       muscle:fitSession.muscle,weight:fitSession.weight,
       sets:fitSession.sets,volume:fitVolume(fitSession.sets),
+      dur:Math.round(fitSession.sets.reduce(function(a,x){
+        return a+(x.dur||0); },0)*10)/10,
+      kcal:fitSetsKcal(fitSession.sets),
       rpe:(rpe>=1&&rpe<=10)?rpe:null};
     var pbBefore=fitPB(rec.exId);
     fitRecords.unshift(rec);
@@ -13006,7 +13163,8 @@
       return x.secs||x.reps||0; }).concat([0]));
     var isPB=rec.weight>pbBefore.bestW||bestReps>pbBefore.bestReps;
     showFitness("已儲存："+rec.name+" "+rec.sets.length+" 組，總訓練量 "+
-      fitFmt(rec.volume)+" 公斤・次"+
+      fitFmt(rec.volume)+" 公斤・次，實際訓練時間約 "+
+      Math.round(rec.dur||0)+" 秒，"+fitKcalNote(rec.sets)+
       (rec.rpe?"，RPE "+rec.rpe:"")+
       (isPB&&pbBefore.last?"。個人最佳更新！":"。"));
   }
@@ -13030,6 +13188,7 @@
         '<div class="detail">'+r.sets.map(function(x){
           return escapeHtml(fitSetText(ex,x)); }).join("、")+
         "｜總訓練量 "+fitFmt(fitVolume(r.sets))+" 公斤・次"+
+        "｜消耗估計約 "+fitFmt(fitRecordKcal(r))+" 大卡"+
         (r.rpe?"｜RPE "+r.rpe:"")+"</div></li>";
     }).join("")+"</ul>"+
     (fitRecords.length>30?'<p class="note">只顯示最近 30 筆，統計包含全部紀錄。</p>':"");
@@ -13129,8 +13288,8 @@
     syncAgeCardTitle();
     if(m==="fitness"){
       $("introTitle").textContent="健身訓練";
-      $("introSub").innerHTML="記組數、次數與重量，跟上次的自己比；"+
-        "鏡頭自動計次或手動填，組間休息語音提醒。";
+      $("introSub").innerHTML="每個動作有標準次數，做到自動結束這一組，不計時拚快；"+
+        "記組數、次數、重量與消耗估計，跟上次的自己比。";
       showFitness();
     }else{
       $("introTitle").textContent="復健評估";
@@ -13175,8 +13334,8 @@
   $("modeFitness").setAttribute("aria-pressed", appMode==="fitness");
   if(appMode==="fitness"){
     $("introTitle").textContent="健身訓練";
-    $("introSub").innerHTML="記組數、次數與重量，跟上次的自己比；"+
-      "鏡頭自動計次或手動填，組間休息語音提醒。";
+    $("introSub").innerHTML="每個動作有標準次數，做到自動結束這一組，不計時拚快；"+
+      "記組數、次數、重量與消耗估計，跟上次的自己比。";
     showFitness();
   }else{
     $("introTitle").textContent="復健評估";
