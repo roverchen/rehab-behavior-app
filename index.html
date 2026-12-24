@@ -791,14 +791,20 @@
   .fit-msg{background:var(--green-soft);border-radius:14px;padding:12px 16px;
     font-size:17px;font-weight:700;margin:0 0 16px}
   /* 今日訓練 mirrors 今日練習: same today-card head, week dots,
-     practice-list rows and check-in pill. Each row is one button
-     straight into set 1 — the library at the card bottom is for
-     free choice, same direct start. */
-  .fit-practice-go{display:flex;align-items:center;gap:10px;width:100%}
-  .fit-practice-go .fit-practice-main{flex:1;min-width:0}
-  .fit-practice-go[disabled],.item-row[disabled]{opacity:.5;cursor:not-allowed}
-  .fit-practice-go .btn-checkin{display:inline-flex;align-items:center;justify-content:center}
+     practice-list rows and check-in pill. Two buttons per row:
+     the name area opens the item page (camera / manual set),
+     the pill records one finished set right away （做完打卡）.
+     Library rows split the same way. */
+  .item-row[disabled]{opacity:.5;cursor:not-allowed}
   .btn-checkin.done{background:var(--green-soft);border-color:var(--green);color:var(--green)}
+  .btn-checkin .chk-sub{display:block;font-size:13.5px;font-weight:800;line-height:1.35}
+  /* fixed width so the 已打卡 count lines never squeeze the
+     exercise text beside it on a phone */
+  .fit-checkin{width:128px;padding:8px 10px;border-radius:24px}
+  .fit-lib-row{display:flex;gap:6px;align-items:center;
+    border-bottom:1px solid var(--line);padding-right:12px}
+  .fit-lib-row:last-child{border-bottom:0}
+  .fit-lib-row .item-row{flex:1;min-width:0;width:auto;border-bottom:0;padding-right:6px}
   @media (prefers-reduced-motion:reduce){*{transition:none!important}.age-bar.flash{animation:none;box-shadow:0 0 0 5px var(--amber),var(--shadow)}}
 </style>
 </head>
@@ -12229,6 +12235,9 @@
   }
   function fitWeightLocked(){ return currentTrack()==="child"; }
   var fitSession=null;   /* active session or null */
+  var fitTodayPinned=null; /* {key,ids}: today's three stay put
+     once shown, so checking a set in never swaps the row away
+     before the next set can be checked in on the same button */
   var fitReachedMsg=null; /* 做到標準數 voice, carried into rest/done */
   var fitRestIv=null, fitTempoIv=null;
 
@@ -12286,6 +12295,79 @@
   }
   function fitGoalText(ex){
     return "做到標準數自動結束這一組；做不到提前結束，照實紀錄";
+  }
+  /* the weight a new set starts with: the saved default, else
+     that exercise's last weight, bodyweight if never done;
+     children never load. Shared by the item-page session and
+     the one-tap check-in, so both record the same weight. */
+  function fitDefaultWeight(exId){
+    if(fitWeightLocked()) return 0;
+    if(fitPrefs.weight!=null) return Math.round(fitPrefs.weight*10)/10;
+    var pb=fitPB(exId);
+    return pb.last?Math.round((pb.last.weight||0)*10)/10:0;
+  }
+  function fitTodaySetCount(exId){
+    var today0=new Date(); today0.setHours(0,0,0,0);
+    var n=0;
+    fitRecords.forEach(function(r){
+      if(r.exId===exId&&r.ts>=today0.getTime()) n+=r.sets.length;
+    });
+    return n;
+  }
+  /* 做完打卡: one tap records one finished set at the standard
+     dose — target reps (or target seconds for holds), the
+     current default weight, an estimated duration (~3s per rep,
+     the target seconds for holds) feeding the same MET kcal
+     formula — marked 打卡 so it never passes as a camera count.
+     It is an ordinary per-set record: it lands in 訓練紀錄 and
+     the weekly stats, and a mistaken tap is undone by deleting
+     that one record there. Tapping again checks in the next set. */
+  function checkinFitSet(exId){
+    var ex=fitExById(exId); if(!ex) return;
+    unlockVoice();
+    var weight=fitDefaultWeight(exId);
+    var dur=ex.timed?ex.target:ex.target*3;
+    var kc=fitSetKcal(ex,dur);
+    var setObj={reps:ex.timed?0:ex.target,secs:ex.timed?ex.target:0,
+      dur:dur,kcal:kc.kcal,kgUsed:kc.kg,kgAssumed:kc.assumed,
+      target:ex.target,weight:weight,method:"checkin"};
+    var setNo=fitTodaySetCount(exId)+1;
+    var rec={id:Date.now()+"-"+Math.random().toString(36).slice(2,7),
+      ts:Date.now(),exId:ex.id,name:ex.name,muscle:ex.muscle,
+      weight:weight,setNo:setNo,targetSets:fitPrefs.sets,
+      sets:[setObj],volume:fitVolume([setObj]),dur:dur,
+      kcal:kc.kcal,rpe:null,checkin:true};
+    fitRecords.unshift(rec);
+    if(fitRecords.length>2000) fitRecords.length=2000;
+    saveState();
+    renderFitness(); /* button count, week stats, history, dots */
+    var m=$("fitMsg");
+    m.hidden=false;
+    m.textContent="已打卡："+ex.name+" 第 "+setNo+" 組，"+
+      fitSetText(ex,setObj)+
+      "。再點可打卡下一組，誤觸可在訓練紀錄刪除這一筆。";
+    speak("已打卡，"+ex.name+"第"+setNo+"組");
+  }
+  /* the pill on a today / library row: 做完打卡 before the first
+     set today, then 已打卡 ✓ with today's set count, still
+     tappable for the next set */
+  function makeFitCheckinButton(ex){
+    var n=fitTodaySetCount(ex.id);
+    var chk=document.createElement("button");
+    chk.type="button";
+    chk.className="btn-checkin fit-checkin"+(n?" done":"");
+    if(n){
+      chk.innerHTML='已打卡 ✓<span class="chk-sub">今日 '+n+
+        ' 組</span><span class="chk-sub">再點加一組</span>';
+      chk.setAttribute("aria-label",ex.name+"已打卡，今日已做 "+n+
+        " 組，再點打卡下一組");
+    }else{
+      chk.textContent="做完打卡";
+      chk.setAttribute("aria-label",ex.name+"做完打卡，紀錄完成一組（"+
+        fitTargetText(ex)+"）");
+    }
+    chk.addEventListener("click",function(){ checkinFitSet(ex.id); });
+    return chk;
   }
 
   /* ---------- weight tracking + MET activity estimate ---------- */
@@ -12513,11 +12595,12 @@
      same-muscle exercises rotate daily instead of repeating the
      same combination (see daily rotation above). Yesterday's
      exercises are skipped, relaxing only when a muscle has no
-     other candidate. Either way the list itself is the entry:
-     tapping an exercise prepares set 1 from the saved defaults
-     and opens the item page, where the 訓練設定 line edits them
-     (camera sets wait there for the bottom 開啟鏡頭開始 tap);
-     the library below is only for free choice. */
+     other candidate. Each row has two entries: tapping the
+     exercise name prepares set 1 from the saved defaults and
+     opens the item page, where the 訓練設定 line edits them
+     (camera sets wait there for the bottom 開啟鏡頭開始 tap),
+     while the 做完打卡 pill records one finished set on the
+     spot; the library below is for free choice, same split. */
   function fitTodayList(doneIds,forDate){
     forDate=forDate||new Date();
     var visible=fitVisibleEx();
@@ -12672,25 +12755,39 @@
     var today0=new Date(); today0.setHours(0,0,0,0);
     var doneIds=fitRecords.filter(function(r){
       return r.ts>=today0.getTime(); }).map(function(r){ return r.exId; });
-    var today=fitTodayList(doneIds);
+    /* once today's three are shown they stay for the day (same
+       session): recording a set — check-in or camera — must not
+       swap the row for a fresh exercise before the next set.
+       A track change that hides a pinned exercise re-picks. */
+    var exs=null;
+    if(fitTodayPinned&&fitTodayPinned.key===todayKey()){
+      var visibleIds=fitVisibleEx().map(function(e){ return e.id; });
+      if(fitTodayPinned.ids.length&&fitTodayPinned.ids.every(
+          function(id){ return visibleIds.indexOf(id)>=0; }))
+        exs=fitTodayPinned.ids.map(fitExById);
+    }
+    if(!exs){
+      exs=fitTodayList(doneIds).exs;
+      fitTodayPinned={key:todayKey(),
+        ids:exs.map(function(e){ return e.id; })};
+    }
     html+='<ul class="practice-list" id="fitTodayList"></ul>';
     box.innerHTML=html;
     var todayList=$("fitTodayList");
-    today.exs.forEach(function(ex){
-      var isDone=doneIds.indexOf(ex.id)>=0;
+    exs.forEach(function(ex){
       var li=document.createElement("li");
-      var b=document.createElement("button");
-      b.type="button"; b.className="practice-go fit-practice-go";
-      b.innerHTML='<span class="fit-practice-main"><span class="pname"></span>'+
-        '<span class="pdose"></span><span class="pwhy"></span></span>'+
-        '<span class="btn-checkin'+(isDone?" done":"")+'">'+
-        (isDone?"今天已完成 ✓":"開始訓練")+'</span>';
-      b.querySelector(".pname").textContent=ex.name;
-      b.querySelector(".pdose").textContent=fitTargetText(ex)+"・"+
+      var go=document.createElement("button");
+      go.type="button"; go.className="practice-go";
+      go.innerHTML='<span class="pname"></span>'+
+        '<span class="pdose"></span><span class="pwhy"></span>';
+      go.querySelector(".pname").textContent=ex.name;
+      go.querySelector(".pdose").textContent=fitTargetText(ex)+"・"+
         fitLastText(ex);
-      b.querySelector(".pwhy").textContent=ex.muscle+"肌群・本週練得較少";
-      b.addEventListener("click",function(){ startFitExercise(ex.id); });
-      li.appendChild(b);
+      go.querySelector(".pwhy").textContent=ex.muscle+"肌群・本週練得較少";
+      go.setAttribute("aria-label",ex.name+"，進項目頁用鏡頭或手動訓練");
+      go.addEventListener("click",function(){ startFitExercise(ex.id); });
+      li.appendChild(go);
+      li.appendChild(makeFitCheckinButton(ex));
       todayList.appendChild(li);
     });
   }
@@ -12745,17 +12842,24 @@
     var exs=fitVisibleEx();
     $("fitLibLabel").textContent="動作庫（"+exs.length+" 個）";
     exs.forEach(function(ex){
+      /* same split as 今日訓練: name opens the item page,
+         the pill checks one finished set in on the spot */
+      var row=document.createElement("div");
+      row.className="fit-lib-row";
       var b=document.createElement("button");
       b.type="button"; b.className="item-row";
       b.innerHTML='<span class="row-main"><span class="name"></span>'+
-        '<span class="meta"></span></span><span class="arrow" aria-hidden="true">›</span>';
+        '<span class="meta"></span></span>';
       b.querySelector(".name").textContent=ex.name;
       b.querySelector(".meta").textContent=ex.muscle+"・"+
         fitTargetText(ex)+"・"+
         (ex.method==="manual"?"手動填次數":"鏡頭計次或手動")+"・"+
         fitLastText(ex);
+      b.setAttribute("aria-label",ex.name+"，進項目頁用鏡頭或手動訓練");
       b.addEventListener("click",function(){ startFitExercise(ex.id); });
-      list.appendChild(b);
+      row.appendChild(b);
+      row.appendChild(makeFitCheckinButton(ex));
+      list.appendChild(row);
     });
   }
   /* training settings live on the item page, folded to one line
@@ -12951,12 +13055,8 @@
     unlockVoice();
     fitSettingsOpen=false; /* item page starts with settings folded */
     setAgeSettingsOpen(false); /* training starts, home card folds away */
-    var pb=fitPB(exId);
-    var weight=fitWeightLocked()?0
-      : fitPrefs.weight!=null?fitPrefs.weight
-      : (pb.last?pb.last.weight:0);
     fitSession={exId:ex.id,name:ex.name,muscle:ex.muscle,
-      weight:Math.round(weight*10)/10,targetSets:fitPrefs.sets,
+      weight:fitDefaultWeight(exId),targetSets:fitPrefs.sets,
       rest:fitPrefs.rest,tempo:fitPrefs.tempo,
       method:ex.method==="manual"?"manual":fitPrefs.method,
       sets:[],phase:"ready",awaitingCamera:false,awaitingStart:false};
@@ -12977,7 +13077,8 @@
         ? Math.round(x.secs||0)+" 秒"+(x.reps?"（"+x.reps+" 次）":"")
         : (x.reps||0)+" 次")+
       (x.weight>0?" × "+x.weight+" 公斤":" × 徒手")+
-      (x.method==="camera"?"（鏡頭計次）":"（手動）")+
+      (x.method==="camera"?"（鏡頭計次）"
+        :x.method==="checkin"?"（打卡）":"（手動）")+
       (x.dur&&!(ex&&ex.timed)?"・"+Math.round(x.dur)+" 秒":"")+
       (x.kcal!=null?"・約 "+fitFmt(x.kcal)+" 大卡":"");
   }
@@ -13516,8 +13617,8 @@
     syncAgeCardTitle();
     if(m==="fitness"){
       $("introTitle").textContent="健身訓練";
-      $("introSub").innerHTML="每個動作有標準次數，做到自動結束這一組，不計時拚快；"+
-        "記組數、次數、重量與消耗估計，跟上次的自己比。";
+      $("introSub").innerHTML="每個動作有標準次數；做完點「做完打卡」紀錄一組，"+
+        "或點動作名稱進鏡頭訓練，做到自動結束，不計時拚快。";
       showFitness();
     }else{
       $("introTitle").textContent="復健評估";
@@ -13561,8 +13662,8 @@
   $("modeFitness").setAttribute("aria-pressed", appMode==="fitness");
   if(appMode==="fitness"){
     $("introTitle").textContent="健身訓練";
-    $("introSub").innerHTML="每個動作有標準次數，做到自動結束這一組，不計時拚快；"+
-      "記組數、次數、重量與消耗估計，跟上次的自己比。";
+    $("introSub").innerHTML="每個動作有標準次數；做完點「做完打卡」紀錄一組，"+
+      "或點動作名稱進鏡頭訓練，做到自動結束，不計時拚快。";
     showFitness();
   }else{
     $("introTitle").textContent="復健評估";
