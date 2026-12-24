@@ -802,8 +802,6 @@
   .fit-settings .field label{font-size:15.5px}
   .fit-settings .field .note{margin-top:2px}
   .fit-settings select[disabled]{opacity:.55}
-  .fit-del{border:2px solid var(--red);background:none;color:var(--red);border-radius:10px;
-    padding:6px 14px;font-size:15.5px;font-weight:900;min-height:44px;margin-left:auto}
   .fit-hist{list-style:none;margin:0;padding:0}
   .fit-hist li{padding:12px 2px;border-bottom:1px solid var(--line)}
   .fit-hist li:last-child{border-bottom:0}
@@ -1459,7 +1457,7 @@
       <div class="privacy-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="7" y="2.8" width="10" height="18.4" rx="2.2"/><path d="M10.8 18.4h2.4"/></svg></div>
       <div>
         <h3>紀錄只存在這支手機</h3>
-        <p>量測紀錄和出生年月保存在這支手機的瀏覽器裡，不會傳到任何伺服器。紀錄只存在這支手機；健身訓練與體重紀錄可在各自的紀錄列表裡個別刪除。</p>
+        <p>量測紀錄和出生年月保存在這支手機的瀏覽器裡，不會傳到任何伺服器。健身訓練與體重紀錄也只存在這支手機。</p>
       </div>
     </section>
     <section class="privacy-point">
@@ -12382,7 +12380,7 @@
     m.hidden=false;
     m.textContent="已打卡："+ex.name+" 第 "+setNo+" 組，"+
       fitSetText(ex,setObj)+
-      "。再點可打卡下一組，誤觸可在訓練紀錄刪除這一筆。";
+      "。再點可打卡下一組。";
     speak("已打卡，"+ex.name+"第"+setNo+"組");
   }
   /* the pill on a today / library row: 做完打卡 before the first
@@ -12534,8 +12532,7 @@
         weightLog.slice(0,7).map(function(w,i){
           return '<li><div class="top"><span class="what">'+w.kg+' 公斤</span>'+
             (w.waist?'<span class="when">腰圍 '+w.waist+' 公分</span>':"")+
-            '<span class="when">'+escapeHtml(formatRecordWhen(w))+'</span>'+
-            '<button type="button" class="fit-del" data-wdel="'+i+'">刪除</button></div></li>';
+            '<span class="when">'+escapeHtml(formatRecordWhen(w))+'</span></div></li>';
         }).join("")+"</ul>";
     }
     html+='<p class="note">體重只存在這支手機。這裡是趨勢提醒，不是醫療減重處方；想用藥物或極低熱量飲食，請先諮詢醫師。</p>';
@@ -12600,12 +12597,6 @@
       var saved=$("fitWeightHint");
       saved.className="export-hint ok"; saved.hidden=false;
       saved.textContent=done.join("；")+"。";
-    });
-    card.querySelectorAll("[data-wdel]").forEach(function(b){
-      b.addEventListener("click",function(){
-        weightLog.splice(+b.getAttribute("data-wdel"),1);
-        saveState(); renderWeightCard();
-      });
     });
   }
 
@@ -13572,8 +13563,7 @@
       var single=r.sets.length===1;
       return '<li><div class="top"><span class="what">'+escapeHtml(r.name)+
         (r.setNo?" 第 "+r.setNo+" 組":"")+
-        '</span><span class="when">'+escapeHtml(formatRecordWhen(r))+'</span>'+
-        '<button type="button" class="fit-del" data-fdel="'+escapeHtml(r.id)+'">刪除</button></div>'+
+        '</span><span class="when">'+escapeHtml(formatRecordWhen(r))+'</span></div>'+
         '<div class="detail">'+r.sets.map(function(x){
           return escapeHtml(fitSetText(ex,x)); }).join("、")+
         (single?""
@@ -13582,13 +13572,6 @@
         (r.rpe?"｜RPE "+r.rpe:"")+"</div></li>";
     }).join("")+"</ul>"+
     (fitRecords.length>60?'<p class="note">只顯示最近 60 筆，統計包含全部紀錄。</p>':"");
-    box.querySelectorAll("[data-fdel]").forEach(function(b){
-      b.addEventListener("click",function(){
-        var id=b.getAttribute("data-fdel");
-        fitRecords=fitRecords.filter(function(r){ return r.id!==id; });
-        saveState(); renderFitness();
-      });
-    });
   }
   /* tempo: 3 low beeps (eccentric) + 1 high beep (concentric), 4s cycle */
   function startFitTempo(){
