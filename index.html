@@ -588,6 +588,14 @@
     border-radius:999px;padding:0 10px;font-size:13.5px;font-weight:900;margin-left:8px;vertical-align:1px}
 
   /* ---------- trust pack: privacy page, records, report ---------- */
+  /* 我的紀錄 / 訓練紀錄 fold like the settings card: one summary
+     row (title + count/latest + chevron, reusing .age-toggle)
+     until tapped; the list, weekly volume and export button all
+     live in .records-body. Returning home or switching mode
+     folds them again; expanded state is never saved */
+  .records-card{padding:0;overflow:hidden}
+  .records-body{padding:6px 20px 20px}
+  .records-toggle.is-empty .age-toggle-value{color:var(--muted)}
   .history .concl{color:var(--muted);font-size:15px;font-weight:700}
   .records-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
   .records-actions .btn{flex:1;min-width:200px}
@@ -903,8 +911,15 @@
         </div>
       </section>
       <p class="today-warn" id="guardianBanner" hidden>兒童項目請家長全程在旁邊陪同：先確認地面淨空、防滑，跳躍落地膝蓋微彎；孩子說痛、頭暈或不舒服就停下。兒童的紀錄只存在這支手機，需要家長同意後再使用。</p>
-      <section class="card session-card" id="sessionCard" aria-label="我的紀錄">
-        <h2>我的紀錄</h2>
+      <!-- 我的紀錄 folds to one summary line, same as the
+           settings card; tapping expands the list + export -->
+      <section class="card session-card records-card" id="sessionCard" aria-label="我的紀錄">
+        <button type="button" class="age-toggle records-toggle is-empty" id="recordsToggle" aria-expanded="false" aria-controls="recordsBody">
+          <span class="age-toggle-label">我的紀錄</span>
+          <span class="age-toggle-value" id="recordsSummaryValue">尚無紀錄</span>
+          <span class="chev" aria-hidden="true">›</span>
+        </button>
+        <div class="records-body" id="recordsBody" hidden>
         <p class="empty" id="recordsEmpty">還沒有紀錄。完成一次量測後，結果會保存在這支手機裡，關閉頁面再打開還在。</p>
         <ul class="history" id="sessionHistory"></ul>
         <p class="note" id="recordsNote">紀錄只存在這支手機，不會上傳。</p>
@@ -913,6 +928,7 @@
           <button type="button" class="btn btn-export" id="btnExport">匯出復健報告（PDF）</button>
         </div>
         <p class="export-hint" id="exportHint" role="status" hidden></p>
+        </div>
       </section>
       <div class="pwa-hint" id="pwaHint" hidden>
         <p>把這個頁面加入主畫面，下次不用記網址：iPhone 用 Safari 開啟後，點「分享」→「加入主畫面」；Android 用 Chrome 選單「安裝應用程式」。</p>
@@ -948,8 +964,16 @@
         <div class="ready-list" id="fitLib"></div>
       </div>
     </section>
-    <section class="card fit-card" aria-label="訓練紀錄">
-      <h2>訓練紀錄</h2>
+    <!-- 訓練紀錄 folds to one summary line, same as the
+         settings card; tapping expands weekly volume, the
+         list and export -->
+    <section class="card fit-card records-card" id="fitRecordsCard" aria-label="訓練紀錄">
+      <button type="button" class="age-toggle records-toggle is-empty" id="fitRecordsToggle" aria-expanded="false" aria-controls="fitRecordsBody">
+        <span class="age-toggle-label">訓練紀錄</span>
+        <span class="age-toggle-value" id="fitRecordsSummaryValue">尚無紀錄</span>
+        <span class="chev" aria-hidden="true">›</span>
+      </button>
+      <div class="records-body" id="fitRecordsBody" hidden>
       <!-- weekly volume sits inside the records card, above the
            record list, not as its own card above it -->
       <div class="fit-week-block">
@@ -962,6 +986,7 @@
         <button type="button" class="btn btn-export" id="btnFitExport">匯出健身報告（PDF）</button>
       </div>
       <p class="export-hint" id="fitExportHint" role="status" hidden></p>
+      </div>
     </section>
     <p class="note">健身模式跟自己比：個人最佳與上次紀錄，不做同齡常模判定。開胯、腿部、腹部動作練的是活動度與肌肉線條，不會局部瘦身——脂肪是全身一起減，成效看體重與腰圍趨勢。疼痛、頭暈或胸悶就停下休息；重量循序漸進，動作正確優先於加重。</p>
   </main>
@@ -2089,6 +2114,17 @@
   function setAgeSettingsOpen(open){
     $("ageSettingsBody").hidden=!open;
     $("ageToggle").setAttribute("aria-expanded", open?"true":"false");
+  }
+  /* 我的紀錄 / 訓練紀錄 fold the same way: one summary line
+     until tapped, expanded state never saved — showCatalog /
+     showFitness (home, mode switch) fold both back */
+  function setFoldOpen(btnId,bodyId,open){
+    $(bodyId).hidden=!open;
+    $(btnId).setAttribute("aria-expanded", open?"true":"false");
+  }
+  function foldRecordCards(){
+    setFoldOpen("recordsToggle","recordsBody",false);
+    setFoldOpen("fitRecordsToggle","fitRecordsBody",false);
   }
   /* the one-line status summary, kept short enough to fit a phone
      row beside the title. Unset age wins in both modes and reads
@@ -9999,6 +10035,12 @@
   }
   var RECORDS_NOTE="紀錄只存在這支手機，不會上傳。";
   function renderSession(){
+    /* the folded one line: total count + latest record */
+    var latest=records[0];
+    $("recordsSummaryValue").textContent = latest
+      ? records.length+"筆・最近 "+latest.what+" "+latest.val
+      : "尚無紀錄";
+    $("recordsToggle").classList.toggle("is-empty", !latest);
     $("recordsEmpty").hidden = records.length>0;
     var list=records.slice(0,12); /* home shows the latest; report has all */
     var ul=$("sessionHistory");
@@ -11376,6 +11418,7 @@
     renderDemoMedia(null); /* drop the muscle animation */
     phase="idle";
     setAgeSettingsOpen(false); /* home always starts folded to one line */
+    foldRecordCards();         /* records card too */
     $("fitBanner").hidden=true;
     $("viewDetail").hidden=true;
     $("viewFitness").hidden=true;
@@ -11421,6 +11464,8 @@
     });
   }
   wireToggle("ageToggle","ageSettingsBody");
+  wireToggle("recordsToggle","recordsBody");
+  wireToggle("fitRecordsToggle","fitRecordsBody");
   wireToggle("readyToggle","readyBody");
   wireToggle("fitLibToggle","fitLibBody");
   wireToggle("howtoToggle","howtoBody");
@@ -12655,6 +12700,12 @@
       (isPB&&pbBefore.last?"。個人最佳更新！":"。"));
   }
   function renderFitHistory(){
+    /* the folded one line: total count + latest session */
+    var latest=fitRecords[0];
+    $("fitRecordsSummaryValue").textContent = latest
+      ? fitRecords.length+"筆・最近 "+latest.name+" "+latest.sets.length+"組"
+      : "尚無紀錄";
+    $("fitRecordsToggle").classList.toggle("is-empty", !latest);
     var box=$("fitHistory");
     if(!fitRecords.length){
       box.innerHTML='<p class="empty">還沒有訓練紀錄。完成一次訓練並儲存後，會出現在這裡，也能看每週訓練量。</p>';
@@ -12724,6 +12775,7 @@
     cancelActiveTest(); stopSource(); phase="idle";
     renderDemoMedia(null); /* drop the muscle animation */
     setAgeSettingsOpen(false); /* home always starts folded to one line */
+    foldRecordCards();         /* records card too */
     $("fitBanner").hidden=true;
     $("viewDetail").hidden=true;
     $("viewCatalog").hidden=true;
