@@ -86,24 +86,36 @@
      after the row is tapped; returning home folds it again.
      訓練設定 is not here — it lives on the fitness item page */
   .age-toggle{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;width:100%;
-    background:none;border:0;padding:14px 20px;min-height:60px;text-align:left;color:var(--ink)}
+    background:none;border:0;padding:12px 18px;min-height:58px;text-align:left;color:var(--ink)}
   .age-toggle:active{background:var(--teal-soft)}
   .age-toggle:focus-visible{outline:4px solid var(--teal-2);outline-offset:-4px}
-  .age-toggle-label{flex:none;font-size:18px;font-weight:900;white-space:nowrap}
-  .age-toggle-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
-    color:var(--teal);font-size:16px;font-weight:900;white-space:nowrap}
-  /* unset age must read as "needs setting" from the one line alone */
-  .age-toggle.needs-setup .age-toggle-value{color:var(--amber)}
-  /* narrow phones: shrink just enough that title + summary + chevron
-     stay on the one line without truncating the summary */
+  .age-toggle-label{flex:none;font-size:18px;font-weight:900;white-space:nowrap;color:var(--ink)}
+  /* the summary values ride on the right as small rounded chips
+     (foldChipsHtml); the row stays one line, chips wrap only
+     when a long value leaves no room */
+  .age-toggle-value,.fold-chips{flex:1;min-width:0;display:flex;flex-wrap:wrap;
+    justify-content:flex-end;align-items:center;gap:6px}
+  .fold-chip{display:inline-flex;align-items:center;max-width:100%;
+    background:var(--teal-soft);
+    background:color-mix(in srgb,var(--teal-2) 16%,transparent);
+    color:var(--teal);border-radius:999px;padding:3px 11px;
+    font-size:14.5px;font-weight:800;line-height:1.5;white-space:nowrap}
+  .fold-chip.wrap{white-space:normal;text-align:left}
+  /* unset age / screening warning must read as "needs attention"
+     from the one line alone */
+  .fold-chip.warn{background:var(--amber-soft);color:var(--amber)}
+  .fold-chip.muted{background:var(--teal-soft);
+    background:color-mix(in srgb,var(--muted) 14%,transparent);color:var(--muted)}
+  /* narrow phones: shrink just enough that title + chips + chevron
+     stay on the one line */
   @media (max-width:560px){
-    .age-toggle{padding:14px 16px;gap:8px}
+    .age-toggle{padding:11px 14px;gap:8px}
     .age-toggle-label{font-size:17px}
-    .age-toggle-value{font-size:15px}
+    .fold-chip{font-size:14px;padding:2px 10px}
   }
-  .chev{flex:none;font-size:26px;line-height:1;color:var(--teal);font-weight:900;transition:transform .2s}
+  .chev{flex:none;font-size:24px;line-height:1;color:var(--muted);font-weight:900;transition:transform .2s}
   [aria-expanded="true"]>.chev{transform:rotate(90deg)}
-  .age-body{padding:2px 20px 18px}
+  .age-body{padding:2px 18px 16px}
   /* track positioning / unset hint: first line inside the fold */
   .age-track-line{margin:0 0 12px;color:var(--muted);font-size:15.5px;font-weight:700;line-height:1.55}
   /* same-age comparison is gated until birth year/month (or age band) is set:
@@ -134,8 +146,15 @@
   /* folded list title buttons （為你推薦 / 動作庫） */
   .others-toggle{display:flex;align-items:center;gap:10px;width:100%;margin-top:16px;
     background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
-    padding:16px 18px;min-height:64px;font-size:18px;font-weight:900;color:var(--ink);text-align:left}
+    padding:12px 18px;min-height:58px;font-size:18px;font-weight:900;color:var(--ink);text-align:left}
   .others-toggle .others-count{flex:1;color:var(--muted);font-size:15.5px;font-weight:700}
+  /* same one-line fold style as the settings / records cards:
+     title left, hint as a muted chip on the right, chevron last */
+  .others-toggle .toggle-hint{flex:none;margin-left:auto;
+    background:var(--teal-soft);
+    background:color-mix(in srgb,var(--muted) 14%,transparent);
+    color:var(--muted);border-radius:999px;padding:3px 11px;
+    font-size:14.5px;font-weight:800;line-height:1.5;white-space:nowrap}
   /* inside a today card the toggle is an inset row, not a second card */
   .today-card .others-toggle{background:var(--bg);box-shadow:none;border-radius:14px;margin-top:14px}
   .today-card .list-body .ready-list{box-shadow:none;border-radius:14px}
@@ -502,7 +521,7 @@
   .collapse-card{background:var(--panel);border:1px solid var(--line);border-radius:20px;
     box-shadow:var(--shadow);overflow:hidden}
   .collapse-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
-    background:none;border:0;padding:16px 18px;min-height:62px;font-size:18px;font-weight:900;
+    background:none;border:0;padding:12px 18px;min-height:58px;font-size:18px;font-weight:900;
     color:var(--ink);text-align:left}
   .collapse-body{padding:0 18px 18px}
   .collapse-body h3{margin:0 0 8px;font-size:18px;font-weight:900}
@@ -589,8 +608,7 @@
      live in .records-body. Returning home or switching mode
      folds them again; expanded state is never saved */
   .records-card{padding:0;overflow:hidden}
-  .records-body{padding:6px 20px 20px}
-  .records-toggle.is-empty .age-toggle-value{color:var(--muted)}
+  .records-body{padding:4px 18px 18px}
   .history .concl{color:var(--muted);font-size:15px;font-weight:700}
   .records-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
   .records-actions .btn{flex:1;min-width:200px}
@@ -665,10 +683,10 @@
      (syncAgeExtras gates which shows). Training settings moved
      to the fitness item page — never duplicated here */
   .age-bar .screen-row{margin:0;border:0;border-top:1px solid var(--line);
-    border-radius:0;box-shadow:none;padding:16px 20px;background:none}
+    border-radius:0;box-shadow:none;padding:13px 18px;background:none}
   .age-bar .screen-row.level-stop{background:var(--red-soft)}
   .age-bar .screen-row.level-companion{background:var(--amber-soft)}
-  .age-weight{border-top:1px solid var(--line);padding:18px 20px 20px}
+  .age-weight{border-top:1px solid var(--line);padding:16px 18px 18px}
   .today-card{margin:0 0 16px}
   .today-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
   .today-head h2{margin:0}
@@ -759,20 +777,25 @@
      countdown, manual entry, completion + save and abandon all
      live here — there is no intermediate training-block screen */
   .fit-detail{background:var(--panel);border:1px solid var(--line);
-    border-radius:16px;box-shadow:var(--shadow);padding:16px;margin:0 0 14px}
+    border-radius:16px;box-shadow:var(--shadow);padding:10px 16px 14px;margin:0 0 14px}
   .fit-detail h3{margin:0 0 8px;font-size:22px;font-weight:900;line-height:1.35}
   .fit-detail .note{margin:10px 0 0}
   /* training settings on the item page, folded to one line at the
-     top of the panel; expanding edits this session in place */
-  .fit-settings{border-bottom:1px solid var(--line);margin:-4px 0 12px}
+     top of the panel; expanding edits this session in place.
+     Same one-line fold style as the home cards: 訓練設定 title
+     left (ink, bold), values as chips on the right, chevron
+     last; no divider under the row, height kept tight */
+  .fit-settings{margin:0}
   .fit-settings-toggle{display:flex;align-items:center;gap:10px;width:100%;
-    background:none;border:0;padding:10px 2px;min-height:56px;text-align:left;color:var(--ink)}
+    background:none;border:0;padding:6px 2px;min-height:50px;text-align:left;color:var(--ink)}
   .fit-settings-toggle:active{background:var(--teal-soft)}
   .fit-settings-toggle:focus-visible{outline:4px solid var(--teal-2);outline-offset:-4px;border-radius:12px}
-  .fit-settings-summary{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
-    white-space:nowrap;font-size:17px;font-weight:900;color:var(--teal)}
-  @media (max-width:560px){.fit-settings-summary{font-size:16px}}
-  .fit-settings-body{padding:2px 2px 12px}
+  .fit-settings-label{flex:none;font-size:18px;font-weight:900;white-space:nowrap;color:var(--ink)}
+  @media (max-width:560px){
+    .fit-settings-toggle{gap:8px}
+    .fit-settings-label{font-size:17px}
+  }
+  .fit-settings-body{padding:6px 2px 8px}
   /* two columns even on phones: five fields must not push the
      stage / rest countdown far down the page */
   .fit-settings .fit-form{grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:6px}
@@ -829,7 +852,7 @@
   <section class="card age-bar" id="ageBar" aria-label="復健評估設定">
     <button type="button" class="age-toggle needs-setup" id="ageToggle" aria-expanded="false" aria-controls="ageSettingsBody">
       <span class="age-toggle-label" id="ageCardTitle">復健評估設定</span>
-      <span class="age-toggle-value" id="ageSummaryValue">年齡未設定・點此設定</span>
+      <span class="age-toggle-value" id="ageSummaryValue"><span class="fold-chip warn">年齡未設定</span><span class="fold-chip">點此設定</span></span>
       <span class="chev" aria-hidden="true">›</span>
     </button>
     <div id="ageSettingsBody" hidden>
@@ -932,7 +955,7 @@
       <section class="card session-card records-card" id="sessionCard" aria-label="我的紀錄">
         <button type="button" class="age-toggle records-toggle is-empty" id="recordsToggle" aria-expanded="false" aria-controls="recordsBody">
           <span class="age-toggle-label">我的紀錄</span>
-          <span class="age-toggle-value" id="recordsSummaryValue">尚無紀錄</span>
+          <span class="age-toggle-value" id="recordsSummaryValue"><span class="fold-chip muted">尚無紀錄</span></span>
           <span class="chev" aria-hidden="true">›</span>
         </button>
         <div class="records-body" id="recordsBody" hidden>
@@ -982,7 +1005,7 @@
     <section class="card fit-card records-card" id="fitRecordsCard" aria-label="訓練紀錄">
       <button type="button" class="age-toggle records-toggle is-empty" id="fitRecordsToggle" aria-expanded="false" aria-controls="fitRecordsBody">
         <span class="age-toggle-label">訓練紀錄</span>
-        <span class="age-toggle-value" id="fitRecordsSummaryValue">尚無紀錄</span>
+        <span class="age-toggle-value" id="fitRecordsSummaryValue"><span class="fold-chip muted">尚無紀錄</span></span>
         <span class="chev" aria-hidden="true">›</span>
       </button>
       <div class="records-body" id="fitRecordsBody" hidden>
@@ -2153,37 +2176,50 @@
     setFoldOpen("recordsToggle","recordsBody",false);
     setFoldOpen("fitRecordsToggle","fitRecordsBody",false);
   }
+  /* one-line fold summaries render their values as small chips
+     on the right of the title (settings card, records cards,
+     item-page 訓練設定 all share this). Each part is a string,
+     or [text, variant] with variant "warn" / "muted" / "wrap" */
+  function foldChipsHtml(parts){
+    return parts.map(function(part){
+      var text=Array.isArray(part)?part[0]:part;
+      var cls=Array.isArray(part)&&part[1]?" "+part[1]:"";
+      return '<span class="fold-chip'+cls+'">'+escapeHtml(text)+"</span>";
+    }).join("");
+  }
   /* the one-line status summary, kept short enough to fit a phone
      row beside the title. Unset age wins in both modes and reads
      as needing setup; rehab then shows track + age, with a
-     screening warning — companion or stop — ahead of the age so
-     it is never the part truncated; fitness shows track + age +
-     body weight (the card now holds only age and 體重與活動趨勢;
-     訓練設定 is on the item page) */
+     screening warning — companion or stop — ahead of the age;
+     fitness shows track + age + body weight (the card now holds
+     only age and 體重與活動趨勢; 訓練設定 is on the item page) */
   function renderAgeSummary(){
     var value=$("ageSummaryValue"), toggle=$("ageToggle");
     if(!hasAgeProfile()){
-      value.textContent="年齡未設定・點此設定";
+      value.innerHTML=foldChipsHtml([["年齡未設定","warn"],"點此設定"]);
       toggle.classList.add("needs-setup");
       return;
     }
     toggle.classList.remove("needs-setup");
     if(appMode==="fitness"){
-      var p2=profile(), wtxt="";
+      var p2=profile();
+      var chips=[p2.track==="plus"?"加強扶持":p2.trackLabel,
+        ageMode==="range" ? p2.ageLabel.replace(" 歲","歲")
+                          : p2.age+"歲"];
       if(weightVisible()){
         var kg=latestWeightKg();
-        wtxt="・"+(kg!=null
-          ? "體重 "+(Math.round(kg*10)/10)+" 公斤" : "體重未填");
+        chips.push(kg!=null
+          ? "體重 "+(Math.round(kg*10)/10)+" 公斤" : ["體重未填","muted"]);
       }
-      value.textContent=(p2.track==="plus"?"加強扶持":p2.trackLabel)+"・"+
-        (ageMode==="range" ? p2.ageLabel.replace(" 歲","歲")
-                           : p2.age+"歲")+wtxt;
+      value.innerHTML=foldChipsHtml(chips);
     }else{
       var p=profile();
-      var scr=screening&&screening.level==="stop" ? "先不要測・"
-        : screening&&screening.level==="companion" ? "需有人陪・" : "";
-      value.textContent=(p.track==="plus"?"加強扶持":p.trackLabel)+"・"+scr+
-        (ageMode==="range" ? p.ageLabel.replace(" 歲","歲") : p.age+"歲");
+      var chips2=[p.track==="plus"?"加強扶持":p.trackLabel];
+      if(screening&&screening.level==="stop") chips2.push(["先不要測","warn"]);
+      else if(screening&&screening.level==="companion") chips2.push(["需有人陪","warn"]);
+      chips2.push(ageMode==="range" ? p.ageLabel.replace(" 歲","歲")
+                                    : p.age+"歲");
+      value.innerHTML=foldChipsHtml(chips2);
     }
   }
   function goToAgeSetup(){
@@ -10295,9 +10331,10 @@
   function renderSession(){
     /* the folded one line: total count + latest record */
     var latest=records[0];
-    $("recordsSummaryValue").textContent = latest
-      ? records.length+"筆・最近 "+latest.what+" "+latest.val
-      : "尚無紀錄";
+    $("recordsSummaryValue").innerHTML = latest
+      ? foldChipsHtml([records.length+"筆",
+          ["最近 "+latest.what+" "+latest.val,"wrap"]])
+      : foldChipsHtml([["尚無紀錄","muted"]]);
     $("recordsToggle").classList.toggle("is-empty", !latest);
     $("recordsEmpty").hidden = records.length>0;
     var list=records.slice(0,12); /* home shows the latest; report has all */
@@ -12879,13 +12916,15 @@
       fitSession.sets.length===0 &&
       (fitSession.method==="manual" || fitSession.awaitingStart);
   }
-  function fitSettingsSummaryText(){
-    return "訓練設定・"+
-      (fitSession.weight>0?fitSession.weight+"公斤・":"")+
-      fitSession.targetSets+"組・休息"+fitSession.rest+"秒・"+
-      (fitSession.method==="manual"?"手動計次":"鏡頭計次");
-      /* tempo state stays in the expanded form: adding it here
-         would truncate the counting method off the one line */
+  function fitSettingsChipsHtml(){
+    var chips=[];
+    if(fitSession.weight>0) chips.push(fitSession.weight+"公斤");
+    chips.push(fitSession.targetSets+"組",
+      "休息"+fitSession.rest+"秒",
+      fitSession.method==="manual"?"手動計次":"鏡頭計次");
+    /* tempo state stays in the expanded form: adding it here
+       would push the counting method off the one line */
+    return foldChipsHtml(chips);
   }
   function foldFitSettings(){
     fitSettingsOpen=false;
@@ -12927,8 +12966,9 @@
     return '<div class="fit-settings">'+
       '<button type="button" class="fit-settings-toggle" id="fitSettingsToggle" '+
         'aria-expanded="'+(fitSettingsOpen?"true":"false")+'" aria-controls="fitSettingsBody">'+
-      '<span class="fit-settings-summary" id="fitSettingsSummary">'+
-        escapeHtml(fitSettingsSummaryText())+'</span>'+
+      '<span class="fit-settings-label">訓練設定</span>'+
+      '<span class="fold-chips" id="fitSettingsSummary">'+
+        fitSettingsChipsHtml()+'</span>'+
       '<span class="chev" aria-hidden="true">›</span></button>'+
       '<div class="fit-settings-body" id="fitSettingsBody"'+
         (fitSettingsOpen?"":" hidden")+'>'+
@@ -12982,7 +13022,7 @@
     function save(){
       saveState();
       var s=$("fitSettingsSummary");
-      if(s) s.textContent=fitSettingsSummaryText();
+      if(s) s.innerHTML=fitSettingsChipsHtml();
       syncFitDetailHead(ex);
     }
     var w=$("fitSetWeight");
@@ -13515,11 +13555,12 @@
   function renderFitHistory(){
     /* the folded one line: total count + latest session */
     var latest=fitRecords[0];
-    $("fitRecordsSummaryValue").textContent = latest
-      ? fitRecords.length+"筆・最近 "+latest.name+
-        (latest.setNo?" 第"+latest.setNo+"組"
-                      :" "+latest.sets.length+"組")
-      : "尚無紀錄";
+    $("fitRecordsSummaryValue").innerHTML = latest
+      ? foldChipsHtml([fitRecords.length+"筆",
+          ["最近 "+latest.name+
+            (latest.setNo?" 第"+latest.setNo+"組"
+                          :" "+latest.sets.length+"組"),"wrap"]])
+      : foldChipsHtml([["尚無紀錄","muted"]]);
     $("fitRecordsToggle").classList.toggle("is-empty", !latest);
     var box=$("fitHistory");
     if(!fitRecords.length){
