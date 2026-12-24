@@ -138,7 +138,7 @@
   /* inside a today card the toggle is an inset row, not a second card */
   .today-card .others-toggle{background:var(--bg);box-shadow:none;border-radius:14px;margin-top:14px}
   .today-card .list-body .ready-list{box-shadow:none;border-radius:14px}
-  /* the in-progress training block lives inside the 今日訓練 card
+  /* the one-line in-progress bar lives inside the 今日訓練 card
      as an inset panel, not a second card above it: flat fill, no
      shadow of its own */
   #fitTodayCard{scroll-margin-top:16px}
@@ -766,8 +766,18 @@
   .fit-rest .lab{color:var(--muted);font-weight:700;font-size:16.5px}
   .fit-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
   .fit-actions .btn{flex:1;min-width:180px}
-  .fit-banner{background:var(--teal);color:#fff;border-radius:14px;padding:12px 16px;
-    font-size:17.5px;font-weight:900;margin:0 0 14px}
+  /* integrated fitness panel on the item page: set x/y, rest
+     countdown, manual entry, completion + save and abandon all
+     live here — there is no intermediate training-block screen */
+  .fit-detail{background:var(--panel);border:1px solid var(--line);
+    border-radius:16px;box-shadow:var(--shadow);padding:16px;margin:0 0 14px}
+  .fit-detail h3{margin:0 0 8px;font-size:22px;font-weight:900;line-height:1.35}
+  .fit-detail .note{margin:10px 0 0}
+  /* fitness home keeps only a one-line in-progress bar (backing
+     out of the item page never loses the session) */
+  .fit-resume-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .fit-resume-bar .what{flex:1;min-width:200px;font-size:17px;font-weight:900;line-height:1.45}
+  .fit-resume-bar .btn{flex:0 1 auto;min-width:150px}
   .fit-del{border:2px solid var(--red);background:none;color:var(--red);border-radius:10px;
     padding:6px 14px;font-size:15.5px;font-weight:900;min-height:44px;margin-left:auto}
   .fit-hist{list-style:none;margin:0;padding:0}
@@ -948,9 +958,9 @@
         <h2>今日訓練</h2>
         <span class="week-dots" id="fitWeekDots" aria-label="本週訓練天數"></span>
       </div>
-      <!-- the in-progress training (set x/y, start this set, rest
-           countdown, back to list) shows inside this card, above
-           today's exercise list, not as its own card -->
+      <!-- backing out of the item page mid-session leaves only this
+           one-line bar here (progress kept, tap to return); the
+           training itself lives on the item page -->
       <section class="fit-session" id="fitSessionCard" aria-label="進行中的訓練" hidden></section>
       <div id="fitToday"></div>
       <!-- 動作庫 folds at the bottom of the 今日訓練 card,
@@ -995,13 +1005,17 @@
   <main id="viewDetail" hidden>
     <button class="back-btn" id="btnBackTop" type="button">← 回清單</button>
 
-    <p class="fit-banner" id="fitBanner" hidden></p>
     <section class="item-head" aria-label="項目說明">
       <span class="status" id="detailStatus"></span>
       <h2 id="detailName"></h2>
       <p class="cats" id="detailCats"></p>
       <p class="purpose" id="detailPurpose"></p>
     </section>
+
+    <!-- fitness session integrated into this page: set x/y, rest
+         countdown, manual entry, completion + save, abandon.
+         The bottom bar still carries 開啟鏡頭開始 for set 1. -->
+    <section class="fit-detail" id="fitDetailPanel" aria-label="健身訓練" hidden></section>
 
     <div class="layout" id="readyArea">
       <p class="safety-line"><strong>安全：</strong><span id="safetyLineText"></span></p>
@@ -3408,6 +3422,19 @@
   function refreshStatus(){
     syncCamFull();
     updateHudBar();
+    /* fitness rest / done / manual entry on the item page: the
+       integrated panel carries the actions, so no bottom bar, no
+       metrics card, and above all no framing auto-start while the
+       kept-alive stream still sees the person during rest */
+    if(typeof fitSession!=="undefined" && fitSession &&
+       fitSession.inDetail && !$("viewDetail").hidden &&
+       (fitSession.phase==="rest"||fitSession.phase==="done"||
+        fitSession.method==="manual")){
+      $("bottomBar").hidden=true;
+      document.body.classList.remove("has-bottom-bar");
+      $("metricsCard").hidden=true;
+      return;
+    }
     if(isManualMode()){
       $("btnSyncStart").hidden = phase==="done";
       $("bottomRow").hidden = phase!=="done";
@@ -3506,7 +3533,13 @@
      and manual items never enter (no camera image to fill). */
   var camFull=false;
   function syncCamFull(force){
-    var want=source==="sync" && phase!=="done" && !$("viewDetail").hidden;
+    /* fitness rest / completion stay on the item page in the normal
+       layout (rest countdown, save) with the stream kept alive
+       inline; fullscreen is only for framing, countdown, measuring */
+    var fitNotReady=typeof fitSession!=="undefined" && fitSession &&
+      fitSession.inDetail && fitSession.phase!=="ready";
+    var want=source==="sync" && phase!=="done" &&
+      !$("viewDetail").hidden && !fitNotReady;
     /* never trust the cached flag alone: if the class and the flag
        ever disagree, the class is what the person sees — re-apply.
        Every entry path (first open, 再測一次, auto re-arm, cancel
@@ -4059,7 +4092,8 @@
     /* fitness set: standard count instead of the rehab clock.
        The how-to steps are reworded from the stored original and
        restored verbatim for rehab, so neither mode leaks. */
-    var fitEx=(typeof fitTargetActive==="function" && fitTargetActive())
+    var fitEx=(typeof fitSession!=="undefined" && fitSession &&
+        fitSession.inDetail)
       ? fitExById(fitSession.exId) : null;
     var howtoOl=$(ui.howto);
     if(howtoOl && !howtoOl.dataset.orig)
@@ -4112,7 +4146,7 @@
       $("selVariant").value=manualDraft.curlWeight||"空手";
       $("selVariant").onchange=function(){ manualDraft.curlWeight=this.value; };
     }else variantBox.hidden=true;
-    if(typeof fitSession!=="undefined" && fitSession && fitSession.awaitingCamera)
+    if(typeof fitSession!=="undefined" && fitSession && fitSession.inDetail)
       variantBox.hidden=true; /* fitness weight/variant already set there */
     confirmState=null; pendingConfirmSave=null;
     stage.classList.toggle("phone-stage",phone);
@@ -4457,8 +4491,14 @@
         if(countdownEl.dataset.iv) clearInterval(+countdownEl.dataset.iv);
         countdownEl.classList.remove("show","prep");
         phase="idle"; autoArmed=false; stableMs=0; notFullMs=0;
-        fitSession.awaitingCamera=false;
-        showFitness("這一組還沒開始，沒有計次。準備好再按開始這一組。");
+        /* cancelled before counting: stay on the integrated item
+           page, camera off, waiting for the bottom tap again —
+           no intermediate screen to go back to */
+        fitSession.awaitingStart=true;
+        stopSource();
+        releaseWakeLock();
+        renderFitDetail();
+        speak("這一組還沒開始，沒有計次。準備好再按下方開啟鏡頭開始");
         return;
       }
       if(phase==="running"||phase==="waiting"){
@@ -11469,8 +11509,10 @@
   function openItem(id){
     var it=itemById(id); if(!it) return;
     setAgeSettingsOpen(false); /* detail page keeps the one line */
+    /* a fitness session lives on this page (ready / rest / done /
+       manual), not just while a camera set is counting */
     var fitSet=typeof fitSession!=="undefined" && fitSession &&
-      fitSession.awaitingCamera && fitSession.exId===id;
+      fitSession.inDetail && fitSession.exId===id;
     if(itemVis(id)==="hidden" && !fitSet) return; /* not suitable for this age */
     cancelActiveTest();
     /* next fitness set on the stream kept alive through the rest:
@@ -11483,12 +11525,17 @@
     var highRisk=HIGH_RISK.indexOf(id)>=0;
     var badge=$("detailStatus");
     badge.className="status "+st.cls; badge.textContent=st.label;
-    badge.hidden=it[3]==="ready"; /* camera items need no pill; phone items say so */
-    $("detailName").textContent=it[1];
-    $("detailCats").textContent=it[2].join(" · ")+
-      (fitSet ? " · "+fitTargetText(fitExById(id))+"，做到自動結束"
-              : DUR[id]?" · "+DUR[id]:"");
-    $("detailPurpose").textContent=it[4];
+    /* fitness page: no rehab pill, no 評估 categories, no 體適能
+       purpose — renderFitDetail writes 動作・第 X/Y 組 and
+       徒手/重量・組間休息・目標 instead (safety line stays) */
+    badge.hidden=fitSet||it[3]==="ready";
+    if(!fitSet){
+      $("detailName").textContent=it[1];
+      $("detailCats").textContent=it[2].join(" · ")+
+        (DUR[id]?" · "+DUR[id]:"");
+      $("detailPurpose").hidden=false;
+      $("detailPurpose").textContent=it[4];
+    }
     $("readyArea").hidden=!ready;
     $("introHeader").hidden=true;
     $("bottomBar").hidden=!ready;
@@ -11587,20 +11634,11 @@
         $("btnSyncStart").textContent="確認有人陪，解鎖這一項";
     }
     renderItemHistory();
-    var fb=$("fitBanner");
     if(fitSet){
-      fb.hidden=false;
-      fb.textContent="健身訓練・"+fitSession.name+" 第 "+
-        (fitSession.sets.length+1)+"／"+fitSession.targetSets+" 組"+
-        (fitSession.weight>0?"・"+fitSession.weight+" 公斤":"・徒手")+
-        "・"+fitTargetText(fitExById(id))+
-        (fitSession.awaitingStart
-          ? (isLocked(id)
-            ? "。這一項需要有人陪：請陪同者在旁邊，按下方按鈕確認後，再按「開啟鏡頭開始」；鏡頭不會自動開啟。"
-            : "。準備好按下方「開啟鏡頭開始」，鏡頭才會開啟；做到標準數自動結束這一組，也可以提前按「停下來」。")
-          : "。鏡頭自動計次，做到標準數自動結束這一組，也可以提前按「停下來」；")+
-        (fitSession.tempo?"節奏提示開：三聲低音慢慢放、一聲高音推起。":"");
-    }else fb.hidden=true;
+      /* rehab record list does not belong on the fitness page */
+      $("historyCard").hidden=true; syncBelow();
+      renderFitDetail(); /* header + integrated panel */
+    }else $("fitDetailPanel").hidden=true;
     $("viewCatalog").hidden=true;
     $("viewFitness").hidden=true;
     $("viewDetail").hidden=false;
@@ -11618,18 +11656,28 @@
     if(hint) hint.textContent="點按收合";
   }
   function showCatalog(fromItem){
-    /* leaving a fitness camera set mid-way: back to the session,
-       the unfinished set is not counted */
+    /* leaving the integrated fitness page mid-session (ready /
+       counting / rest / done / manual): back to the fitness list
+       with progress kept — the one-line bar there returns here.
+       An unfinished camera set is not counted; a rest keeps
+       counting and still auto-starts the next set. */
     if(typeof fitSession!=="undefined" && fitSession &&
-       fitSession.awaitingCamera){
+       fitSession.inDetail){
+      var wasCounting=fitSession.awaitingCamera &&
+        !fitSession.awaitingStart && fitSession.phase==="ready";
       cancelActiveTest(); stopSource(); stopFitTempo();
       renderDemoMedia(null); /* drop the muscle animation */
       phase="idle"; fitSession.awaitingCamera=false;
-      /* awaitingStart survives: this set still has not opened
-         the camera, so re-entering waits for the bottom tap */
-      showFitness(fitSession.awaitingStart
-        ? "還沒開始這一組，回到訓練。準備好再按開始這一組，進項目頁後按下方「開啟鏡頭開始」。"
-        : "這一組沒有計次，回到訓練。準備好再按開始這一組。");
+      fitSession.inDetail=false;
+      /* a set that has not counted yet waits for the bottom
+         開啟鏡頭開始 tap again on return, never auto-opens */
+      if(fitSession.phase==="ready"){
+        fitSession.awaitingStart=true;
+        releaseWakeLock();
+      }
+      showFitness(wasCounting
+        ? "這一組沒有計次，進度保留。按「回到訓練」繼續這一組。"
+        : "訓練進度保留，按「回到訓練」繼續。");
       return;
     }
     cancelActiveTest();
@@ -11639,7 +11687,7 @@
     phase="idle";
     setAgeSettingsOpen(false); /* home always starts folded to one line */
     foldRecordCards();         /* records card too */
-    $("fitBanner").hidden=true;
+    $("fitDetailPanel").hidden=true;
     $("viewDetail").hidden=true;
     $("viewFitness").hidden=true;
     $("viewCatalog").hidden=false;
@@ -12629,14 +12677,13 @@
         sets:fitDraft.sets.slice(),
         phase:fitDraft.sets.length>=fitDraft.targetSets?"done":"ready",
         awaitingCamera:false,awaitingStart:false};
-      /* 延續訓練, like set 1: a camera set opens the item page
-         and waits for the bottom 開啟鏡頭開始 tap (no auto
-         camera); manual resumes straight into its entry */
-      if(fitSession.phase==="done"){
-        renderFitness();
-        $("fitTodayCard").scrollIntoView();
-      }else if(fitSession.method==="camera")
-        openFitSetWaiting("延續訓練，第 "+
+      /* 延續訓練 goes straight to the integrated item page, like
+         set 1: a camera set waits for the bottom 開啟鏡頭開始
+         tap (no auto camera), manual shows its entry, and a
+         finished session shows completion + save there */
+      if(fitSession.phase==="done") openFitDetail();
+      else if(fitSession.method==="camera")
+        openFitDetail("延續訓練，第 "+
           (fitSession.sets.length+1)+" 組");
       else startFitSet({announce:"延續訓練，第 "+
         (fitSession.sets.length+1)+" 組",focusManual:true});
@@ -12800,11 +12847,12 @@
       method:ex.method==="manual"?"manual":fitPrefs.method,
       sets:[],phase:"ready",awaitingCamera:false,awaitingStart:false};
     saveFitDraft(); saveState();
-    /* set 1 does not auto-open the camera: open the item page
-       and wait for its bottom 開啟鏡頭開始 tap. Manual entry is
-       unchanged. Later sets still auto-start when rest ends. */
+    /* tapping an exercise goes straight to the integrated item
+       page; set 1 does not auto-open the camera — it waits for
+       the bottom 開啟鏡頭開始 tap. Manual shows its entry in
+       the panel. Later sets still auto-start when rest ends. */
     if(fitSession.method==="camera")
-      openFitSetWaiting(ex.name+"，第 1 組，共 "+
+      openFitDetail(ex.name+"，第 1 組，共 "+
         fitSession.targetSets+" 組");
     else
       startFitSet({announce:ex.name+"，第 1 組，共 "+
@@ -12826,19 +12874,76 @@
       (x.dur&&!(ex&&ex.timed)?"・"+Math.round(x.dur)+" 秒":"")+
       (x.kcal!=null?"・約 "+fitFmt(x.kcal)+" 大卡":"");
   }
+  /* fitness home: only a one-line in-progress bar. The session
+     itself (set x/y, rest countdown, manual entry, completion +
+     save, abandon) lives integrated on the item page — there is
+     no intermediate training-block screen any more. */
   function renderFitSession(){
     var card=$("fitSessionCard");
     if(!fitSession){ card.hidden=true; card.innerHTML=""; return; }
-    var ex=fitExById(fitSession.exId);
     card.hidden=false;
-    var html='<h3 id="fitSessionTitle" tabindex="-1">'+
-      escapeHtml(fitSession.name)+"・第 "+
-      Math.min(fitSession.sets.length+1,fitSession.targetSets)+"／"+
-      fitSession.targetSets+" 組</h3>"+
-      '<p class="fit-vs">'+(fitSession.weight>0?fitSession.weight+" 公斤":"徒手")+
-      "・"+fitTargetText(ex)+"・組間休息 "+fitSession.rest+" 秒"+
-      "・"+(fitSession.method==="camera"?"鏡頭計次":"手動填"+(ex&&ex.timed?"秒數":"次數"))+
-      (fitSession.tempo?"・節奏提示開":"")+"</p>";
+    var state=fitSession.phase==="rest" ? "休息中，休息完自動開始下一組"
+      : fitSession.phase==="done" ? "全部組數完成，待儲存"
+      : "已做 "+fitSession.sets.length+"／"+fitSession.targetSets+" 組";
+    card.innerHTML='<div class="fit-resume-bar">'+
+      '<span class="what">訓練進行中：'+escapeHtml(fitSession.name)+
+      "・第 "+Math.min(fitSession.sets.length+1,fitSession.targetSets)+
+      "／"+fitSession.targetSets+" 組（"+state+"）</span>"+
+      '<button type="button" class="btn btn-primary" id="btnFitReturn">回到訓練</button>'+
+      '<button type="button" class="btn btn-ghost" id="btnFitAbandonHome">結束訓練，不儲存</button></div>';
+    $("btnFitReturn").addEventListener("click",function(){
+      unlockVoice(); resumeFitDetail();
+    });
+    $("btnFitAbandonHome").addEventListener("click",function(){
+      unlockVoice(); abandonFitSession();
+    });
+  }
+  /* return from the list to the integrated item page, in whatever
+     phase the session was left: a camera set still waits for the
+     bottom 開啟鏡頭開始 tap, rest keeps its original end time,
+     done shows completion + save, manual shows its entry */
+  function resumeFitDetail(){
+    if(!fitSession) return;
+    if(fitSession.phase==="ready" && fitSession.method==="camera")
+      openFitDetail(fitSession.name+"，第 "+
+        (fitSession.sets.length+1)+" 組");
+    else if(fitSession.phase==="ready")
+      startFitSet({announce:fitSession.name+"，第 "+
+        (fitSession.sets.length+1)+" 組",focusManual:true});
+    else openFitDetail();
+  }
+  function abandonFitSession(){
+    stopFitRest(); stopFitTempo();
+    fitSession=null; fitDraft=null; saveState();
+    fitKeepCamera=false; stopSource(); /* camera off, even mid-rest */
+    releaseWakeLock(); /* session over: screen may sleep again */
+    if(!$("viewDetail").hidden) showFitness("已結束訓練，沒有儲存。");
+    else renderFitness();
+  }
+  /* the integrated panel on the item page + the fitness header:
+     動作名・第 X/Y 組 / 徒手或重量・組間休息・目標次數, the sets
+     done so far, then the phase's own controls. Ready camera sets
+     add only 結束訓練 — 開啟鏡頭開始 is the bottom bar, no
+     intermediate 開始這一組 step and no repeated instructions. */
+  function renderFitDetail(){
+    var panel=$("fitDetailPanel");
+    if(!fitSession || !fitSession.inDetail){
+      panel.hidden=true; panel.innerHTML=""; return;
+    }
+    var ex=fitExById(fitSession.exId);
+    var setNo=Math.min(fitSession.sets.length+1,fitSession.targetSets);
+    $("detailStatus").hidden=true;
+    $("detailName").textContent=fitSession.phase==="done"
+      ? fitSession.name+"・全部 "+fitSession.targetSets+" 組完成"
+      : fitSession.name+"・第 "+setNo+"／"+fitSession.targetSets+" 組";
+    $("detailCats").textContent=
+      (fitSession.weight>0?fitSession.weight+" 公斤":"徒手")+
+      "・組間休息 "+fitSession.rest+" 秒・"+fitTargetText(ex)+
+      "・"+(fitSession.method==="camera"?"鏡頭計次"
+        :"手動填"+(ex&&ex.timed?"秒數":"次數"))+
+      (fitSession.tempo?"・節奏提示開":"");
+    $("detailPurpose").hidden=true; /* no rehab purpose / 體適能 line */
+    var html="";
     if(fitSession.sets.length)
       html+='<ul class="fit-setlist">'+fitSession.sets.map(function(x,i){
         return "<li>第 "+(i+1)+" 組："+escapeHtml(fitSetText(ex,x))+"</li>";
@@ -12874,27 +12979,35 @@
         '<div class="fit-actions">'+
         '<button type="button" class="btn btn-primary" id="btnFitSave">儲存訓練紀錄</button>'+
         '<button type="button" class="btn btn-ghost" id="btnFitExtraSet">再加一組</button></div>';
-    }else{ /* ready */
-      if(fitSession.method==="camera"){
-        html+='<div class="fit-actions">'+
-          '<button type="button" class="btn btn-primary" id="btnFitCamSet">開始這一組（鏡頭計次）</button></div>'+
-          '<p class="note">'+(fitSession.awaitingStart
-            ? '按開始會進項目頁，鏡頭不會自動開啟；準備好再按下方「開啟鏡頭開始」。做到標準數自動結束這一組，也可以提前按「停下來」照實紀錄，休息完自動開始下一組。'
-            : '按開始會直接開鏡頭，全身入鏡站穩會自動倒數；做到標準數自動結束這一組，也可以提前按「停下來」照實紀錄，休息完自動開始下一組。')+'</p>';
-      }else{
-        html+='<div class="fit-form"><div class="field">'+
-          '<label for="fitManualReps">這一組'+(ex&&ex.timed?"撐了幾秒":"做了幾次")+
-          "（"+fitTargetText(ex)+"，預填標準數，可改）</label>"+
-          '<input id="fitManualReps" type="number" inputmode="numeric" min="0" max="1000" step="1" value="'+
-          (ex?ex.target:"")+'"></div></div>'+
-          '<div class="fit-actions">'+
-          '<button type="button" class="btn btn-primary" id="btnFitManualSet">完成這一組</button></div>';
-      }
+    }else if(fitSession.method==="manual"){ /* ready, manual entry */
+      html+='<div class="fit-form"><div class="field">'+
+        '<label for="fitManualReps">這一組'+(ex&&ex.timed?"撐了幾秒":"做了幾次")+
+        "（"+fitTargetText(ex)+"，預填標準數，可改）</label>"+
+        '<input id="fitManualReps" type="number" inputmode="numeric" min="0" max="1000" step="1" value="'+
+        (ex?ex.target:"")+'"></div></div>'+
+        '<div class="fit-actions">'+
+        '<button type="button" class="btn btn-primary" id="btnFitManualSet">完成這一組</button></div>';
+    }else if(fitSession.tempo){
+      html+='<p class="note">節奏提示：三聲低音慢慢放、一聲高音推起。</p>';
     }
     html+='<div class="fit-actions">'+
       '<button type="button" class="btn btn-ghost" id="btnFitAbandon">結束訓練，不儲存</button></div>';
-    card.innerHTML=html;
-    wireFitSession(ex);
+    panel.innerHTML=html;
+    panel.hidden=false;
+    /* stage + bottom bar per phase: camera ready keeps both (the
+       bottom 開啟鏡頭開始 tap starts set 1), rest keeps the live
+       preview inline, done / manual need neither */
+    var manual=fitSession.method==="manual";
+    $("manualPanel").hidden=true; /* rehab manual form never shows here */
+    $("phoneSetup").hidden=true;
+    $("variantSetup").hidden=true;
+    $("stageCard").hidden=manual||fitSession.phase==="done";
+    if(manual||fitSession.phase!=="ready"){
+      $("bottomBar").hidden=true;
+      document.body.classList.remove("has-bottom-bar");
+      $("metricsCard").hidden=true;
+    }
+    wireFitDetail(ex);
   }
   function fixLastSetHtml(ex){
     if(!fitSession.sets.length) return "";
@@ -12914,18 +13027,9 @@
     if(ex&&ex.timed){ last.secs=v; last.reps=0; } else last.reps=v;
     saveFitDraft(); saveState();
   }
-  function wireFitSession(ex){
+  function wireFitDetail(ex){
     var fix=$("fitFixReps");
     if(fix) fix.addEventListener("change",function(){ applyFixLastSet(ex); });
-    var cam=$("btnFitCamSet");
-    if(cam) cam.addEventListener("click",function(){
-      /* backed out of the waiting item page before opening the
-         camera: return there, still no auto camera */
-      if(fitSession.awaitingStart)
-        openFitSetWaiting(fitSession.name+"，第 "+
-          (fitSession.sets.length+1)+" 組");
-      else startFitSet({focusManual:true});
-    });
     var man=$("btnFitManualSet");
     if(man) man.addEventListener("click",function(){
       unlockVoice();
@@ -12970,11 +13074,7 @@
     });
     var abandon=$("btnFitAbandon");
     if(abandon) abandon.addEventListener("click",function(){
-      stopFitRest(); stopFitTempo();
-      fitSession=null; fitDraft=null; saveState();
-      fitKeepCamera=false; stopSource(); /* camera off, even mid-rest */
-      releaseWakeLock(); /* session over: screen may sleep again */
-      renderFitness();
+      unlockVoice(); abandonFitSession();
     });
   }
   function addFitSet(vals,method){
@@ -12996,49 +13096,65 @@
       fitSession.phase="done";
       speak((reached?reached+"。":"")+"全部組數完成，記得儲存訓練紀錄");
       releaseWakeLock(); /* all sets done: no rest to stay awake for */
-      renderFitness();
     }else{
       fitSession.phase="rest";
-      renderFitness();
       startFitRest();
     }
-    $("fitTodayCard").scrollIntoView();
+    /* rest countdown / completion + save show right here on the
+       item page; only a set finished while backed out to the list
+       (manual entry cannot happen there, camera neither) would
+       fall back to the home bar */
+    if(fitSession.inDetail && !$("viewDetail").hidden){
+      renderFitDetail();
+      syncCamFull(true); /* leave fullscreen for rest / done */
+      $("fitDetailPanel").scrollIntoView({block:"start"});
+    }else renderFitness();
   }
-  /* set 1 and a resumed set do NOT auto-open the camera: open
-     the item page and wait there until the bottom 開啟鏡頭開始
-     button is tapped (startDetailSource then opens the camera).
-     awaitingStart keeps the wake lock off while waiting, and
-     survives backing out to the training block, whose 開始這一組
-     button then returns here instead of opening the camera. */
-  function openFitSetWaiting(announce){
-    if(!fitSession||fitSession.phase==="done") return;
+  /* enter the integrated item page. A ready camera set (set 1,
+     resumed, or returned-to) does NOT auto-open the camera: it
+     waits there until the bottom 開啟鏡頭開始 button is tapped
+     (startDetailSource then opens the camera); awaitingStart
+     keeps the wake lock off while waiting. Rest / done simply
+     show their panel state, rest keeping its original end time. */
+  function openFitDetail(announce){
+    if(!fitSession) return;
     unlockVoice();
-    fitSession.phase="ready";
-    fitSession.awaitingCamera=true;
-    fitSession.awaitingStart=true;
-    releaseWakeLock(); /* not started yet: screen may sleep */
-    speak(announce+"。"+fitTargetText(fitExById(fitSession.exId))+
-      "，做到自動結束這一組。"+(isLocked(fitSession.exId)
-      ? "這一項需要有人陪，請陪同者在旁邊，按下方按鈕確認後，再按開啟鏡頭開始"
-      : "準備好，按下方開啟鏡頭開始，鏡頭才會開啟"));
+    fitSession.inDetail=true;
+    if(fitSession.phase==="ready" && fitSession.method==="camera"){
+      fitSession.awaitingCamera=true;
+      fitSession.awaitingStart=true;
+      releaseWakeLock(); /* not started yet: screen may sleep */
+      if(announce) speak(announce+"。"+
+        fitTargetText(fitExById(fitSession.exId))+
+        "，做到自動結束這一組。"+(isLocked(fitSession.exId)
+        ? "這一項需要有人陪，請陪同者在旁邊，按下方按鈕確認後，再按開啟鏡頭開始"
+        : "準備好，按下方開啟鏡頭開始，鏡頭才會開啟"));
+    }
     openItem(fitSession.exId);
+    if(fitSession.phase==="rest" && !fitRestIv){
+      if(fitSession.restEndsAt && Date.now()>=fitSession.restEndsAt)
+        endFitRest(true);
+      else startFitRest(true);
+    }
   }
   /* THE entry for starting one set, shared by every path that gets
-     there: 開始這一組 (after a cancelled set), 休息好了開始下一組,
-     rest countdown reaching zero (auto), manual set 1 / 延續訓練
-     and 再加一組. Camera sets open the item AND the camera
-     (startDetailSource — the same code as the 開啟鏡頭開始 tap),
-     then framing auto-countdown, voice guidance, counting and the
+     there: 休息好了開始下一組, rest countdown reaching zero
+     (auto), manual set 1 / 延續訓練 and 再加一組. Camera sets
+     open the item page AND the camera (startDetailSource — the
+     same code as the 開啟鏡頭開始 tap), then framing
+     auto-countdown, voice guidance, counting and the
      finishFitCameraSet -> addFitSet recording all follow exactly
-     as a manual start. Set 1 / resumed camera sets instead wait
-     on the item page (openFitSetWaiting above). If the camera
-     cannot open (permission/gesture), the detail page keeps its
-     開啟鏡頭開始 button as the retry, with awaitingCamera set. */
+     as a manual start, with rest / completion staying on the
+     same page. Set 1 / resumed camera sets instead wait on the
+     item page (openFitDetail above). If the camera cannot open
+     (permission/gesture), the page keeps its 開啟鏡頭開始
+     button as the retry, with awaitingCamera set. */
   function startFitSet(opts){
     if(!fitSession||fitSession.phase==="done") return;
     opts=opts||{};
     unlockVoice();
     fitSession.awaitingStart=false;
+    fitSession.inDetail=true;
     requestWakeLock(); /* whole session incl. rest: no screen sleep */
     fitSession.phase="ready";
     var setNo=fitSession.sets.length+1;
@@ -13059,10 +13175,11 @@
       fitKeepCamera=false; /* consumed: cancelling this set now
                               turns the camera off as usual */
     }else{
+      /* manual sets live on the item page too: same header, safety
+         line and demo, with the reps entry in the panel */
       fitSession.awaitingCamera=false;
       fitSession.manualStartAt=Date.now();
-      renderFitness();
-      $("fitTodayCard").scrollIntoView({block:"start"});
+      openItem(fitSession.exId);
       speak((opts.announce?opts.announce+"。":"第 "+setNo+" 組。")+
         fitTargetText(fitExById(fitSession.exId))+
         "，開始，做完填"+(fitExById(fitSession.exId)&&
@@ -13139,8 +13256,8 @@
       fitKeepCamera=true;
     else stopSource();
     phase="idle";
-    $("fitBanner").hidden=true;
-    showFitness(null,true);
+    /* stay on the item page: addFitSet renders the rest countdown
+       (stream kept alive inline) or completion + save there */
     addFitSet({reps:reps,secs:secs,dur:dur},"camera");
   }
   function saveFitRecord(){
@@ -13243,14 +13360,15 @@
   }
   function showFitness(msg,keepScroll){
     cancelActiveTest();
-    /* going to the rest card between sets: stream + pose stay
-       alive behind it; every other arrival here turns camera off */
-    if(!(fitKeepCamera && cameraLive())) stopSource();
+    /* arriving on the fitness list always leaves the integrated
+       item page (session progress itself is kept); camera off */
+    if(fitSession) fitSession.inDetail=false;
+    stopSource();
     phase="idle";
     renderDemoMedia(null); /* drop the muscle animation */
     setAgeSettingsOpen(false); /* home always starts folded to one line */
     foldRecordCards();         /* records card too */
-    $("fitBanner").hidden=true;
+    $("fitDetailPanel").hidden=true;
     $("viewDetail").hidden=true;
     $("viewCatalog").hidden=true;
     $("viewFitness").hidden=false;
