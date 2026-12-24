@@ -516,8 +516,19 @@
   /* muscle anatomy animation （動作示範）: local file, loops muted;
      the <video> element is only created while the how-to section
      is expanded (see syncDemoMedia) */
-  .demo-anim{margin-top:8px;border-radius:16px;overflow:hidden;background:#e9edee}
-  .demo-anim video{display:block;width:100%;height:auto;max-height:420px;object-fit:contain}
+  /* crop the empty studio space beside the subject: the 16:9 clips
+     fill a 4:3 frame (cover, centred). Clips whose subject already
+     spans the frame edge-to-edge (plank / push-up / climber /
+     leg-raise / pigeon / bridge) keep a wider frame so head and
+     feet are not cut; portrait/square clips get their native ratio
+     set in syncDemoMedia. max-width caps the height at 420px on
+     wide screens, as before. */
+  .demo-anim{margin:8px auto 0;max-width:560px;aspect-ratio:4/3;
+    border-radius:16px;overflow:hidden;background:#e9edee}
+  .demo-anim.demo-wide{aspect-ratio:3/2}
+  .demo-anim.demo-full{aspect-ratio:16/9}
+  .demo-anim video{display:block;width:100%;height:100%;
+    object-fit:cover;object-position:center}
   .demo-muscle{margin:8px 0 0;color:var(--muted);font-size:14.5px;line-height:1.5}
   /* primary action fixed in the thumb zone, result gets dual buttons */
   .bottom-bar{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--panel);
@@ -11142,6 +11153,11 @@
       label:"折返跑肌肉動畫：股四頭肌、腿後肌群、臀肌與小腿肌群收縮，往前跑到端點、轉身再跑回來"}
   };
   var demoMediaId=null;
+  /* subject spans the 16:9 frame edge-to-edge: a 4:3 crop would cut
+     head/feet/hands, so these keep a wider frame (see .demo-anim) */
+  var DEMO_WIDE={band:1,deadbug:1,russiantwist:1};       /* 3:2 */
+  var DEMO_FULL={plank:1,pushup:1,climber:1,legraise:1,
+    pigeon:1,bridge:1};                                    /* 16:9 */
   function loadDemoVideo(vid,url,reduced){
     fetch(url).then(function(r){return r.text()}).then(function(b64){
       var bin=atob(b64.trim()), bytes=new Uint8Array(bin.length);
@@ -11177,7 +11193,20 @@
     if(reduced) vid.controls=true;   /* no autoplay loop; user presses play */
     else vid.autoplay=true;
     var wrap=document.createElement("div");
-    wrap.className="demo-anim";
+    wrap.className="demo-anim"+
+      (DEMO_FULL[demoMediaId]?" demo-full":
+       DEMO_WIDE[demoMediaId]?" demo-wide":"");
+    /* portrait/square clips (sumo squat, deep squat, arm curl …):
+       a 4:3 cover crop would cut head and feet, so use the clip's
+       own ratio, centred and capped at 420px tall */
+    vid.addEventListener("loadedmetadata",function(){
+      if(!vid.videoWidth||!vid.videoHeight) return;
+      var r=vid.videoWidth/vid.videoHeight;
+      if(r<4/3){
+        wrap.style.aspectRatio=vid.videoWidth+" / "+vid.videoHeight;
+        wrap.style.maxWidth=Math.round(420*r)+"px";
+      }
+    });
     wrap.appendChild(vid);
     slot.appendChild(wrap);
   }
