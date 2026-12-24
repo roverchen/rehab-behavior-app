@@ -1481,6 +1481,12 @@
   var worldLandmarks = null;    // 3D landmarks, for true joint angles
   var lastSeenAt = 0;
   var stream = null, pose = null, poseBusy = false, rafId = null;
+  var poseSentAt = 0, poseResultAt = 0, lastVideoPlayTry = 0;
+  /* fitness multi-set: between sets the camera stream + pose loop
+     stay alive (fitKeepCamera) so the next set never re-asks for
+     the camera; cleared when the set starts or the session ends */
+  var fitKeepCamera = false;
+  var fitFramingVoiceText = "", fitFramingVoiceLastAt = 0;
   /* portrait display guarantee: when the stream's shape disagrees
      with how the phone is held (landscape 1280x720 on a portrait
      phone), the picture is still presented portrait — shown whole
@@ -2877,6 +2883,7 @@
      most one switch per 1.2s: by countdown the mode has settled
      and is locked for the test. */
   function handleAxisEvidence(ev,tag,now){
+    if($("viewDetail").hidden) return; /* rest: keep the decision */
     if(!shapeMismatch()) return;
     if(phase!=="idle"&&phase!=="done") return;
     var action="";
@@ -2904,6 +2911,7 @@
      to plain contain — at most three tries per camera entry,
      and axis evidence overrides as soon as a body is seen. */
   function rotateTimeoutFallback(now){
+    if($("viewDetail").hidden) return; /* rest: not framing yet */
     if(source!=="sync"||!shapeMismatch()) return;
     if(phase!=="idle") return;
     if(rotateTimeoutStage>=3) return;
@@ -3471,24 +3479,17 @@
          on a phone across the room, so say it too (throttled) —
          a silent fullscreen with no voice guidance is exactly the
          "繼續訓練只有全螢幕" failure */
-      if(typeof fitSession!=="undefined" && fitSession &&
-         fitSession.awaitingCamera && phase==="idle" &&
-         Date.now()>=fitFramingVoiceAt){
-        fitFramingVoiceAt=Date.now()+12000;
-        speak(issue.long);
-      }
+      maybeFitFramingVoice(issue.long, !seen);
     }
     else if(autoArmed){
+      fitFramingVoiceText="";
       var remain=Math.max(1, Math.ceil((AUTO_STABLE_MS-stableMs)/1000));
       setCue("全身都在框裡了，站穩，約 "+remain+" 秒後自動倒數");
     }
     else if(phase==="idle"){
       setCue("已取消自動倒數。按「開始測驗」，或走出畫面再回來入鏡");
-      if(typeof fitSession!=="undefined" && fitSession &&
-         fitSession.awaitingCamera && Date.now()>=fitFramingVoiceAt){
-        fitFramingVoiceAt=Date.now()+12000;
-        speak("全身都在框裡了。按開始測驗，或走出畫面再回來，會自動倒數");
-      }
+      maybeFitFramingVoice(
+        "全身都在框裡了。按開始測驗，或走出畫面再回來，會自動倒數", false);
     }
     /* phase done + full + spent arm: keep the completion cue */
   }
@@ -3522,7 +3523,10 @@
     var reentering=want && !applied;
     camFull=want;
     document.body.classList.toggle("cam-full",want);
-    if(reentering) rebuildVideoElement();
+    /* across fitness sets the same element/stream stayed live the
+       whole rest: rebuilding it is what risks a paused element and
+       dead detection on the next set, so keep it and just re-pin */
+    if(reentering && !fitKeepCamera) rebuildVideoElement();
     if(!want){
       var fg=$("frameGuide");
       fg.style.left=fg.style.top=fg.style.width=fg.style.height="";
@@ -3551,6 +3555,7 @@
     updateDisplayMode(); /* leaving sync drops rotate-display with the image */
   }
   function stopCamera(){
+    fitKeepCamera=false; poseBusy=false;
     if(stream){ stream.getTracks().forEach(function(t){t.stop();}); stream=null; }
     video.srcObject=null;
     resetRotateState();
@@ -3569,8 +3574,28 @@
     stopPhoneSensor();
     refreshStatus();
   }
-  /* the single entry: camera image + real skeleton overlay */
-  function enterSync(){
+  /* a stream that is still delivering: reuse it instead of a new
+     getUserMedia (which re-prompts / is blocked without a tap on
+     iOS when a rest countdown auto-starts the next set) */
+  function cameraLive(){
+    if(!stream || source!=="sync") return false;
+    if(!stream.getVideoTracks) return true;
+    return stream.getVideoTracks().some(function(t){
+      return !t.readyState || t.readyState==="live"; });
+  }
+  function ensureVideoPlaying(){
+    if(!cameraLive() || !video.paused) return;
+    var now=performance.now();
+    if(now-lastVideoPlayTry<1000) return;
+    lastVideoPlayTry=now;
+    var p=video.play();
+    if(p&&p.catch) p.catch(function(){});
+  }
+  /* the single entry: camera image + real skeleton overlay.
+     reuse=true: same live stream across fitness sets — keep the
+     rotate decision, landmarks and detection clock exactly as the
+     rest left them, only re-arm the framing auto-start */
+  function enterSync(reuse){
     source="sync";
     /* a fresh entry is framing again, never the previous result:
        a leftover phase "done" would keep syncCamFull out of
@@ -3580,21 +3605,32 @@
        in frame, and the countdown begins without touching the phone */
     autoArmed=true; stableMs=0; notFullMs=0; fullAnnounced=false;
     lastAutoTick=performance.now(); heldCueUntil=0;
-    camEnteredAt=performance.now(); lastSeenAt=0;
-    resetRotateState(); displayModeKey="";
+    camEnteredAt=performance.now();
+    poseBusy=false; /* a send hung on the old set must not mute this one */
+    fitFramingVoiceText=""; fitFramingVoiceLastAt=0;
+    if(!reuse){
+      lastSeenAt=0; landmarks=null; worldLandmarks=null;
+      resetRotateState(); displayModeKey="";
+    }
     applySourceUI(); sizeCanvas(); updateStreamDiag();
     syncCamFull(true); /* fullscreen + fresh video element, every entry */
     /* backstop: if fullscreen was somehow already applied (no
        transition for syncCamFull to rebuild on), still replace
-       the element the stream was first attached to at card size */
-    if(performance.now()-lastVideoRebuildAt>100) rebuildVideoElement();
+       the element the stream was first attached to at card size.
+       Never on reuse: the element never shrank, and swapping it is
+       what can leave detection staring at a paused frame */
+    if(!reuse && performance.now()-lastVideoRebuildAt>100)
+      rebuildVideoElement();
+    ensureVideoPlaying();
     /* fitness set (incl. the auto-started next set after rest):
        confirm by voice that the camera is live and what happens
        next, so fullscreen never arrives in silence */
     if(typeof fitSession!=="undefined" && fitSession &&
        fitSession.awaitingCamera){
       fitFramingVoiceAt=Date.now()+6000;
-      speak("鏡頭開了，退到全身都在框裡，站穩，會自動倒數開始");
+      /* reuse: startFitSet already announced this set; don't repeat */
+      if(!reuse)
+        speak("鏡頭開了，退到全身都在框裡，站穩，會自動倒數開始");
     }
     refreshStatus();
   }
@@ -3673,6 +3709,13 @@
      the same button retries — there is no camera-less fallback. */
   function startCamera(){
     $("camError").style.display="none";
+    /* stream kept alive across fitness sets: enter framing on it
+       directly — no getUserMedia, no permission prompt, no button */
+    if(cameraLive() && pose){
+      enterSync(true);
+      fitKeepCamera=false; /* consumed (locked-item confirm path too) */
+      refreshStatus(); return;
+    }
     if(cameraBlockedByContext()){
       showCamError(camErrorMessage({name:"SecurityError"})); return;
     }
@@ -3789,7 +3832,7 @@
         pose=new Pose({locateFile:function(f){ return "https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/"+f; }});
         pose.setOptions({modelComplexity:1,smoothLandmarks:true,minDetectionConfidence:.5,minTrackingConfidence:.5});
         pose.onResults(function(res){
-          poseBusy=false;
+          poseBusy=false; poseResultAt=performance.now();
           var tag=poseInputTag, now=performance.now();
           if(res.poseLandmarks){
             var raw=res.poseLandmarks;
@@ -8746,7 +8789,34 @@
      bottom bar for the whole run, so taking the phone out and tapping
      it always ends the test with a result. */
   var phoneTest=null, phoneCdIv=null, phoneTickIv=null, wakeLock=null;
-  var wakeLockPending=false, fitFramingVoiceAt=0;
+  var wakeLockPending=false, wakeLockGen=0, fitFramingVoiceAt=0;
+  /* spoken framing guidance for a fitness set (phone across the
+     room): a changed issue may speak after 6s, the same issue only
+     repeats after 20s — never a loop of the same sentence. "還沒
+     看到人" is only blamed on the person once pose results are
+     actually flowing; while the pipeline is still starting (or
+     hung, which the loop watchdog revives) it stays silent, and
+     only after 8s with no results at all does it say the picture
+     itself has not arrived */
+  function maybeFitFramingVoice(text, notSeen){
+    if(typeof fitSession==="undefined" || !fitSession ||
+       !fitSession.awaitingCamera || phase!=="idle") return;
+    var now=Date.now();
+    if(now<fitFramingVoiceAt) return;
+    if(notSeen){
+      var pipelineAlive=poseResultAt &&
+        performance.now()-poseResultAt<3000;
+      if(!pipelineAlive){
+        if(performance.now()-camEnteredAt<8000) return;
+        text="鏡頭畫面還沒進來，請靠近手機看一下畫面";
+      }
+    }
+    var gap=(text===fitFramingVoiceText)?20000:6000;
+    if(now-fitFramingVoiceLastAt<gap) return;
+    fitFramingVoiceText=text; fitFramingVoiceLastAt=now;
+    fitFramingVoiceAt=now+gap;
+    speak(text);
+  }
   var motionListening=false, motionValid=false, lastMotionAt=0;
   var lastSignalUi=0, phoneDist=4, phonePhaseShown="";
   var phoneSpokeReturn=false, phoneSpokeStill=false;
@@ -8772,6 +8842,10 @@
     return typeof fitSession!=="undefined" && fitSession &&
       fitSession.phase!=="done";
   }
+  function wakeWanted(){
+    return fitWakeWanted() ||
+      (phoneTest && (phase==="countdown"||phase==="running"));
+  }
   function requestWakeLock(){
     if(wakeLock||wakeLockPending) return;
     if(document.visibilityState && document.visibilityState!=="visible")
@@ -8779,8 +8853,17 @@
     try{
       if(navigator.wakeLock && navigator.wakeLock.request){
         wakeLockPending=true;
+        var gen=wakeLockGen;
         navigator.wakeLock.request("screen").then(function(w){
-          wakeLockPending=false; wakeLock=w;
+          wakeLockPending=false;
+          /* released (session ended/saved/abandoned) while the
+             request was in flight: hand it straight back, or the
+             screen can never sleep again after the session */
+          if(gen!==wakeLockGen || !wakeWanted()){
+            try{ w.release(); }catch(e){}
+            return;
+          }
+          wakeLock=w;
           /* the system can take the lock back (tab hidden, low
              battery): clear our handle so the next request is real */
           if(w.addEventListener) w.addEventListener("release",function(){
@@ -8795,6 +8878,7 @@
      a live fitness session is relying on between sets */
   function releaseWakeLock(force){
     if(!force && fitWakeWanted()) return;
+    wakeLockGen++; /* invalidate any request still in flight */
     try{ if(wakeLock) wakeLock.release(); }catch(e){}
     wakeLock=null;
   }
@@ -11345,7 +11429,10 @@
       fitSession.awaitingCamera && fitSession.exId===id;
     if(itemVis(id)==="hidden" && !fitSet) return; /* not suitable for this age */
     cancelActiveTest();
-    stopSource();
+    /* next fitness set on the stream kept alive through the rest:
+       stopping it here is what forced a fresh getUserMedia (and a
+       fresh permission prompt) on every set after the first */
+    if(!(fitSet && fitKeepCamera && cameraLive())) stopSource();
     activeItem=id;
     var st=STATUS[it[3]],
         ready=it[3]==="ready"||it[3]==="phone"||it[3]==="manual";
@@ -11491,6 +11578,7 @@
       return;
     }
     cancelActiveTest();
+    fitKeepCamera=false;
     stopSource();          /* camera off while choosing the next item */
     renderDemoMedia(null); /* drop the muscle animation */
     phase="idle";
@@ -11552,8 +11640,13 @@
     rafId=requestAnimationFrame(loop);
     if(source==="sync"){
       rotateTimeoutFallback(now);
+      ensureVideoPlaying();
+      /* watchdog: a pose.send that never answers (element swapped,
+         stream hiccup) must not mute detection for the rest of the
+         session — after 2s, send again */
+      if(poseBusy && now-poseSentAt>2000) poseBusy=false;
       if(pose && !poseBusy && video.readyState>=2){
-        poseBusy=true;
+        poseBusy=true; poseSentAt=now;
         /* rotate mode feeds MediaPipe the upright rotated copy, so
            detection and every measurement coordinate are upright;
            the tag tells onResults what this frame's coordinates are */
@@ -12708,6 +12801,7 @@
     if(abandon) abandon.addEventListener("click",function(){
       stopFitRest(); stopFitTempo();
       fitSession=null; fitDraft=null; saveState();
+      fitKeepCamera=false; stopSource(); /* camera off, even mid-rest */
       releaseWakeLock(); /* session over: screen may sleep again */
       renderFitness();
     });
@@ -12758,6 +12852,8 @@
         return;
       }
       startDetailSource();
+      fitKeepCamera=false; /* consumed: cancelling this set now
+                              turns the camera off as usual */
     }else{
       fitSession.awaitingCamera=false;
       renderFitness();
@@ -12826,7 +12922,14 @@
     else if(GEN_MODES.indexOf(mode)>=0) reps=gen?gen.reps:0;
     else if(UPPER_MODES.indexOf(mode)>=0) reps=upper?upper.reps:0;
     else if(mode==="heel") reps=heel?heel.reps:0;
-    stopSource(); phase="idle";
+    /* more sets to go: keep stream + pose alive through the rest
+       so the next set starts by itself, no camera re-ask. Last
+       set: camera off now, wake lock released in addFitSet */
+    if(fitSession.sets.length+1<fitSession.targetSets &&
+       cameraLive())
+      fitKeepCamera=true;
+    else stopSource();
+    phase="idle";
     $("fitBanner").hidden=true;
     showFitness(null,true);
     addFitSet({reps:reps,secs:secs},"camera");
@@ -12842,6 +12945,7 @@
     fitRecords.unshift(rec);
     if(fitRecords.length>500) fitRecords.length=500;
     fitSession=null; fitDraft=null; saveState();
+    fitKeepCamera=false; stopSource();
     releaseWakeLock(); /* saved: session over, screen may sleep */
     var bestReps=Math.max.apply(null,rec.sets.map(function(x){
       return x.secs||x.reps||0; }).concat([0]));
@@ -12924,7 +13028,11 @@
         trk!=="child" && trk!=="teen");
   }
   function showFitness(msg,keepScroll){
-    cancelActiveTest(); stopSource(); phase="idle";
+    cancelActiveTest();
+    /* going to the rest card between sets: stream + pose stay
+       alive behind it; every other arrival here turns camera off */
+    if(!(fitKeepCamera && cameraLive())) stopSource();
+    phase="idle";
     renderDemoMedia(null); /* drop the muscle animation */
     setAgeSettingsOpen(false); /* home always starts folded to one line */
     foldRecordCards();         /* records card too */
