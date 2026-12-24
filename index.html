@@ -903,7 +903,7 @@
         <p class="note" id="recordsNote">紀錄只存在這支手機，不會上傳。</p>
         <p class="note storage-warn" id="storageWarn" hidden>這支手機的瀏覽器目前不允許保存（例如無痕模式）：紀錄和年齡設定只會保留到關閉這個頁面為止，關掉就清除。想跨天保存，請用一般模式開啟。</p>
         <div class="records-actions">
-          <button type="button" class="btn btn-export" id="btnExport">匯出報告（PDF）</button>
+          <button type="button" class="btn btn-export" id="btnExport">匯出復健報告（PDF）</button>
         </div>
         <p class="export-hint" id="exportHint" role="status" hidden></p>
       </section>
@@ -957,7 +957,7 @@
       <div id="fitHistory"></div>
       <p class="note">紀錄只存在這支手機，不會上傳。總訓練量＝每組次數×重量加總（徒手重量 0，訓練量以組數與次數看）。</p>
       <div class="records-actions">
-        <button type="button" class="btn btn-export" id="btnFitExport">匯出報告（PDF）</button>
+        <button type="button" class="btn btn-export" id="btnFitExport">匯出健身報告（PDF）</button>
       </div>
       <p class="export-hint" id="fitExportHint" role="status" hidden></p>
     </section>
@@ -11558,16 +11558,22 @@
       : "練習目標（依分軌，非同齡常模）";
     return kind+"："+c;
   }
-  function buildReport(){
+  /* one report per mode: rehab exports measurements, age-group
+     comparison, screening and check-ins; fitness exports training,
+     personal bests and weight/activity. Shared header (date, age
+     track) and the non-diagnosis disclaimer stay in both. */
+  function buildReport(mode){
+    mode=(mode==="fitness")?"fitness":"rehab";
     var now=new Date();
     var stamp=now.getFullYear()+"/"+(now.getMonth()+1)+"/"+now.getDate()+" "+
       String(now.getHours()).padStart(2,"0")+":"+
       String(now.getMinutes()).padStart(2,"0");
     var trk=currentTrack();
-    var html='<h1>'+(trk==="child"?"兒童體適能量測報告（家長陪同）"
-      :trk==="teen"?"青少年體適能量測報告"
-      :trk==="young"?"年輕成人體能量測報告"
-      :trk==="prevent"?"居家預防量測報告":"居家復健量測報告")+'</h1>'+
+    var html='<h1>'+(mode==="fitness"?"健身報告"
+      :"復健報告"+(trk==="child"?"（兒童體適能量測，家長陪同）"
+      :trk==="teen"?"（青少年體適能量測）"
+      :trk==="young"?"（年輕成人體能量測）"
+      :trk==="prevent"?"（居家預防量測）":"（居家量測）"))+'</h1>'+
       '<p class="report-meta">匯出日期：'+stamp+'</p>';
     if(hasAgeProfile()){
       var p=profile(), sex=$("selSex").value;
@@ -11580,8 +11586,11 @@
           : "年齡："+escapeHtml(p.ageLabel)+"（"+escapeHtml(p.bandLabel)+"）")+
         sexLabel+
         (p.clamped?"（低於 6 歲分軌起點，對照借用 "+
-          escapeHtml(p.bandLabel)+"，僅供參考）":"")+'</p>'+
-        '<p class="report-meta">常模來源：'+
+          escapeHtml(p.bandLabel)+"，僅供參考）":"")+'</p>';
+      if(mode==="fitness"){
+        html+='<p class="report-meta">健身模式跟自己比：個人最佳與上次紀錄，不做同齡常模判定。</p>';
+      }else{
+        html+='<p class="report-meta">常模來源：'+
         (p.isChild||p.isTeen
           ? "立定跳遠、仰臥起坐、坐姿體前彎教育部體適能 PR50（12–16 歲逐歲／範圍，12 歲以下無常模用練習目標）；握力對照 AWGS 2019 肌少症篩檢切點（男 <28 公斤、女 <18 公斤，篩檢參考非診斷）；其餘項目為依分軌練習目標，非年齡常模。兒童紀錄只存本機，需家長同意與陪同。"
           : p.isYoung
@@ -11590,10 +11599,13 @@
           ? "椅子起身 Barros-Poblete 等人 2025（智利樣本）／Rikli &amp; Jones 1999 中間 50% 範圍；單腳站 Springer 2007 睜眼平均（扶椅、單次、上限 30 秒，條件不同）；TUG 同齡平均 Bohannon 2006／Tromsø；步速同齡平均 Bohannon 步速統合分析；握力對照 AWGS 2019 肌少症篩檢切點（男 <28 公斤、女 <18 公斤，篩檢參考非診斷）；其餘項目為依分軌練習目標，非年齡常模。"
           : "椅子起身、TUG、前後腳站 CDC STEADI 參考；單腳站 Springer 2007 睜眼平均（扶椅、單次、上限 30 秒，條件不同）；步速 0.8／1.0 公尺／秒一般參考；握力對照 AWGS 2019 肌少症篩檢切點（男 <28 公斤、女 <18 公斤，篩檢參考非診斷）；其餘項目為依分軌練習目標，非年齡常模。")+
         '</p>';
+      }
     }else{
-      html+='<p class="report-meta">分軌：尚未設定年齡，未分軌；同齡對照未顯示，練習劑量為扶持保守版。</p>';
+      html+='<p class="report-meta">分軌：尚未設定年齡，未分軌；'+
+        (mode==="fitness"?"訓練劑量為扶持保守版。"
+          :"同齡對照未顯示，練習劑量為扶持保守版。")+'</p>';
     }
-    if(screening){
+    if(mode==="rehab" && screening){
       var slv=screenText(screening.level,screening.answers);
       html+='<h2>安全篩檢</h2><p class="report-latest">'+
         escapeHtml(formatRecordWhen(screening))+' 填答：<strong>'+
@@ -11611,7 +11623,7 @@
     }
     var checkinDays=Object.keys(checkins).filter(function(k){
       return checkins[k].length; }).sort().reverse();
-    if(checkinDays.length){
+    if(mode==="rehab" && checkinDays.length){
       var weekCount=0, nowD=new Date();
       var dow2=(nowD.getDay()+6)%7;
       var monday2=new Date(nowD.getFullYear(),nowD.getMonth(),
@@ -11629,14 +11641,14 @@
           }).join("、")+"）";
         }).join("；")+'。</p>';
     }
-    if(Object.keys(walkLog).length){
+    if(mode==="rehab" && Object.keys(walkLog).length){
       var wst=walkStats();
       html+='<h2>步行計畫（手動打卡）</h2><p class="report-latest">'+
         '每日目標 '+walkGoal+' 分鐘；本週達標 '+wst.weekDays+
         ' 天；連續達標 '+wst.streak+' 天；今天 '+wst.today+
         ' 分鐘。全天步行未自動追蹤，為使用者手動記錄。</p>';
     }
-    ITEMS.forEach(function(it){
+    if(mode==="rehab") ITEMS.forEach(function(it){
       var mine=records.filter(function(r){ return r.itemId===it[0]; });
       if(!mine.length) return;
       var latest=mine[0];
@@ -11655,7 +11667,7 @@
         }).join("")+
         '</tbody></table>';
     });
-    if(fitRecords.length){
+    if(mode==="fitness" && fitRecords.length){
       var fMonday=fitWeekStart().getTime();
       var fCur=fitAggregate(fMonday,fMonday+7*864e5);
       var fPrev=fitAggregate(fMonday-7*864e5,fMonday);
@@ -11675,7 +11687,24 @@
             (r.rpe?'｜RPE '+r.rpe:'')+'</td></tr>';
         }).join("")+'</tbody></table>';
     }
-    if(weightLog.length && weightVisible()){
+    if(mode==="fitness" && fitRecords.length){
+      var pbRows=FIT_EX.map(function(ex){
+        var pb=fitPB(ex.id);
+        if(!pb.last) return "";
+        return '<tr><td>'+escapeHtml(ex.name)+'</td><td>'+
+          (pb.bestW>0?pb.bestW+' 公斤・':'徒手・')+
+          (ex.timed?'撐 '+Math.round(pb.bestReps)+' 秒'
+                   :'單組 '+pb.bestReps+' 次')+'</td><td>'+
+          escapeHtml(formatRecordWhen(pb.last))+'：'+
+          pb.last.sets.map(function(x){
+            return escapeHtml(fitSetText(ex,x)); }).join("、")+
+          '</td></tr>';
+      }).join("");
+      if(pbRows) html+='<h2>個人最佳與上次紀錄</h2>'+
+        '<table><thead><tr><th>動作</th><th>個人最佳</th><th>上次紀錄</th></tr></thead><tbody>'+
+        pbRows+'</tbody></table>';
+    }
+    if(mode==="fitness" && weightLog.length && weightVisible()){
       var wAvg=weightAvg(0,7), wPrev=weightAvg(7,14);
       var wStart=weightLog[weightLog.length-1];
       var wMonday=fitWeekStart().getTime();
@@ -11695,19 +11724,24 @@
             '<td>'+w.kg+' 公斤</td><td>'+(w.waist?w.waist+' 公分':'—')+'</td></tr>';
         }).join("")+'</tbody></table>';
     }
-    html+='<p class="report-disclaimer">本報告為居家自我量測紀錄，不是醫療診斷；疼痛、頭暈或胸悶請停止並就醫諮詢。</p>'+
-      '<p class="report-foot">紀錄保存在使用者手機本機，由使用者自行匯出分享；未測滿、手扶或條件不符的紀錄不做同齡判定，也不進個人趨勢。</p>';
+    html+='<p class="report-disclaimer">本報告為居家自我'+
+      (mode==="fitness"?"訓練":"量測")+
+      '紀錄，不是醫療診斷；疼痛、頭暈或胸悶請停止並就醫諮詢。</p>'+
+      '<p class="report-foot">紀錄保存在使用者手機本機，由使用者自行匯出分享；'+
+      (mode==="fitness"
+        ?"總訓練量＝每組次數×重量加總，徒手組重量 0 以組數與次數看；與自己比，不做同齡常模判定。"
+        :"未測滿、手扶或條件不符的紀錄不做同齡判定，也不進個人趨勢。")+'</p>';
     $("reportSheet").innerHTML=html;
   }
   $("btnExport").addEventListener("click",function(){
     if(!records.length && !screening &&
-       !Object.keys(checkins).length && !fitRecords.length &&
-       !weightLog.length){
-      showExportHint("還沒有紀錄，先完成一次量測或安全篩檢，再回來匯出報告。");
+       !Object.keys(checkins).length &&
+       !Object.keys(walkLog).length){
+      showExportHint("還沒有復健紀錄，先完成一次量測或安全篩檢，再回來匯出復健報告。");
       return;
     }
     showExportHint("");
-    buildReport();
+    buildReport(appMode);
     $("reportOverlay").hidden=false;
     document.body.classList.add("printing-report");
     document.body.style.overflow="hidden";
@@ -12713,13 +12747,14 @@
     unlockVoice(); if(appMode!=="fitness") applyAppMode("fitness");
   });
   $("btnFitExport").addEventListener("click",function(){
-    if(!fitRecords.length&&!weightLog.length&&!records.length){
+    if(!fitRecords.length&&!(weightLog.length&&weightVisible())){
       var h=$("fitExportHint");
       h.hidden=false;
-      h.textContent="還沒有訓練或體重紀錄，先完成一次訓練再匯出。";
+      h.textContent="還沒有訓練或體重紀錄，先完成一次訓練再匯出健身報告。";
       return;
     }
-    buildReport();
+    $("fitExportHint").hidden=true;
+    buildReport(appMode);
     $("reportOverlay").hidden=false;
     document.body.classList.add("printing-report");
     document.body.style.overflow="hidden";
