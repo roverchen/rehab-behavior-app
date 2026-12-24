@@ -1554,7 +1554,10 @@
   /* fitness mode: separate log from rehab records; switching modes
      never touches the other mode's data */
   var appMode="rehab";     /* rehab | fitness */
-  var fitRecords=[];       /* [{id,ts,exId,name,muscle,weight,sets,volume,rpe}] */
+  var fitRecords=[];       /* one record per finished set:
+     [{id,ts,exId,name,muscle,weight,setNo,targetSets,sets:[set],
+       volume,rpe}] — older multi-set records keep sets.length>1
+     and no setNo; every stat reads sets, so both shapes work */
   var fitDraft=null;       /* unfinished session, resumed from 今日訓練 */
   /* saved training defaults: tapping an exercise starts set 1
      with these, then the item page's 訓練設定 line edits the
@@ -1615,7 +1618,7 @@
         if(data.appMode==="fitness"||data.appMode==="rehab")
           appMode=data.appMode;
         if(Array.isArray(data.fitRecords))
-          fitRecords=data.fitRecords.filter(validFitRecord).slice(0,500);
+          fitRecords=data.fitRecords.filter(validFitRecord).slice(0,2000);
         if(data.fitDraft && typeof data.fitDraft.exId==="string" &&
            Array.isArray(data.fitDraft.sets) &&
            data.fitDraft.sets.every(validFitSet))
@@ -1654,7 +1657,7 @@
         screening:screening, checkins:checkins,
         pwaHintDismissed:pwaHintDismissed,
         walkGoal:walkGoal, walkLog:walkLog,
-        appMode:appMode, fitRecords:fitRecords.slice(0,500),
+        appMode:appMode, fitRecords:fitRecords.slice(0,2000),
         fitDraft:fitDraft, fitPrefs:fitPrefs,
         weightLog:weightLog.slice(0,1000), weightGoal:weightGoal,
         profile:{ageMode:ageMode,
@@ -11682,6 +11685,16 @@
        An unfinished camera set is not counted; a rest keeps
        counting and still auto-starts the next set. */
     if(typeof fitSession!=="undefined" && fitSession &&
+       fitSession.inDetail && fitSession.phase==="done"){
+      /* all sets already recorded one by one: 回清單 simply
+         closes the session with its summary */
+      cancelActiveTest(); stopSource(); stopFitTempo();
+      renderDemoMedia(null);
+      phase="idle";
+      finishFitSession();
+      return;
+    }
+    if(typeof fitSession!=="undefined" && fitSession &&
        fitSession.inDetail){
       var wasCounting=fitSession.awaitingCamera &&
         !fitSession.awaitingStart && fitSession.phase==="ready";
@@ -12059,13 +12072,15 @@
         '、核心 '+fCur.muscle["核心"]+'、髖 '+fCur.muscle["髖"]+
         '。訓練量＝每組次數×重量加總，徒手組重量 0 以組數計；與自己上週比，不做同齡常模判定。</p>'+
         '<table><thead><tr><th>日期時間</th><th>訓練</th><th>內容</th></tr></thead><tbody>'+
-        fitRecords.slice(0,20).map(function(r){
+        fitRecords.slice(0,30).map(function(r){
           var ex2=fitExById(r.exId);
           return '<tr><td class="when">'+escapeHtml(formatRecordWhen(r))+'</td>'+
-            '<td>'+escapeHtml(r.name)+'</td><td>'+
+            '<td>'+escapeHtml(r.name)+
+            (r.setNo?' 第 '+r.setNo+' 組':'')+'</td><td>'+
             r.sets.map(function(x){ return escapeHtml(fitSetText(ex2,x)); }).join("、")+
-            '｜總訓練量 '+fitFmt(fitVolume(r.sets))+' 公斤・次'+
-            '｜消耗估計約 '+fitFmt(fitRecordKcal(r))+' 大卡（MET×體重×實際時間）'+
+            (r.sets.length===1?''
+              :'｜總訓練量 '+fitFmt(fitVolume(r.sets))+' 公斤・次'+
+               '｜消耗估計約 '+fitFmt(fitRecordKcal(r))+' 大卡（MET×體重×實際時間）')+
             (r.rpe?'｜RPE '+r.rpe:'')+'</td></tr>';
         }).join("")+'</tbody></table>';
     }
@@ -12289,7 +12304,8 @@
     var sets=r.sets.map(function(x){
       return ex.timed?Math.round(x.secs||0)+" 秒":(x.reps||0)+" 次";
     }).join("、");
-    return "上次 "+formatRecordWhen(r)+"："+sets+
+    return "上次 "+formatRecordWhen(r)+"："+
+      (r.setNo?"第 "+r.setNo+" 組 ":"")+sets+
       (r.weight>0?"・"+r.weight+" 公斤":"・徒手")+
       "｜個人最佳 "+(pb.bestW>0?pb.bestW+" 公斤・":"")+
       (ex.timed?"撐 "+Math.round(pb.bestReps)+" 秒":"單組 "+pb.bestReps+" 次");
@@ -12632,7 +12648,32 @@
     }
     return {exs:exs};
   }
+  /* drafts from before per-set recording hold finished sets that
+     were never saved as records; backfill them once, one record
+     per set, so upgrading (or tapping 不再延續) loses nothing.
+     Sets already recorded carry recId and are skipped — including
+     one whose record the user deleted on purpose. */
+  function backfillDraftRecords(){
+    if(!fitDraft||!fitDraft.sets.length) return;
+    if(fitDraft.sets.every(function(x){ return !!x.recId; })) return;
+    var ex=fitExById(fitDraft.exId); if(!ex) return;
+    var now=Date.now(), n=fitDraft.sets.length;
+    fitDraft.sets.forEach(function(x,i){
+      if(x.recId) return;
+      var rec={id:now+"-bf"+i+"-"+Math.random().toString(36).slice(2,7),
+        ts:now-(n-i)*1000,exId:ex.id,name:ex.name,muscle:ex.muscle,
+        weight:x.weight!=null?x.weight:fitDraft.weight,
+        setNo:i+1,targetSets:fitDraft.targetSets,
+        sets:[x],volume:fitVolume([x]),dur:x.dur||0,
+        kcal:x.kcal!=null?x.kcal:null,rpe:null};
+      x.recId=rec.id;
+      fitRecords.unshift(rec);
+    });
+    if(fitRecords.length>2000) fitRecords.length=2000;
+    saveState();
+  }
   function renderFitToday(){
+    backfillDraftRecords();
     var box=$("fitToday"), html="";
     /* week dots, Monday first — same head as 今日練習 */
     var now=new Date(), dow=(now.getDay()+6)%7;
@@ -12656,9 +12697,10 @@
       if(ex) html+='<p class="fit-vs">上次未完成的訓練：<strong>'+
         escapeHtml(ex.name)+"</strong>，已做 "+fitDraft.sets.length+"／"+
         fitDraft.targetSets+" 組"+
-        (fitDraft.weight>0?"・"+fitDraft.weight+" 公斤":"・徒手")+"。</p>"+
+        (fitDraft.weight>0?"・"+fitDraft.weight+" 公斤":"・徒手")+
+        "。已完成的組都已各自紀錄。</p>"+
         '<div class="fit-actions"><button type="button" class="btn btn-primary" id="btnFitResume">延續這次訓練</button>'+
-        '<button type="button" class="btn btn-ghost" id="btnFitDropDraft">放棄未完成</button></div>';
+        '<button type="button" class="btn btn-ghost" id="btnFitDropDraft">不再延續</button></div>';
     }
     var today0=new Date(); today0.setHours(0,0,0,0);
     var doneIds=fitRecords.filter(function(r){
@@ -12701,7 +12743,7 @@
       /* 延續訓練 goes straight to the integrated item page, like
          set 1: a camera set waits for the bottom 開啟鏡頭開始
          tap (no auto camera), manual shows its entry, and a
-         finished session shows completion + save there */
+         finished session shows the completion summary there */
       if(fitSession.phase==="done") openFitDetail();
       else if(fitSession.method==="camera")
         openFitDetail("延續訓練，第 "+
@@ -12992,7 +13034,7 @@
         fitSession.targetSets+" 組",focusManual:true});
   }
   function saveFitDraft(){
-    if(!fitSession){ fitDraft=null; return; }
+    if(!fitSession||fitSession.phase==="done"){ fitDraft=null; return; }
     fitDraft={exId:fitSession.exId,weight:fitSession.weight,
       targetSets:fitSession.targetSets,rest:fitSession.rest,
       tempo:fitSession.tempo,method:fitSession.method,
@@ -13009,32 +13051,32 @@
   }
   /* fitness home: only a one-line in-progress bar. The session
      itself (set x/y, rest countdown, manual entry, completion +
-     save, abandon) lives integrated on the item page — there is
+     summary, end) lives integrated on the item page — there is
      no intermediate training-block screen any more. */
   function renderFitSession(){
     var card=$("fitSessionCard");
     if(!fitSession){ card.hidden=true; card.innerHTML=""; return; }
     card.hidden=false;
     var state=fitSession.phase==="rest" ? "休息中，休息完自動開始下一組"
-      : fitSession.phase==="done" ? "全部組數完成，待儲存"
+      : fitSession.phase==="done" ? "全部組數完成，已自動紀錄"
       : "已做 "+fitSession.sets.length+"／"+fitSession.targetSets+" 組";
     card.innerHTML='<div class="fit-resume-bar">'+
       '<span class="what">訓練進行中：'+escapeHtml(fitSession.name)+
       "・第 "+Math.min(fitSession.sets.length+1,fitSession.targetSets)+
       "／"+fitSession.targetSets+" 組（"+state+"）</span>"+
       '<button type="button" class="btn btn-primary" id="btnFitReturn">回到訓練</button>'+
-      '<button type="button" class="btn btn-ghost" id="btnFitAbandonHome">結束訓練，不儲存</button></div>';
+      '<button type="button" class="btn btn-ghost" id="btnFitEndHome">結束訓練</button></div>';
     $("btnFitReturn").addEventListener("click",function(){
       unlockVoice(); resumeFitDetail();
     });
-    $("btnFitAbandonHome").addEventListener("click",function(){
-      unlockVoice(); abandonFitSession();
+    $("btnFitEndHome").addEventListener("click",function(){
+      unlockVoice(); endFitSession();
     });
   }
   /* return from the list to the integrated item page, in whatever
      phase the session was left: a camera set still waits for the
      bottom 開啟鏡頭開始 tap, rest keeps its original end time,
-     done shows completion + save, manual shows its entry */
+     done shows the completion summary, manual shows its entry */
   function resumeFitDetail(){
     if(!fitSession) return;
     if(fitSession.phase==="ready" && fitSession.method==="camera")
@@ -13045,14 +13087,23 @@
         (fitSession.sets.length+1)+" 組",focusManual:true});
     else openFitDetail();
   }
-  function abandonFitSession(){
+  /* end the session early (or from the home bar): sets already
+     finished are already recorded one by one, so ending keeps
+     them — there is no save / discard choice any more */
+  function endFitSession(){
     stopFitRest(); stopFitTempo();
     fitSettingsOpen=false;
+    var done=fitSession?fitSession.sets.length:0;
+    var name=fitSession?fitSession.name:"";
     fitSession=null; fitDraft=null; saveState();
     fitKeepCamera=false; stopSource(); /* camera off, even mid-rest */
     releaseWakeLock(); /* session over: screen may sleep again */
-    if(!$("viewDetail").hidden) showFitness("已結束訓練，沒有儲存。");
-    else renderFitness();
+    var msg=done>0
+      ? "已結束訓練："+name+"已完成的 "+done+" 組都已各自紀錄。"
+      : "已結束訓練。";
+    if(!$("viewDetail").hidden) showFitness(msg);
+    else{ renderFitness(); var m=$("fitMsg");
+      m.hidden=false; m.textContent=msg; }
   }
   /* the integrated panel on the item page + the fitness header:
      動作名・第 X/Y 組 / 目標次數, then the 訓練設定 one line
@@ -13087,21 +13138,26 @@
       var vol=fitVolume(fitSession.sets);
       var totalDur=fitSession.sets.reduce(function(a,x){
         return a+(x.dur||0); },0);
-      html+='<p class="fit-vs">全部組數完成。總訓練量 <strong>'+
+      var lastSet=fitSession.sets[fitSession.sets.length-1];
+      var lastRec=lastSet&&lastSet.recId
+        ? fitRecordById(lastSet.recId) : null;
+      var curRpe=lastRec&&lastRec.rpe?lastRec.rpe:null;
+      html+='<p class="fit-vs">全部組數完成，每組都已自動紀錄。總訓練量 <strong>'+
         fitFmt(vol)+' 公斤・次</strong>'+
         (vol===0?"（徒手，以組數與次數計）":"")+
         "；實際訓練時間約 "+Math.round(totalDur)+" 秒，"+
-        escapeHtml(fitKcalNote(fitSession.sets))+"。</p>"+
+        escapeHtml(fitKcalNote(fitSession.sets))+
+        (fitSession.pbUpdated?"。個人最佳更新！":"。")+"</p>"+
         fixLastSetHtml(ex)+
         '<div class="fit-form"><div class="field">'+
-        '<label for="fitRpe">自覺強度 RPE（1–10，選填）</label>'+
+        '<label for="fitRpe">自覺強度 RPE（1–10，選填，選了就記在最後一組）</label>'+
         '<select id="fitRpe"><option value="">不填</option>'+
         [1,2,3,4,5,6,7,8,9,10].map(function(n){
-          return '<option value="'+n+'">'+n+
+          return '<option value="'+n+'"'+(n===curRpe?" selected":"")+">"+n+
             (n<=3?"（輕鬆）":n<=6?"（有點累）":n<=8?"（很累）":"（接近極限）")+
             "</option>"; }).join("")+"</select></div></div>"+
         '<div class="fit-actions">'+
-        '<button type="button" class="btn btn-primary" id="btnFitSave">儲存訓練紀錄</button>'+
+        '<button type="button" class="btn btn-primary" id="btnFitDoneHome">回訓練清單</button>'+
         '<button type="button" class="btn btn-ghost" id="btnFitExtraSet">再加一組</button></div>';
     }else if(fitSession.method==="manual"){ /* ready, manual entry */
       html+='<div class="fit-form"><div class="field">'+
@@ -13114,8 +13170,9 @@
     }else if(fitSession.tempo){
       html+='<p class="note">節奏提示：三聲低音慢慢放、一聲高音推起。</p>';
     }
-    html+='<div class="fit-actions">'+
-      '<button type="button" class="btn btn-ghost" id="btnFitAbandon">結束訓練，不儲存</button></div>';
+    if(fitSession.phase!=="done")
+      html+='<div class="fit-actions">'+
+        '<button type="button" class="btn btn-ghost" id="btnFitEnd">結束訓練</button></div>';
     panel.innerHTML=html;
     panel.hidden=false;
     /* stage + bottom bar per phase: camera ready keeps both (the
@@ -13147,6 +13204,11 @@
       "（鏡頭數錯可修正）</label>"+
       '<input id="fitFixReps" type="number" inputmode="numeric" min="0" max="1000" step="1" value="'+v+'"></div></div>';
   }
+  function fitRecordById(id){
+    for(var i=0;i<fitRecords.length;i++)
+      if(fitRecords[i].id===id) return fitRecords[i];
+    return null;
+  }
   function applyFixLastSet(ex){
     var input=$("fitFixReps");
     if(!input||!fitSession.sets.length) return;
@@ -13154,6 +13216,15 @@
     if(!(v>=0&&v<=1000)) return;
     var last=fitSession.sets[fitSession.sets.length-1];
     if(ex&&ex.timed){ last.secs=v; last.reps=0; } else last.reps=v;
+    /* the set was recorded the moment it finished: correcting the
+       count corrects that record too (same object in-session,
+       looked up by recId after a resume) */
+    var rec=last.recId?fitRecordById(last.recId):null;
+    if(rec&&rec.sets.length){
+      if(ex&&ex.timed){ rec.sets[0].secs=v; rec.sets[0].reps=0; }
+      else rec.sets[0].reps=v;
+      rec.volume=fitVolume(rec.sets);
+    }
     saveFitDraft(); saveState();
   }
   function wireFitDetail(ex){
@@ -13191,9 +13262,18 @@
         Math.max(0,Math.ceil((fitSession.restEndsAt-Date.now())/1000));
       speak("多休息三十秒");
     });
-    var save=$("btnFitSave");
-    if(save) save.addEventListener("click",function(){
-      unlockVoice(); applyFixLastSet(ex); saveFitRecord();
+    var rpeSel=$("fitRpe");
+    if(rpeSel) rpeSel.addEventListener("change",function(){
+      var last=fitSession.sets[fitSession.sets.length-1];
+      var rec=last&&last.recId?fitRecordById(last.recId):null;
+      if(!rec) return;
+      var v=parseInt(rpeSel.value,10);
+      rec.rpe=(v>=1&&v<=10)?v:null;
+      saveState(); /* optional, never blocks finishing */
+    });
+    var doneHome=$("btnFitDoneHome");
+    if(doneHome) doneHome.addEventListener("click",function(){
+      unlockVoice(); applyFixLastSet(ex); finishFitSession();
     });
     var extra=$("btnFitExtraSet");
     if(extra) extra.addEventListener("click",function(){
@@ -13202,21 +13282,40 @@
       fitSession.phase="ready"; saveFitDraft(); saveState();
       startFitSet({focusManual:true});
     });
-    var abandon=$("btnFitAbandon");
-    if(abandon) abandon.addEventListener("click",function(){
-      unlockVoice(); abandonFitSession();
+    var endBtn=$("btnFitEnd");
+    if(endBtn) endBtn.addEventListener("click",function(){
+      unlockVoice(); endFitSession();
     });
   }
+  /* a finished set (target reached or stopped early) is recorded
+     immediately as its own record — time, exercise, set number,
+     reps, weight, duration, kcal — never waiting for the whole
+     session or a save tap, so leaving or closing mid-session
+     loses nothing already done */
   function addFitSet(vals,method){
     var ex=fitExById(fitSession.exId);
     var dur=Math.round(Math.max(0,vals.dur!=null?vals.dur
       : ex&&ex.timed?(vals.secs||0):(vals.reps||0)*3)*10)/10;
     var kc=fitSetKcal(ex,dur);
-    fitSession.sets.push({reps:vals.reps||0,secs:vals.secs||0,
+    var setObj={reps:vals.reps||0,secs:vals.secs||0,
       dur:dur,kcal:kc.kcal,kgUsed:kc.kg,kgAssumed:kc.assumed,
       target:ex?ex.target:null,
-      weight:fitSession.weight,method:method});
-    saveFitDraft(); saveState();
+      weight:fitSession.weight,method:method};
+    var pbBefore=fitPB(fitSession.exId);
+    fitSession.sets.push(setObj);
+    var rec={id:Date.now()+"-"+Math.random().toString(36).slice(2,7),
+      ts:Date.now(),exId:fitSession.exId,name:fitSession.name,
+      muscle:fitSession.muscle,weight:fitSession.weight,
+      setNo:fitSession.sets.length,targetSets:fitSession.targetSets,
+      sets:[setObj],volume:fitVolume([setObj]),dur:dur,
+      kcal:kc.kcal,rpe:null};
+    setObj.recId=rec.id;
+    fitRecords.unshift(rec);
+    if(fitRecords.length>2000) fitRecords.length=2000;
+    if(pbBefore.last &&
+       (fitSession.weight>pbBefore.bestW ||
+        (setObj.secs||setObj.reps||0)>pbBefore.bestReps))
+      fitSession.pbUpdated=true;
     var reached=fitReachedMsg; fitReachedMsg=null;
     if(!reached && ex && (ex.timed
         ? (vals.secs||0)>=ex.target : (vals.reps||0)>=ex.target))
@@ -13224,13 +13323,16 @@
     fitSession.restPrefix=reached;
     if(fitSession.sets.length>=fitSession.targetSets){
       fitSession.phase="done";
-      speak((reached?reached+"。":"")+"全部組數完成，記得儲存訓練紀錄");
+      speak((reached?reached+"。":"")+
+        "全部組數完成，每組都已自動紀錄"+
+        (fitSession.pbUpdated?"，個人最佳更新":""));
       releaseWakeLock(); /* all sets done: no rest to stay awake for */
     }else{
       fitSession.phase="rest";
       startFitRest();
     }
-    /* rest countdown / completion + save show right here on the
+    saveFitDraft(); saveState();
+    /* rest countdown / completion summary show right here on the
        item page; only a set finished while backed out to the list
        (manual entry cannot happen there, camera neither) would
        fall back to the home bar */
@@ -13388,59 +13490,56 @@
     else stopSource();
     phase="idle";
     /* stay on the item page: addFitSet renders the rest countdown
-       (stream kept alive inline) or completion + save there */
+       (stream kept alive inline) or the completion summary there */
     addFitSet({reps:reps,secs:secs,dur:dur},"camera");
   }
-  function saveFitRecord(){
-    var rpe=parseInt(($("fitRpe")||{}).value,10);
-    var rec={id:Date.now()+"-"+Math.random().toString(36).slice(2,7),
-      ts:Date.now(),exId:fitSession.exId,name:fitSession.name,
-      muscle:fitSession.muscle,weight:fitSession.weight,
-      sets:fitSession.sets,volume:fitVolume(fitSession.sets),
-      dur:Math.round(fitSession.sets.reduce(function(a,x){
-        return a+(x.dur||0); },0)*10)/10,
-      kcal:fitSetsKcal(fitSession.sets),
-      rpe:(rpe>=1&&rpe<=10)?rpe:null};
-    var pbBefore=fitPB(rec.exId);
-    fitRecords.unshift(rec);
-    if(fitRecords.length>500) fitRecords.length=500;
+  /* all sets done and 回訓練清單 tapped: every set is already
+     recorded, so this only closes the session with a summary */
+  function finishFitSession(){
+    if(!fitSession) return;
+    stopFitRest(); stopFitTempo();
+    var sets=fitSession.sets, name=fitSession.name;
+    var totalDur=Math.round(sets.reduce(function(a,x){
+      return a+(x.dur||0); },0));
+    var pb=!!fitSession.pbUpdated;
     fitSession=null; fitDraft=null; saveState();
     fitSettingsOpen=false;
     fitKeepCamera=false; stopSource();
-    releaseWakeLock(); /* saved: session over, screen may sleep */
-    var bestReps=Math.max.apply(null,rec.sets.map(function(x){
-      return x.secs||x.reps||0; }).concat([0]));
-    var isPB=rec.weight>pbBefore.bestW||bestReps>pbBefore.bestReps;
-    showFitness("已儲存："+rec.name+" "+rec.sets.length+" 組，總訓練量 "+
-      fitFmt(rec.volume)+" 公斤・次，實際訓練時間約 "+
-      Math.round(rec.dur||0)+" 秒，"+fitKcalNote(rec.sets)+
-      (rec.rpe?"，RPE "+rec.rpe:"")+
-      (isPB&&pbBefore.last?"。個人最佳更新！":"。"));
+    releaseWakeLock(); /* session over: screen may sleep again */
+    showFitness("已紀錄："+name+" "+sets.length+" 組（每組一筆），總訓練量 "+
+      fitFmt(fitVolume(sets))+" 公斤・次，實際訓練時間約 "+
+      totalDur+" 秒，"+fitKcalNote(sets)+
+      (pb?"。個人最佳更新！":"。"));
   }
   function renderFitHistory(){
     /* the folded one line: total count + latest session */
     var latest=fitRecords[0];
     $("fitRecordsSummaryValue").textContent = latest
-      ? fitRecords.length+"筆・最近 "+latest.name+" "+latest.sets.length+"組"
+      ? fitRecords.length+"筆・最近 "+latest.name+
+        (latest.setNo?" 第"+latest.setNo+"組"
+                      :" "+latest.sets.length+"組")
       : "尚無紀錄";
     $("fitRecordsToggle").classList.toggle("is-empty", !latest);
     var box=$("fitHistory");
     if(!fitRecords.length){
-      box.innerHTML='<p class="empty">還沒有訓練紀錄。完成一次訓練並儲存後，會出現在這裡，也能看每週訓練量。</p>';
+      box.innerHTML='<p class="empty">還沒有訓練紀錄。完成一組就會自動紀錄一筆，出現在這裡，也能看每週訓練量。</p>';
       return;
     }
-    box.innerHTML='<ul class="fit-hist">'+fitRecords.slice(0,30).map(function(r){
+    box.innerHTML='<ul class="fit-hist">'+fitRecords.slice(0,60).map(function(r){
       var ex=fitExById(r.exId);
+      var single=r.sets.length===1;
       return '<li><div class="top"><span class="what">'+escapeHtml(r.name)+
+        (r.setNo?" 第 "+r.setNo+" 組":"")+
         '</span><span class="when">'+escapeHtml(formatRecordWhen(r))+'</span>'+
         '<button type="button" class="fit-del" data-fdel="'+escapeHtml(r.id)+'">刪除</button></div>'+
         '<div class="detail">'+r.sets.map(function(x){
           return escapeHtml(fitSetText(ex,x)); }).join("、")+
-        "｜總訓練量 "+fitFmt(fitVolume(r.sets))+" 公斤・次"+
-        "｜消耗估計約 "+fitFmt(fitRecordKcal(r))+" 大卡"+
+        (single?""
+          :"｜總訓練量 "+fitFmt(fitVolume(r.sets))+" 公斤・次"+
+           "｜消耗估計約 "+fitFmt(fitRecordKcal(r))+" 大卡")+
         (r.rpe?"｜RPE "+r.rpe:"")+"</div></li>";
     }).join("")+"</ul>"+
-    (fitRecords.length>30?'<p class="note">只顯示最近 30 筆，統計包含全部紀錄。</p>':"");
+    (fitRecords.length>60?'<p class="note">只顯示最近 60 筆，統計包含全部紀錄。</p>':"");
     box.querySelectorAll("[data-fdel]").forEach(function(b){
       b.addEventListener("click",function(){
         var id=b.getAttribute("data-fdel");
