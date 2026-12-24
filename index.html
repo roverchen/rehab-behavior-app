@@ -3883,10 +3883,11 @@
     if(source==="sync") syncCamFull(true); /* cancelled: framing, fullscreen */
   }
   /* the one entry that opens the camera/sensor for the open item:
-     the 開啟鏡頭開始 tap and the fitness auto-start (rest finished,
-     延續訓練, tapping an exercise) all come through here, so voice,
-     framing auto-countdown, counting and recording can never
-     diverge between a manual and an automatic start */
+     the 開啟鏡頭開始 tap (set 1 / resumed set wait for exactly
+     this) and the fitness auto-start (rest finished) all come
+     through here, so voice, framing auto-countdown, counting and
+     recording can never diverge between a manual and an
+     automatic start */
   function startDetailSource(){
     unlockVoice();   /* synchronous in the tap, before camera/sensor async */
     /* fitness training needs no safety screening: a fitness camera
@@ -3904,6 +3905,12 @@
       speak("已確認有人陪，請陪同者在旁邊再開始");
       renderReady(); renderItems();
       return;
+    }
+    if(fitSet){
+      /* the bottom tap is what starts a waiting first / resumed
+         set: only now hold the screen awake for the session */
+      fitSession.awaitingStart=false;
+      requestWakeLock();
     }
     if(isManualMode()) saveManualRecord();
     else if(isPhoneMode()) startPhoneSensor(); else startCamera();
@@ -8839,8 +8846,11 @@
      the foreground (visibilitychange below), so a slept screen
      delays the next set instead of losing it. */
   function fitWakeWanted(){
+    /* awaitingStart: first set / resumed set on the item page
+       waiting for the bottom 開啟鏡頭開始 tap — camera still
+       off, screen may sleep */
     return typeof fitSession!=="undefined" && fitSession &&
-      fitSession.phase!=="done";
+      fitSession.phase!=="done" && !fitSession.awaitingStart;
   }
   function wakeWanted(){
     return fitWakeWanted() ||
@@ -11547,7 +11557,11 @@
       fb.textContent="健身訓練・"+fitSession.name+" 第 "+
         (fitSession.sets.length+1)+"／"+fitSession.targetSets+" 組"+
         (fitSession.weight>0?"・"+fitSession.weight+" 公斤":"・徒手")+
-        "。鏡頭自動計次，做完這一組按「停下來」；"+
+        (fitSession.awaitingStart
+          ? (isLocked(id)
+            ? "。這一項需要有人陪：請陪同者在旁邊，按下方按鈕確認後，再按「開啟鏡頭開始」；鏡頭不會自動開啟。"
+            : "。準備好按下方「開啟鏡頭開始」，鏡頭才會開啟；做完這一組按「停下來」。")
+          : "。鏡頭自動計次，做完這一組按「停下來」；")+
         (fitSession.tempo?"節奏提示開：三聲低音慢慢放、一聲高音推起。":"");
     }else fb.hidden=true;
     $("viewCatalog").hidden=true;
@@ -11574,7 +11588,11 @@
       cancelActiveTest(); stopSource(); stopFitTempo();
       renderDemoMedia(null); /* drop the muscle animation */
       phase="idle"; fitSession.awaitingCamera=false;
-      showFitness("這一組沒有計次，回到訓練。準備好再按開始這一組。");
+      /* awaitingStart survives: this set still has not opened
+         the camera, so re-entering waits for the bottom tap */
+      showFitness(fitSession.awaitingStart
+        ? "還沒開始這一組，回到訓練。準備好再按開始這一組，進項目頁後按下方「開啟鏡頭開始」。"
+        : "這一組沒有計次，回到訓練。準備好再按開始這一組。");
       return;
     }
     cancelActiveTest();
@@ -12322,9 +12340,10 @@
      same combination (see daily rotation above). Yesterday's
      exercises are skipped, relaxing only when a muscle has no
      other candidate. Either way the list itself is the entry:
-     tapping an exercise starts set 1 directly with the standing
-     settings in the age card; the library below is only for
-     free choice. */
+     tapping an exercise prepares set 1 with the standing
+     settings in the age card (camera sets open the item page
+     and wait for its bottom 開啟鏡頭開始 tap); the library
+     below is only for free choice. */
   function fitTodayList(doneIds,forDate){
     forDate=forDate||new Date();
     var visible=fitVisibleEx();
@@ -12492,14 +12511,17 @@
         tempo:!!fitDraft.tempo,method:fitDraft.method,
         sets:fitDraft.sets.slice(),
         phase:fitDraft.sets.length>=fitDraft.targetSets?"done":"ready",
-        awaitingCamera:false};
-      /* 延續訓練 starts the next set through the same entry as
-         開始這一組 (voice guidance, camera counting, recording) —
-         it must not stop at a ready card / bare fullscreen */
+        awaitingCamera:false,awaitingStart:false};
+      /* 延續訓練, like set 1: a camera set opens the item page
+         and waits for the bottom 開啟鏡頭開始 tap (no auto
+         camera); manual resumes straight into its entry */
       if(fitSession.phase==="done"){
         renderFitness();
         $("fitTodayCard").scrollIntoView();
-      }else startFitSet({announce:"延續訓練，第 "+
+      }else if(fitSession.method==="camera")
+        openFitSetWaiting("延續訓練，第 "+
+          (fitSession.sets.length+1)+" 組");
+      else startFitSet({announce:"延續訓練，第 "+
         (fitSession.sets.length+1)+" 組",focusManual:true});
     });
     var drop=$("btnFitDropDraft");
@@ -12575,8 +12597,9 @@
   }
   /* standing training settings in the age card: adjust any time
      beforehand, every change saves at once; tapping a 今日訓練 /
-     動作庫 exercise then starts set 1 with these values directly,
-     no confirmation step. Weight left blank means that
+     動作庫 exercise then prepares set 1 with these values (a
+     camera set opens the item page and waits for its bottom
+     開啟鏡頭開始 tap). Weight left blank means that
      exercise's last weight (bodyweight if never done); a filled
      weight (0 = bodyweight) is used as-is. The form is built
      once and left alone by re-renders so typing is never
@@ -12588,7 +12611,7 @@
     card.dataset.built="1"; card.dataset.locked=String(locked);
     var trk=currentTrack();
     card.innerHTML='<h2>訓練設定</h2>'+
-      '<p class="fit-vs">點今日訓練或動作庫的動作，直接用這裡的設定開始第 1 組。</p>'+
+      '<p class="fit-vs">點今日訓練或動作庫的動作，會用這裡的設定進入第 1 組。</p>'+
       '<div class="fit-form">'+
       '<div class="field"><label for="fitWeight">重量（公斤，選填）</label>'+
       '<input id="fitWeight" type="number" inputmode="decimal" min="0" max="300" step="0.5" '+
@@ -12641,7 +12664,7 @@
     saveState();
     renderAgeSummary(); /* training settings are the fitness one line */
   }
-  /* tap an exercise, start set 1: snapshot the standing settings
+  /* tap an exercise, prepare set 1: snapshot the standing settings
      (later edits in the settings card apply to the next exercise,
      not this session); manual-only exercises stay manual */
   function startFitExercise(exId){
@@ -12657,12 +12680,17 @@
       weight:Math.round(weight*10)/10,targetSets:fitPrefs.sets,
       rest:fitPrefs.rest,tempo:fitPrefs.tempo,
       method:ex.method==="manual"?"manual":fitPrefs.method,
-      sets:[],phase:"ready",awaitingCamera:false};
+      sets:[],phase:"ready",awaitingCamera:false,awaitingStart:false};
     saveFitDraft(); saveState();
-    /* tapping the exercise starts set 1 directly, same entry as
-       every later set (rest-end auto-start, 延續訓練) */
-    startFitSet({announce:ex.name+"，第 1 組，共 "+
-      fitSession.targetSets+" 組",focusManual:true});
+    /* set 1 does not auto-open the camera: open the item page
+       and wait for its bottom 開啟鏡頭開始 tap. Manual entry is
+       unchanged. Later sets still auto-start when rest ends. */
+    if(fitSession.method==="camera")
+      openFitSetWaiting(ex.name+"，第 1 組，共 "+
+        fitSession.targetSets+" 組");
+    else
+      startFitSet({announce:ex.name+"，第 1 組，共 "+
+        fitSession.targetSets+" 組",focusManual:true});
   }
   function saveFitDraft(){
     if(!fitSession){ fitDraft=null; return; }
@@ -12724,7 +12752,9 @@
       if(fitSession.method==="camera"){
         html+='<div class="fit-actions">'+
           '<button type="button" class="btn btn-primary" id="btnFitCamSet">開始這一組（鏡頭計次）</button></div>'+
-          '<p class="note">按開始會直接開鏡頭，全身入鏡站穩會自動倒數；做完這一組按「停下來」，休息完自動開始下一組。</p>';
+          '<p class="note">'+(fitSession.awaitingStart
+            ? '按開始會進項目頁，鏡頭不會自動開啟；準備好再按下方「開啟鏡頭開始」。做完這一組按「停下來」，休息完自動開始下一組。'
+            : '按開始會直接開鏡頭，全身入鏡站穩會自動倒數；做完這一組按「停下來」，休息完自動開始下一組。')+'</p>';
       }else{
         html+='<div class="fit-form"><div class="field">'+
           '<label for="fitManualReps">這一組'+(ex&&ex.timed?"撐了幾秒":"做了幾次")+"</label>"+
@@ -12761,7 +12791,12 @@
     if(fix) fix.addEventListener("change",function(){ applyFixLastSet(ex); });
     var cam=$("btnFitCamSet");
     if(cam) cam.addEventListener("click",function(){
-      startFitSet({focusManual:true});
+      /* backed out of the waiting item page before opening the
+         camera: return there, still no auto camera */
+      if(fitSession.awaitingStart)
+        openFitSetWaiting(fitSession.name+"，第 "+
+          (fitSession.sets.length+1)+" 組");
+      else startFitSet({focusManual:true});
     });
     var man=$("btnFitManualSet");
     if(man) man.addEventListener("click",function(){
@@ -12822,20 +12857,40 @@
     }
     $("fitTodayCard").scrollIntoView();
   }
+  /* set 1 and a resumed set do NOT auto-open the camera: open
+     the item page and wait there until the bottom 開啟鏡頭開始
+     button is tapped (startDetailSource then opens the camera).
+     awaitingStart keeps the wake lock off while waiting, and
+     survives backing out to the training block, whose 開始這一組
+     button then returns here instead of opening the camera. */
+  function openFitSetWaiting(announce){
+    if(!fitSession||fitSession.phase==="done") return;
+    unlockVoice();
+    fitSession.phase="ready";
+    fitSession.awaitingCamera=true;
+    fitSession.awaitingStart=true;
+    releaseWakeLock(); /* not started yet: screen may sleep */
+    speak(announce+"。"+(isLocked(fitSession.exId)
+      ? "這一項需要有人陪，請陪同者在旁邊，按下方按鈕確認後，再按開啟鏡頭開始"
+      : "準備好，按下方開啟鏡頭開始，鏡頭才會開啟"));
+    openItem(fitSession.exId);
+  }
   /* THE entry for starting one set, shared by every path that gets
-     there: tapping an exercise (set 1), 開始這一組, 休息好了開始
-     下一組, rest countdown reaching zero (auto), 延續訓練 (resume
-     an unfinished session) and 再加一組. Camera sets open the item
-     AND the camera (startDetailSource — the same code as the
-     開啟鏡頭開始 tap), then framing auto-countdown, voice guidance,
-     counting and the finishFitCameraSet -> addFitSet recording all
-     follow exactly as a manual start. If the camera cannot open
-     (permission/gesture), the detail page keeps its 開啟鏡頭開始
-     button as the retry, with awaitingCamera still set. */
+     there: 開始這一組 (after a cancelled set), 休息好了開始下一組,
+     rest countdown reaching zero (auto), manual set 1 / 延續訓練
+     and 再加一組. Camera sets open the item AND the camera
+     (startDetailSource — the same code as the 開啟鏡頭開始 tap),
+     then framing auto-countdown, voice guidance, counting and the
+     finishFitCameraSet -> addFitSet recording all follow exactly
+     as a manual start. Set 1 / resumed camera sets instead wait
+     on the item page (openFitSetWaiting above). If the camera
+     cannot open (permission/gesture), the detail page keeps its
+     開啟鏡頭開始 button as the retry, with awaitingCamera set. */
   function startFitSet(opts){
     if(!fitSession||fitSession.phase==="done") return;
     opts=opts||{};
     unlockVoice();
+    fitSession.awaitingStart=false;
     requestWakeLock(); /* whole session incl. rest: no screen sleep */
     fitSession.phase="ready";
     var setNo=fitSession.sets.length+1;
