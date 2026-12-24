@@ -3465,13 +3465,31 @@
       $("bottomBar").hidden =
         source!=="none" && !full && phase==="idle";
     if(now<heldCueUntil || source==="none") return;
-    if(!full) setCue(issue.long, true);
+    if(!full){
+      setCue(issue.long, true);
+      /* fitness set, camera live but framing not ready: the cue is
+         on a phone across the room, so say it too (throttled) —
+         a silent fullscreen with no voice guidance is exactly the
+         "繼續訓練只有全螢幕" failure */
+      if(typeof fitSession!=="undefined" && fitSession &&
+         fitSession.awaitingCamera && phase==="idle" &&
+         Date.now()>=fitFramingVoiceAt){
+        fitFramingVoiceAt=Date.now()+12000;
+        speak(issue.long);
+      }
+    }
     else if(autoArmed){
       var remain=Math.max(1, Math.ceil((AUTO_STABLE_MS-stableMs)/1000));
       setCue("全身都在框裡了，站穩，約 "+remain+" 秒後自動倒數");
     }
-    else if(phase==="idle")
+    else if(phase==="idle"){
       setCue("已取消自動倒數。按「開始測驗」，或走出畫面再回來入鏡");
+      if(typeof fitSession!=="undefined" && fitSession &&
+         fitSession.awaitingCamera && Date.now()>=fitFramingVoiceAt){
+        fitFramingVoiceAt=Date.now()+12000;
+        speak("全身都在框裡了。按開始測驗，或走出畫面再回來，會自動倒數");
+      }
+    }
     /* phase done + full + spent arm: keep the completion cue */
   }
 
@@ -3570,6 +3588,14 @@
        transition for syncCamFull to rebuild on), still replace
        the element the stream was first attached to at card size */
     if(performance.now()-lastVideoRebuildAt>100) rebuildVideoElement();
+    /* fitness set (incl. the auto-started next set after rest):
+       confirm by voice that the camera is live and what happens
+       next, so fullscreen never arrives in silence */
+    if(typeof fitSession!=="undefined" && fitSession &&
+       fitSession.awaitingCamera){
+      fitFramingVoiceAt=Date.now()+6000;
+      speak("鏡頭開了，退到全身都在框裡，站穩，會自動倒數開始");
+    }
     refreshStatus();
   }
   function showCamError(msg){
@@ -3813,7 +3839,12 @@
     stopSpeaking();
     if(source==="sync") syncCamFull(true); /* cancelled: framing, fullscreen */
   }
-  $("btnSyncStart").addEventListener("click",function(){
+  /* the one entry that opens the camera/sensor for the open item:
+     the 開啟鏡頭開始 tap and the fitness auto-start (rest finished,
+     延續訓練, tapping an exercise) all come through here, so voice,
+     framing auto-countdown, counting and recording can never
+     diverge between a manual and an automatic start */
+  function startDetailSource(){
     unlockVoice();   /* synchronous in the tap, before camera/sensor async */
     /* fitness training needs no safety screening: a fitness camera
        set starts at once. A rehab test still asks the 5 questions
@@ -3835,7 +3866,8 @@
     else if(isPhoneMode()) startPhoneSensor(); else startCamera();
     };
     if(fitSet) startNow(); else requireScreening(startNow);
-  });
+  }
+  $("btnSyncStart").addEventListener("click",startDetailSource);
 
   /* ---------- test flow (the open ready item decides the mode) ---------- */
   var MODE_UI={
@@ -8714,6 +8746,7 @@
      bottom bar for the whole run, so taking the phone out and tapping
      it always ends the test with a result. */
   var phoneTest=null, phoneCdIv=null, phoneTickIv=null, wakeLock=null;
+  var wakeLockPending=false, fitFramingVoiceAt=0;
   var motionListening=false, motionValid=false, lastMotionAt=0;
   var lastSignalUi=0, phoneDist=4, phonePhaseShown="";
   var phoneSpokeReturn=false, phoneSpokeStill=false;
@@ -8728,17 +8761,61 @@
   function vibrate(pattern){
     try{ if(navigator.vibrate) navigator.vibrate(pattern); }catch(e){}
   }
-  function requestWakeLock(){
-    try{
-      if(navigator.wakeLock && navigator.wakeLock.request)
-        navigator.wakeLock.request("screen").then(function(w){ wakeLock=w; })
-          .catch(function(){});
-    }catch(e){}
+  /* Screen Wake Lock: held for a whole fitness session (sets AND
+     the 90s rest between them — without it the screen sleeps mid-
+     rest, the countdown/voice stall, and the next set never starts
+     by itself) and for phone-sensor tests. Unsupported browsers
+     silently skip; the rest-end logic also catches up on return to
+     the foreground (visibilitychange below), so a slept screen
+     delays the next set instead of losing it. */
+  function fitWakeWanted(){
+    return typeof fitSession!=="undefined" && fitSession &&
+      fitSession.phase!=="done";
   }
-  function releaseWakeLock(){
+  function requestWakeLock(){
+    if(wakeLock||wakeLockPending) return;
+    if(document.visibilityState && document.visibilityState!=="visible")
+      return; /* request would reject; visibilitychange retries */
+    try{
+      if(navigator.wakeLock && navigator.wakeLock.request){
+        wakeLockPending=true;
+        navigator.wakeLock.request("screen").then(function(w){
+          wakeLockPending=false; wakeLock=w;
+          /* the system can take the lock back (tab hidden, low
+             battery): clear our handle so the next request is real */
+          if(w.addEventListener) w.addEventListener("release",function(){
+            if(wakeLock===w) wakeLock=null;
+          });
+        }).catch(function(){ wakeLockPending=false; });
+      }
+    }catch(e){ wakeLockPending=false; }
+  }
+  /* force=true only for leaving fitness mode mid-session; a plain
+     release (camera cancel, phone test end) must not drop the lock
+     a live fitness session is relying on between sets */
+  function releaseWakeLock(force){
+    if(!force && fitWakeWanted()) return;
     try{ if(wakeLock) wakeLock.release(); }catch(e){}
     wakeLock=null;
   }
+  document.addEventListener("visibilitychange",function(){
+    if(document.visibilityState!=="visible") return;
+    /* back in the foreground: revive voice/audio iOS may have
+       paused while hidden, re-take the wake lock the system
+       released, and if the rest already ran out while the screen
+       was asleep, start the next set now instead of waiting for a
+       throttled interval tick */
+    try{ if(voiceSupported) speechSynthesis.resume(); }catch(e){}
+    ensureAudio();
+    if((appMode==="fitness" && fitWakeWanted()) ||
+       (phoneTest && (phase==="countdown"||phase==="running")))
+      requestWakeLock();
+    if(appMode==="fitness" && fitWakeWanted() &&
+       fitSession.phase==="rest" &&
+       fitSession.restEndsAt && Date.now()>=fitSession.restEndsAt &&
+       typeof endFitRest==="function")
+      endFitRest(true);
+  });
   function phonePhaseLabel(ph){
     return {"stand-wait":"準備起身","stand":"起身中","out":"走出去",
       "turn":"轉身中","return":"走回來","walk-wait":"準備走","walk":"走路中",
@@ -12320,13 +12397,21 @@
         muscle:fitExById(fitDraft.exId).muscle,weight:fitDraft.weight,
         targetSets:fitDraft.targetSets,rest:fitDraft.rest,
         tempo:!!fitDraft.tempo,method:fitDraft.method,
-        sets:fitDraft.sets.slice(),phase:"ready",awaitingCamera:false};
-      renderFitness();
-      $("fitTodayCard").scrollIntoView();
+        sets:fitDraft.sets.slice(),
+        phase:fitDraft.sets.length>=fitDraft.targetSets?"done":"ready",
+        awaitingCamera:false};
+      /* 延續訓練 starts the next set through the same entry as
+         開始這一組 (voice guidance, camera counting, recording) —
+         it must not stop at a ready card / bare fullscreen */
+      if(fitSession.phase==="done"){
+        renderFitness();
+        $("fitTodayCard").scrollIntoView();
+      }else startFitSet({announce:"延續訓練，第 "+
+        (fitSession.sets.length+1)+" 組",focusManual:true});
     });
     var drop=$("btnFitDropDraft");
     if(drop) drop.addEventListener("click",function(){
-      fitDraft=null; saveState(); renderFitness();
+      fitDraft=null; saveState(); releaseWakeLock(); renderFitness();
     });
   }
   function renderFitWeek(){
@@ -12481,10 +12566,10 @@
       method:ex.method==="manual"?"manual":fitPrefs.method,
       sets:[],phase:"ready",awaitingCamera:false};
     saveFitDraft(); saveState();
-    renderFitness();
-    $("fitTodayCard").scrollIntoView({block:"start"});
-    var head=$("fitSessionTitle");
-    if(head){ try{ head.focus({preventScroll:true}); }catch(e){} }
+    /* tapping the exercise starts set 1 directly, same entry as
+       every later set (rest-end auto-start, 延續訓練) */
+    startFitSet({announce:ex.name+"，第 1 組，共 "+
+      fitSession.targetSets+" 組",focusManual:true});
   }
   function saveFitDraft(){
     if(!fitSession){ fitDraft=null; return; }
@@ -12516,9 +12601,12 @@
         return "<li>第 "+(i+1)+" 組："+escapeHtml(fitSetText(ex,x))+"</li>";
       }).join("")+"</ul>";
     if(fitSession.phase==="rest"){
+      var restLeft=fitSession.restEndsAt
+        ? Math.max(0,Math.ceil((fitSession.restEndsAt-Date.now())/1000))
+        : fitSession.rest;
       html+='<div class="fit-rest"><div class="lab">休息，下一組準備</div>'+
-        '<div class="big" id="fitRestNum">'+fitSession.rest+'</div>'+
-        '<div class="lab">秒後開始下一組（語音會提醒）</div></div>'+
+        '<div class="big" id="fitRestNum">'+restLeft+'</div>'+
+        '<div class="lab">秒後自動開始下一組（語音會提醒，螢幕保持亮著）</div></div>'+
         fixLastSetHtml(ex)+
         '<div class="fit-actions">'+
         '<button type="button" class="btn btn-primary" id="btnFitSkipRest">休息好了，開始下一組</button>'+
@@ -12543,7 +12631,7 @@
       if(fitSession.method==="camera"){
         html+='<div class="fit-actions">'+
           '<button type="button" class="btn btn-primary" id="btnFitCamSet">開始這一組（鏡頭計次）</button></div>'+
-          '<p class="note">進鏡頭畫面後按「開啟鏡頭開始」，全身入鏡站穩會自動倒數；做完這一組按「停下來」。</p>';
+          '<p class="note">按開始會直接開鏡頭，全身入鏡站穩會自動倒數；做完這一組按「停下來」，休息完自動開始下一組。</p>';
       }else{
         html+='<div class="fit-form"><div class="field">'+
           '<label for="fitManualReps">這一組'+(ex&&ex.timed?"撐了幾秒":"做了幾次")+"</label>"+
@@ -12580,9 +12668,7 @@
     if(fix) fix.addEventListener("change",function(){ applyFixLastSet(ex); });
     var cam=$("btnFitCamSet");
     if(cam) cam.addEventListener("click",function(){
-      unlockVoice();
-      fitSession.awaitingCamera=true;
-      openItem(fitSession.exId);
+      startFitSet({focusManual:true});
     });
     var man=$("btnFitManualSet");
     if(man) man.addEventListener("click",function(){
@@ -12593,11 +12679,19 @@
     });
     var skip=$("btnFitSkipRest");
     if(skip) skip.addEventListener("click",function(){
-      unlockVoice(); applyFixLastSet(ex); endFitRest(false);
+      /* manual early start: same auto-start path as rest-end,
+         just without the 休息結束 announcement */
+      unlockVoice(); endFitRest(false);
     });
     var more=$("btnFitMoreRest");
     if(more) more.addEventListener("click",function(){
+      unlockVoice();
       fitSession.restEndsAt+=30000;
+      fitSession.restWarned=false; fitSession.restBeepedFor=null;
+      var num=$("fitRestNum");
+      if(num) num.textContent=
+        Math.max(0,Math.ceil((fitSession.restEndsAt-Date.now())/1000));
+      speak("多休息三十秒");
     });
     var save=$("btnFitSave");
     if(save) save.addEventListener("click",function(){
@@ -12605,15 +12699,16 @@
     });
     var extra=$("btnFitExtraSet");
     if(extra) extra.addEventListener("click",function(){
-      applyFixLastSet(ex);
+      unlockVoice(); applyFixLastSet(ex);
       fitSession.targetSets=fitSession.sets.length+1;
       fitSession.phase="ready"; saveFitDraft(); saveState();
-      renderFitSession();
+      startFitSet({focusManual:true});
     });
     var abandon=$("btnFitAbandon");
     if(abandon) abandon.addEventListener("click",function(){
-      stopFitRest();
+      stopFitRest(); stopFitTempo();
       fitSession=null; fitDraft=null; saveState();
+      releaseWakeLock(); /* session over: screen may sleep again */
       renderFitness();
     });
   }
@@ -12624,6 +12719,7 @@
     if(fitSession.sets.length>=fitSession.targetSets){
       fitSession.phase="done";
       speak("全部組數完成，記得儲存訓練紀錄");
+      releaseWakeLock(); /* all sets done: no rest to stay awake for */
       renderFitness();
     }else{
       fitSession.phase="rest";
@@ -12632,35 +12728,90 @@
     }
     $("fitTodayCard").scrollIntoView();
   }
-  function startFitRest(){
+  /* THE entry for starting one set, shared by every path that gets
+     there: tapping an exercise (set 1), 開始這一組, 休息好了開始
+     下一組, rest countdown reaching zero (auto), 延續訓練 (resume
+     an unfinished session) and 再加一組. Camera sets open the item
+     AND the camera (startDetailSource — the same code as the
+     開啟鏡頭開始 tap), then framing auto-countdown, voice guidance,
+     counting and the finishFitCameraSet -> addFitSet recording all
+     follow exactly as a manual start. If the camera cannot open
+     (permission/gesture), the detail page keeps its 開啟鏡頭開始
+     button as the retry, with awaitingCamera still set. */
+  function startFitSet(opts){
+    if(!fitSession||fitSession.phase==="done") return;
+    opts=opts||{};
+    unlockVoice();
+    requestWakeLock(); /* whole session incl. rest: no screen sleep */
+    fitSession.phase="ready";
+    var setNo=fitSession.sets.length+1;
+    if(fitSession.method==="camera"){
+      fitSession.awaitingCamera=true;
+      fitFramingVoiceAt=Date.now()+4000;
+      speak((opts.announce?opts.announce+"。":"第 "+setNo+" 組。")+
+        "開啟鏡頭，全身入鏡站穩，會自動倒數開始");
+      openItem(fitSession.exId);
+      if(isLocked(fitSession.exId)){
+        /* companion confirmation must be a real tap, never faked
+           by an auto-start */
+        speak("這一項需要有人陪，請陪同者在旁邊，按下方按鈕確認後開始");
+        return;
+      }
+      startDetailSource();
+    }else{
+      fitSession.awaitingCamera=false;
+      renderFitness();
+      $("fitTodayCard").scrollIntoView({block:"start"});
+      speak((opts.announce?opts.announce+"。":"第 "+setNo+" 組。")+
+        "開始，做完填"+(fitExById(fitSession.exId)&&
+        fitExById(fitSession.exId).timed?"秒數":"次數"));
+      if(opts.focusManual){
+        var input=$("fitManualReps");
+        if(input) try{ input.focus({preventScroll:true}); }catch(e){}
+      }
+    }
+  }
+  function startFitRest(keepEndsAt){
     stopFitRest();
-    fitSession.restEndsAt=Date.now()+fitSession.rest*1000;
-    fitSession.restWarned=false;
-    speak("這一組完成，休息"+fitSession.rest+"秒");
+    requestWakeLock(); /* rest is where the screen used to sleep */
+    if(!keepEndsAt||!fitSession.restEndsAt){
+      fitSession.restEndsAt=Date.now()+fitSession.rest*1000;
+      fitSession.restWarned=false;
+      fitSession.restBeepedFor=null;
+      speak("這一組完成，休息"+fitSession.rest+
+        "秒，休息完自動開始下一組");
+    }
     fitRestIv=setInterval(function(){
       if(!fitSession||fitSession.phase!=="rest"){ stopFitRest(); return; }
       var remain=Math.ceil((fitSession.restEndsAt-Date.now())/1000);
       var num=$("fitRestNum");
       if(num) num.textContent=Math.max(0,remain);
-      if(remain===10&&!fitSession.restWarned){
+      /* <=10, not ===10: a throttled tick must not skip the warning */
+      if(remain<=10&&remain>3&&!fitSession.restWarned){
         fitSession.restWarned=true; speak("休息十秒，準備下一組");
       }
-      if(remain<=3&&remain>0) beep(660,120,0);
+      if(remain<=3&&remain>0&&fitSession.restBeepedFor!==remain){
+        fitSession.restBeepedFor=remain; beep(660,120,0);
+      }
       if(remain<=0) endFitRest(true);
     },250);
   }
   function stopFitRest(){
     if(fitRestIv){ clearInterval(fitRestIv); fitRestIv=null; }
   }
+  /* rest over (countdown zero, 休息好了 tap, or returning to the
+     foreground after the screen slept): start the next set by
+     itself — voice + camera counting — no extra tap needed */
   function endFitRest(announce){
     stopFitRest();
-    if(!fitSession) return;
+    if(!fitSession||fitSession.phase!=="rest") return;
     var ex=fitExById(fitSession.exId);
     applyFixLastSet(ex);
     fitSession.phase="ready";
-    if(announce){ beep(990,200,0); speak("休息結束，下一組準備"); }
-    renderFitness();
-    $("fitTodayCard").scrollIntoView();
+    fitSession.restEndsAt=null;
+    if(announce) beep(990,200,0);
+    startFitSet({announce:(announce?"休息結束，":"")+"第 "+
+      (fitSession.sets.length+1)+" 組"});
   }
   /* camera set finished (intercepted in endTest): read the count
      from whichever analyzer was running, write no rehab record */
@@ -12691,6 +12842,7 @@
     fitRecords.unshift(rec);
     if(fitRecords.length>500) fitRecords.length=500;
     fitSession=null; fitDraft=null; saveState();
+    releaseWakeLock(); /* saved: session over, screen may sleep */
     var bestReps=Math.max.apply(null,rec.sets.map(function(x){
       return x.secs||x.reps||0; }).concat([0]));
     var isPB=rec.weight>pbBefore.bestW||bestReps>pbBefore.bestReps;
@@ -12788,6 +12940,24 @@
     renderFitness();
     syncAgeExtras();
     if(!keepScroll) window.scrollTo(0,0);
+    /* a live session keeps the screen awake; a rest whose interval
+       was stopped (mode switch away and back) resumes from its
+       original end time, or starts the next set if it already
+       ran out while away */
+    if(fitWakeWanted()){
+      requestWakeLock();
+      if(fitSession.phase==="rest" && !fitRestIv){
+        if(fitSession.restEndsAt && Date.now()>=fitSession.restEndsAt)
+          endFitRest(true);
+        else{
+          if(fitSession.restEndsAt) speak("休息還剩 "+
+            Math.max(1,Math.ceil(
+              (fitSession.restEndsAt-Date.now())/1000))+
+            " 秒，休息完自動開始下一組");
+          startFitRest(true);
+        }
+      }
+    }
   }
   function applyAppMode(m){
     appMode=m; saveState();
@@ -12805,6 +12975,8 @@
         "<strong>用鏡頭</strong>、走動項目<strong>手機放口袋</strong>、"+
         "量不到的<strong>手動記錄</strong>。";
       stopFitRest();
+      releaseWakeLock(true); /* leaving fitness: don't hold the screen;
+                                returning re-requests in showFitness */
       showCatalog();
     }
   }
