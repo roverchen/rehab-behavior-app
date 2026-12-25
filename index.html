@@ -157,6 +157,8 @@
     font-size:14.5px;font-weight:800;line-height:1.5;white-space:nowrap}
   /* inside a today card the toggle is an inset row, not a second card */
   .today-card .others-toggle{background:var(--bg);box-shadow:none;border-radius:14px;margin-top:14px}
+  /* same inset row inside the records card （紀錄明細 fold) */
+  .records-card .others-toggle{background:var(--bg);box-shadow:none;border-radius:14px;margin-top:8px}
   .today-card .list-body .ready-list{box-shadow:none;border-radius:14px}
   #fitTodayCard{scroll-margin-top:16px}
   /* other items: bottom section inside the folded 為你推薦 block */
@@ -1018,7 +1020,14 @@
         <h3 class="fit-sub">本週訓練量</h3>
         <div id="fitWeek"></div>
       </div>
-      <div id="fitHistory"></div>
+      <!-- record detail list folds to one line under the weekly
+           volume, which itself stays visible -->
+      <button type="button" class="others-toggle" id="fitHistToggle" aria-expanded="false" aria-controls="fitHistory">
+        <span id="fitHistLabel">紀錄明細（0 筆）</span>
+        <span class="others-count toggle-hint">點開展開</span>
+        <span class="chev" aria-hidden="true">›</span>
+      </button>
+      <div class="list-body" id="fitHistory" hidden></div>
       <p class="note">紀錄只存在這支手機，不會上傳。總訓練量＝每組次數×重量加總（徒手重量 0，訓練量以組數與次數看）。</p>
       <div class="records-actions">
         <button type="button" class="btn btn-export" id="btnFitExport">匯出健身報告（PDF）</button>
@@ -2227,6 +2236,8 @@
   function foldRecordCards(){
     setFoldOpen("recordsToggle","recordsBody",false);
     setFoldOpen("fitRecordsToggle","fitRecordsBody",false);
+    /* 紀錄明細 inside the fitness records card folds back too */
+    setFoldOpen("fitHistToggle","fitHistory",false);
   }
   /* one-line fold summaries render their values as small chips
      on the right of the title (settings card, records cards,
@@ -12330,6 +12341,7 @@
   wireToggle("ageToggle","ageSettingsBody");
   wireToggle("recordsToggle","recordsBody");
   wireToggle("fitRecordsToggle","fitRecordsBody");
+  wireToggle("fitHistToggle","fitHistory");
   wireToggle("readyToggle","readyBody");
   wireToggle("fitLibToggle","fitLibBody");
   wireToggle("howtoToggle","howtoBody");
@@ -14131,6 +14143,7 @@
                           :" "+latest.sets.length+"組"),"wrap"]])
       : foldChipsHtml([["尚無紀錄","muted"]]);
     $("fitRecordsToggle").classList.toggle("is-empty", !latest);
+    $("fitHistLabel").textContent="紀錄明細（"+fitRecords.length+" 筆）";
     var box=$("fitHistory");
     if(!fitRecords.length){
       box.innerHTML='<p class="empty">還沒有訓練紀錄。完成一組就會自動紀錄一筆，出現在這裡，也能看每週訓練量。</p>';
