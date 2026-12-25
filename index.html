@@ -795,6 +795,10 @@
   @media (max-width:560px){
     .fit-settings-toggle{gap:8px}
     .fit-settings-label{font-size:17px}
+    /* five chips now （目標 first): shrink so the row stays one line */
+    .fit-settings-toggle{gap:6px}
+    .fit-settings .fold-chips{gap:4px}
+    .fit-settings .fold-chip{font-size:12.5px;padding:2px 6px}
   }
   .fit-settings-body{padding:6px 2px 8px}
   /* two columns even on phones: five fields must not push the
@@ -1580,7 +1584,10 @@
      with these, then the item page's 訓練設定 line edits the
      session and these defaults together; weight null = use that
      exercise's last weight (bodyweight if never done) */
-  var fitPrefs={rest:90,tempo:false,sets:3,method:"camera",weight:null};
+  /* targets: per-exercise 每組目標 override {exId:count};
+     absent = that exercise's standard dose (FIT_EX target) */
+  var fitPrefs={rest:90,tempo:false,sets:3,method:"camera",weight:null,
+    targets:{}};
   /* weight tracking (adults only in UI): manual kg + optional waist */
   var weightLog=[];        /* [{ts,kg,waist}] newest first */
   var weightGoal=null;     /* kg or null */
@@ -1654,6 +1661,16 @@
           if(typeof data.fitPrefs.weight==="number" &&
              data.fitPrefs.weight>=0 && data.fitPrefs.weight<=300)
             fitPrefs.weight=Math.round(data.fitPrefs.weight*10)/10;
+          if(data.fitPrefs.targets &&
+             typeof data.fitPrefs.targets==="object" &&
+             !Array.isArray(data.fitPrefs.targets)){
+            Object.keys(data.fitPrefs.targets).forEach(function(k){
+              var v=data.fitPrefs.targets[k];
+              if(typeof v==="number" && isFinite(v) &&
+                 v>=1 && v<=300)
+                fitPrefs.targets[k]=Math.round(v);
+            });
+          }
         }
         if(Array.isArray(data.weightLog))
           weightLog=data.weightLog.filter(function(w){
@@ -4155,8 +4172,11 @@
         fitTargetText(fitEx)+"，做到自動結束這一組"+
         "（不計時拚快，動作正確優先；做不到可提前按「停下來」，照實紀錄）";
       if(howtoOl) howtoOl.innerHTML=howtoOl.dataset.orig
-        .replace(/先用左手彎舉 30 秒/g,"先用左手彎舉 6 下")
-        .replace(/再換右手 30 秒/g,"再換右手彎舉 6 下，左右合計 12 下")
+        .replace(/先用左手彎舉 30 秒/g,
+          "先用左手彎舉 "+Math.ceil(fitTargetOf(fitEx)/2)+" 下")
+        .replace(/再換右手 30 秒/g,
+          "再換右手彎舉 "+Math.floor(fitTargetOf(fitEx)/2)+
+          " 下，左右合計 "+fitTargetOf(fitEx)+" 下")
         .replace(/在 30 秒內/g,"慢慢")
         .replace(/30 秒內/g,"慢慢")
         .replace(/60 秒內/g,"慢慢");
@@ -4168,7 +4188,7 @@
     $("hud").className="hud "+(!fitEx&&HUD_CLOCK_MAIN[m]
       ?"main-clock":"main-num");
     hudBarShown=-1; updateHudBar();
-    hudNum.textContent=fitEx ? "0/"+fitEx.target
+    hudNum.textContent=fitEx ? "0/"+fitTargetOf(fitEx)
       : m==="stretch"?"0.0":"0";
     hudUnit.textContent = fitEx ? (fitEx.timed?"秒":"次") : ui.unit;
     hudClock.textContent = fitEx ? "0.0" : ui.clock;
@@ -7046,7 +7066,7 @@
        switches at half the standard count, ends at the full count */
     if(elapsed>=60 && !fitTargetActive()){ endTest(true); return; }
     var cseg=fitTargetActive()
-      ? (u.repsL>=Math.ceil(fitExById("curl").target/2)?1:0)
+      ? (u.repsL>=Math.ceil(fitTargetOf(fitExById("curl"))/2)?1:0)
       : elapsed<30?0:1;
     if(cseg!==u.seg){
       u.seg=cseg; u.state="up"; u.downFrames=0; u.upFrames=0;
@@ -11932,8 +11952,10 @@
         else if(phase==="running" && FITGEN_MODES.indexOf(mode)>=0 && fitGen) analyzeFitGen(now);
         /* fitness set: main number is done/target, the small clock
            counts up (never a countdown to race); reaching the
-           standard count/seconds ends the set by itself. A generous
-           3-minute cap only stops a forgotten set. */
+           target count/seconds ends the set by itself. A generous
+           cap only stops a forgotten set, and it always covers
+           the target in force (timed up to 300s, reps ~3s each),
+           so a raised target is never cut off early. */
         if(phase==="running" && fitTargetActive()){
           var fex2=fitExById(fitSession.exId);
           var fst=mode==="heel"?heel
@@ -11943,15 +11965,16 @@
           if(fex2 && fst && fst.t0){
             var fel=(now-fst.t0)/1000;
             var fdone=fex2.timed?Math.floor(fel):(fst.reps||0);
-            hudNum.textContent=Math.min(fdone,fex2.target)+"/"+fex2.target;
+            var ftgt=fitTargetOf(fex2);
+            hudNum.textContent=Math.min(fdone,ftgt)+"/"+ftgt;
             hudClock.textContent=fel.toFixed(1);
-            if(fex2.timed ? fel>=fex2.target : fdone>=fex2.target){
-              fitReachedMsg="做到標準"+fex2.target+
+            if(fex2.timed ? fel>=ftgt : fdone>=ftgt){
+              fitReachedMsg="做到目標"+ftgt+
                 (fex2.timed?"秒":"下")+"，這一組完成";
               speak(fitReachedMsg);
-              setCue("做到標準數，這一組完成");
+              setCue("做到目標，這一組完成");
               endTest(true);
-            }else if(fel>=180){
+            }else if(fel>=Math.max(180,fex2.timed?ftgt:ftgt*3)){
               speak("這一組先到這裡，照實紀錄");
               endTest(true);
             }
@@ -12271,9 +12294,27 @@
     for(var i=0;i<FIT_EX.length;i++) if(FIT_EX[i].id===id) return FIT_EX[i];
     return null;
   }
+  /* the per-set target in force: the user's saved override for
+     this exercise (訓練設定 目標 field), else the standard dose.
+     Rep targets 1-100, timed holds 5-300 seconds; an override
+     outside its range (hand-edited store) falls back to standard.
+     Every display, the camera auto-finish, manual prefill and
+     做完打卡 read through here, so one edit moves them all. */
+  function fitTargetRange(ex){ return ex&&ex.timed?[5,300]:[1,100]; }
+  function fitTargetOf(ex){
+    if(!ex) return 0;
+    var v=fitPrefs.targets?fitPrefs.targets[ex.id]:null;
+    var r=fitTargetRange(ex);
+    return (typeof v==="number" && v>=r[0] && v<=r[1])
+      ? Math.round(v) : ex.target;
+  }
   function fitTargetText(ex){
     if(!ex) return "";
-    return "目標 "+(ex.targetLabel||(ex.target+(ex.timed?" 秒":" 下")));
+    var t=fitTargetOf(ex);
+    /* the per-side wording only describes the standard total;
+       a custom total is stated plainly */
+    if(t===ex.target && ex.targetLabel) return "目標 "+ex.targetLabel;
+    return "目標 "+t+(ex.timed?" 秒":" 下");
   }
   /* a camera set of a fitness session is on the detail stage:
      target-rep rules apply there, rehab timing everywhere else */
@@ -12330,7 +12371,7 @@
   var fitTodayPinned=null; /* {key,ids}: today's three stay put
      once shown, so checking a set in never swaps the row away
      before the next set can be checked in on the same button */
-  var fitReachedMsg=null; /* 做到標準數 voice, carried into rest/done */
+  var fitReachedMsg=null; /* 做到目標 voice, carried into rest/done */
   var fitRestIv=null, fitTempoIv=null;
 
   function fitVolume(sets){
@@ -12386,7 +12427,7 @@
       (ex.timed?"撐 "+Math.round(pb.bestReps)+" 秒":"單組 "+pb.bestReps+" 次");
   }
   function fitGoalText(ex){
-    return "做到標準數自動結束這一組；做不到提前結束，照實紀錄";
+    return "做到目標自動結束這一組；做不到提前結束，照實紀錄";
   }
   /* the weight a new set starts with: the saved default, else
      that exercise's last weight, bodyweight if never done;
@@ -12406,8 +12447,8 @@
     });
     return n;
   }
-  /* 做完打卡: one tap records one finished set at the standard
-     dose — target reps (or target seconds for holds), the
+  /* 做完打卡: one tap records one finished set at the target
+     dose in force — target reps (or target seconds for holds), the
      current default weight, an estimated duration (~3s per rep,
      the target seconds for holds) feeding the same MET kcal
      formula — marked 打卡 so it never passes as a camera count.
@@ -12418,11 +12459,12 @@
     var ex=fitExById(exId); if(!ex) return;
     unlockVoice();
     var weight=fitDefaultWeight(exId);
-    var dur=ex.timed?ex.target:ex.target*3;
+    var tgt=fitTargetOf(ex);
+    var dur=ex.timed?tgt:tgt*3;
     var kc=fitSetKcal(ex,dur);
-    var setObj={reps:ex.timed?0:ex.target,secs:ex.timed?ex.target:0,
+    var setObj={reps:ex.timed?0:tgt,secs:ex.timed?tgt:0,
       dur:dur,kcal:kc.kcal,kgUsed:kc.kg,kgAssumed:kc.assumed,
-      target:ex.target,weight:weight,method:"checkin"};
+      target:tgt,weight:weight,method:"checkin"};
     var setNo=fitTodaySetCount(exId)+1;
     var rec={id:Date.now()+"-"+Math.random().toString(36).slice(2,7),
       ts:Date.now(),exId:ex.id,name:ex.name,muscle:ex.muscle,
@@ -12952,8 +12994,10 @@
      keeps only age + 體重與活動趨勢 — the same fields never
      appear twice. Editing applies to this session at once and
      saves as the default (fitPrefs) for the next exercise.
-     Before set 1 starts, weight / sets / rest / method / tempo
-     are all editable; once training is under way weight, sets
+     Before set 1 starts, weight / target / sets / rest / method /
+     tempo are all editable; the target is saved per exercise
+     (fitPrefs.targets) and read everywhere through fitTargetOf.
+     Once training is under way weight, target, sets
      and method lock (sets already done were recorded under
      them), while rest still edits — it takes effect from the
      next rest, a countdown already running keeps its end time —
@@ -12965,11 +13009,14 @@
       (fitSession.method==="manual" || fitSession.awaitingStart);
   }
   function fitSettingsChipsHtml(){
-    var chips=[];
+    var ex=fitExById(fitSession.exId);
+    var chips=["目標"+fitTargetOf(ex)+(ex&&ex.timed?"秒":"下")];
     if(fitSession.weight>0) chips.push(fitSession.weight+"公斤");
+    /* short forms （休90秒 / 鏡頭） so 目標+組數+休息+計次方式
+       still fit the one line on a phone */
     chips.push(fitSession.targetSets+"組",
-      "休息"+fitSession.rest+"秒",
-      fitSession.method==="manual"?"手動計次":"鏡頭計次");
+      "休"+fitSession.rest+"秒",
+      fitSession.method==="manual"?"手動":"鏡頭");
     /* tempo state stays in the expanded form: adding it here
        would push the counting method off the one line */
     return foldChipsHtml(chips);
@@ -13006,11 +13053,16 @@
       : trk==="teen" ? "徒手為主，加重用輕的；徒手填 0。"
       : trk==="rehab"||trk==="plus" ? "輕重量或徒手，扶穩再做；徒手填 0。"
       : "徒手填 0。";
+    var tgtRange=fitTargetRange(ex);
+    var tgtNote="標準 "+(ex&&ex.targetLabel?ex.targetLabel
+        :ex.target+(ex&&ex.timed?" 秒":" 下"))+
+      "，可改 "+tgtRange[0]+"–"+tgtRange[1]+
+      "，依這個動作記住。";
     var note=editable
       ? "改了馬上套用到這次訓練，也會記成下次的預設。"
       : fitSession.phase==="done"
         ? "這次已完成；改休息或節奏提示會記成下次的預設。"
-        : "已開始訓練：重量、組數、計次方式不能改；休息改了從下一段休息生效，這一段不變。";
+        : "已開始訓練：重量、目標、組數、計次方式不能改；休息改了從下一段休息生效，這一段不變。";
     return '<div class="fit-settings">'+
       '<button type="button" class="fit-settings-toggle" id="fitSettingsToggle" '+
         'aria-expanded="'+(fitSettingsOpen?"true":"false")+'" aria-controls="fitSettingsBody">'+
@@ -13025,6 +13077,12 @@
       '<input id="fitSetWeight" type="number" inputmode="decimal" min="0" max="300" step="0.5" value="'+
         fitSession.weight+'"'+(locked||!editable?" disabled":"")+'>'+
       '<span class="note">'+weightNote+'</span></div>'+
+      '<div class="field"><label for="fitSetTarget">目標（'+
+        (ex&&ex.timed?"秒":"下")+'／組）</label>'+
+      '<input id="fitSetTarget" type="number" inputmode="numeric" min="'+
+        tgtRange[0]+'" max="'+tgtRange[1]+'" step="1" value="'+
+        fitTargetOf(ex)+'"'+(editable?"":" disabled")+'>'+
+      '<span class="note">'+tgtNote+'</span></div>'+
       '<div class="field"><label for="fitSetSets">目標組數</label>'+
       '<select id="fitSetSets"'+(editable?"":" disabled")+'>'+
       setOpts.map(function(n){
@@ -13084,6 +13142,30 @@
     });
     w.addEventListener("change",function(){
       w.value=fitSession.weight; /* cleared/invalid reverts */
+    });
+    var tg=$("fitSetTarget");
+    tg.addEventListener("input",function(){
+      if(!fitSettingsEditable()) return;
+      var v=parseInt(tg.value,10), r=fitTargetRange(ex);
+      if(!(v>=r[0]&&v<=r[1])) return; /* mid-typing: keep last valid */
+      var prev=fitTargetOf(ex);
+      if(v===prev) return;
+      if(v===ex.target) delete fitPrefs.targets[ex.id];
+      else fitPrefs.targets[ex.id]=v;
+      /* manual prefill follows while it still shows the old target */
+      var man=$("fitManualReps");
+      if(man && parseInt(man.value,10)===prev) man.value=v;
+      /* stage title + HUD denominator follow at once */
+      var tt=$("testTitle");
+      if(tt) tt.textContent="做法："+ex.name+"，"+fitTargetText(ex)+
+        "，做到自動結束這一組"+
+        "（不計時拚快，動作正確優先；做不到可提前按「停下來」，照實紀錄）";
+      if(typeof hudNum!=="undefined" && hudNum)
+        hudNum.textContent="0/"+v;
+      save(); /* chips + header 目標 + persist per exercise */
+    });
+    tg.addEventListener("change",function(){
+      tg.value=fitTargetOf(ex); /* cleared/out-of-range reverts */
     });
     $("fitSetSets").addEventListener("change",function(){
       if(!fitSettingsEditable()) return;
@@ -13256,9 +13338,9 @@
     }else if(fitSession.method==="manual"){ /* ready, manual entry */
       html+='<div class="fit-form"><div class="field">'+
         '<label for="fitManualReps">這一組'+(ex&&ex.timed?"撐了幾秒":"做了幾次")+
-        "（"+fitTargetText(ex)+"，預填標準數，可改）</label>"+
+        "（"+fitTargetText(ex)+"，預填目標數，可改）</label>"+
         '<input id="fitManualReps" type="number" inputmode="numeric" min="0" max="1000" step="1" value="'+
-        (ex?ex.target:"")+'"></div></div>'+
+        (ex?fitTargetOf(ex):"")+'"></div></div>'+
         '<div class="fit-actions">'+
         '<button type="button" class="btn btn-primary" id="btnFitManualSet">完成這一組</button></div>';
     }else if(fitSession.tempo){
@@ -13302,7 +13384,7 @@
          straight away falls back to ~3s per rep */
       var dur=ex&&ex.timed ? v
         : fitSession.manualStartAt
-          ? Math.min(180,(Date.now()-fitSession.manualStartAt)/1000)
+          ? Math.min(600,(Date.now()-fitSession.manualStartAt)/1000)
           : v*3;
       if(!(dur>=5)) dur=Math.max(dur,v*3);
       addFitSet(ex&&ex.timed?{reps:0,secs:v,dur:dur}
@@ -13357,7 +13439,7 @@
     var kc=fitSetKcal(ex,dur);
     var setObj={reps:vals.reps||0,secs:vals.secs||0,
       dur:dur,kcal:kc.kcal,kgUsed:kc.kg,kgAssumed:kc.assumed,
-      target:ex?ex.target:null,
+      target:ex?fitTargetOf(ex):null,
       weight:fitSession.weight,method:method};
     var pbBefore=fitPB(fitSession.exId);
     fitSession.sets.push(setObj);
@@ -13376,8 +13458,9 @@
       fitSession.pbUpdated=true;
     var reached=fitReachedMsg; fitReachedMsg=null;
     if(!reached && ex && (ex.timed
-        ? (vals.secs||0)>=ex.target : (vals.reps||0)>=ex.target))
-      reached="做到標準"+ex.target+(ex.timed?"秒":"下")+"，這一組完成";
+        ? (vals.secs||0)>=fitTargetOf(ex)
+        : (vals.reps||0)>=fitTargetOf(ex)))
+      reached="做到目標"+fitTargetOf(ex)+(ex.timed?"秒":"下")+"，這一組完成";
     fitSession.restPrefix=reached;
     if(fitSession.sets.length>=fitSession.targetSets){
       fitSession.phase="done";
@@ -13530,7 +13613,7 @@
       : FITGEN_MODES.indexOf(mode)>=0?fitGen
       : GEN_MODES.indexOf(mode)>=0?gen
       : UPPER_MODES.indexOf(mode)>=0?upper:null;
-    var dur=cState&&cState.t0?Math.round(Math.min(180,
+    var dur=cState&&cState.t0?Math.round(Math.min(600,
       (performance.now()-cState.t0)/1000)*10)/10:0;
     if(cState) reps=cState.reps||0;
     if(ex&&ex.timed) secs=dur;
