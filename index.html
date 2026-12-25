@@ -1305,9 +1305,9 @@
               <li>鏡頭估計身體上升幅度；想記錄公分，測完在結果頁手動填摸高或跳高。</li>
             </ol>
             <ol class="howto" id="howtoPullup" hidden>
-              <li>使用穩固的單槓，先確認承重與地面淨空；兒童青少年請家長或教練在旁。</li>
-              <li>雙手握槓，下巴超過槓算一次，慢慢放下到手臂伸直。</li>
-              <li>做完選填輔助方式（無輔助／彈力帶／跳躍輔助）和次數儲存，紀錄標示「手動記錄」。</li>
+              <li>使用穩固的單槓，先確認承重與地面淨空；兒童青少年請家長或教練在旁。手機放遠一點（約 3–4 公尺），正面或側面都可以，要拍到全身和單槓。</li>
+              <li>鏡頭計次：站到槓下全身入鏡保持不動，會自動倒數 8 秒；倒數時握槓懸垂、手臂伸直、雙腳自然下垂，鏡頭會記住懸垂基準。60 秒內下巴拉到接近或超過槓算一次，慢慢放下回到懸垂、手臂伸直，再做下一次。</li>
+              <li>手動記錄：在上方「計次方式」切換成手動，做完選填輔助方式（無輔助／彈力帶／跳躍輔助）和次數儲存，紀錄標示「手動記錄」。</li>
             </ol>
             <ol class="howto" id="howtoShuttle" hidden>
               <li>量好 10 公尺，兩端做記號，直線淨空防滑，轉身處留緩衝空間。</li>
@@ -1751,7 +1751,7 @@
   function freshCalib(){ return { samples:[], heelL:[], heelR:[],
     hipY:[], groundY:[], legLen:[], plankDev:[],
     backL:[], backR:[], liftL:[], liftR:[],
-    elbow:[], curlL:[], curlR:[], shoWidth:[], endsAt:0 }; }
+    elbow:[], curlL:[], curlR:[], shoWidth:[], pullGap:[], endsAt:0 }; }
   var calib=freshCalib();
   function freshSide(){ return { reps:0, state:"down", side:null, peak:0,
     angles:[], maxAngle:0, repTimes:[], lastRepAt:0, t0:0 }; }
@@ -1811,6 +1811,10 @@
      「手動確認未填」, confirming updates that same record in place */
   var confirmState=null, pendingConfirmSave=null;
   var manualDraft={};
+  /* pull-up counting method on the rehab item page: camera by
+     default, manual entry kept one switch away (variantSetup).
+     Fitness sets ignore this — their 訓練設定 method decides. */
+  var pullupMethod="camera";
   /* countdown prep phrase per mode, shared by cue/hint/voice */
   function prepText(){
     if(mode==="chair") return "請坐好、雙手抱胸";
@@ -1853,6 +1857,7 @@
     if(mode==="legraise") return "請側身躺下、雙手放身側雙腳伸直";
     if(mode==="russiantwist") return "請坐好、膝蓋彎曲身體微後傾";
     if(mode==="climber") return "請側身手撐地成棒式、身體成一直線";
+    if(mode==="pullup") return "請握槓懸垂、手臂伸直、雙腳自然下垂，鏡頭要拍到全身和槓";
     return "請站到椅子旁、手輕扶";
   }
 
@@ -2814,7 +2819,7 @@
     neckrot:[8,1],shoulderpress:[60,1],lunge:[60,1],crunch:[60,1],
     bridge:[60,1],bandrow:[60,1],hip9090:[60,1],sumosquat:[60,1],
     sidelunge:[60,1],deadbug:[60,1],legraise:[60,1],russiantwist:[60,1],
-    climber:[60,1],
+    climber:[60,1],pullup:[60,1],
     leg:[30,0],tandem:[30,0],fourstage:[10,0]};
   var hudBarShown=-1;
   function updateHudBar(){
@@ -3096,7 +3101,16 @@
     var v=visibleFrame(), vw=v.x1-v.x0, vh=v.y1-v.y0;
     /* backleg is side-on: the far arm/leg are occluded, so the mean
        visibility is legitimately lower; accept the side pose */
-    var visBar=(mode==="backleg"||mode==="wallpush"||mode==="situp"||mode==="pushup"||mode==="plank")?0.32:0.5;
+    var visBar=(mode==="backleg"||mode==="wallpush"||mode==="situp"||mode==="pushup"||mode==="plank"||mode==="pullup")?0.32:0.5;
+    /* pull-up: the wrists on the bar are the counting reference,
+       so both hands must be inside the frame too, not just head
+       and feet — that is what "手機放遠拍到全身與槓" means here */
+    if(mode==="pullup"){
+      var wl=pt(15), wr=pt(16);
+      if(!(wl.y>v.y0+0.01*vh && wr.y>v.y0+0.01*vh &&
+           wl.x>v.x0+0.01*vw && wl.x<v.x1-0.01*vw &&
+           wr.x>v.x0+0.01*vw && wr.x<v.x1-0.01*vw)) return false;
+    }
     return nose.y>v.y0+0.01*vh && nose.y<v.y0+0.60*vh &&
            nose.x>v.x0+0.01*vw && nose.x<v.x1-0.01*vw &&
            la.y<v.y1-0.01*vh && ra.y<v.y1-0.01*vh &&
@@ -3115,8 +3129,11 @@
      refreshStatus. long = the one stage cue (the bottom bar shows
      no second copy of it), short/stat kept for spoken/abort paths. */
   function framingIssue(seen){
-    if(!seen) return {short:"站到鏡頭前面", stat:"還沒看到人",
-      long:"還沒看到人：站到鏡頭正前方，光線亮一點"};
+    if(!seen) return mode==="pullup"
+      ? {short:"手機放遠，拍到全身和槓", stat:"還沒看到人",
+         long:"還沒看到人：手機放遠一點拍到全身和單槓，站到槓下、光線亮一點"}
+      : {short:"站到鏡頭前面", stat:"還沒看到人",
+         long:"還沒看到人：站到鏡頭正前方，光線亮一點"};
     var nose=pt(0), la=pt(27), ra=pt(28);
     var v=visibleFrame(), vw=v.x1-v.x0, vh=v.y1-v.y0;
     var headCut=nose.y<=v.y0+0.01*vh;
@@ -3149,13 +3166,21 @@
       return {short:"再退一步", stat:"全身未入鏡",
         long:"再退一步，讓全身都進到框裡"};
     }
+    if(mode==="pullup"){
+      var pwl=pt(15), pwr=pt(16);
+      if(pwl.y<=v.y0+0.01*vh || pwr.y<=v.y0+0.01*vh ||
+         pwl.x<=v.x0+0.01*vw || pwl.x>=v.x1-0.01*vw ||
+         pwr.x<=v.x0+0.01*vw || pwr.x>=v.x1-0.01*vw)
+        return {short:"手和槓要入鏡，手機放遠", stat:"手／槓未入鏡",
+          long:"手和單槓要進到框裡：手機放遠一點或放低一點，拍到全身和槓再握槓懸垂"};
+    }
     if(mode==="backleg" && !isSideOn())
       return {short:"側身對鏡頭（轉 90 度）", stat:"還沒側身",
         long:"這一項要側身：身體轉 90 度，讓鏡頭看到你的側面，再扶好椅子保持不動"};
     if(mode==="wallpush" && !isSideOn())
       return {short:"側身對鏡頭、面對牆壁", stat:"還沒側身",
         long:"這一項要側身：手機放側邊，身體轉 90 度面對牆壁、雙手撐牆手臂伸直，讓鏡頭看到你的側面"};
-    if(visibility()<=((mode==="backleg"||mode==="wallpush"||mode==="situp"||mode==="pushup"||mode==="plank")?0.32:0.5))
+    if(visibility()<=((mode==="backleg"||mode==="wallpush"||mode==="situp"||mode==="pushup"||mode==="plank"||mode==="pullup")?0.32:0.5))
       return {short:"光線亮一點，別被擋住", stat:"看不太清楚",
       long:"看不太清楚：到光線亮一點的地方，移開擋住身體的東西"};
     return {short:"再退一步，全身入鏡", stat:"全身未入鏡",
@@ -3169,11 +3194,13 @@
     var nose=pt(0), la=pt(27), ra=pt(28);
     var v=visibleFrame(), vw=v.x1-v.x0, vh=v.y1-v.y0;
     var lying=mode==="situp"||mode==="pushup"||mode==="plank";
+    if(mode==="pullup" && !(pt(15).y>v.y0+0.005*vh && pt(16).y>v.y0+0.005*vh))
+      return false; /* hands/bar clipped: chin-vs-wrist cannot count */
     return nose.y>v.y0+0.01*vh && nose.y<v.y0+(lying?0.92:0.75)*vh &&
            la.y<v.y1-0.005*vh && ra.y<v.y1-0.005*vh &&
            la.x>v.x0+0.01*vw && la.x<v.x1-0.01*vw &&
            ra.x>v.x0+0.01*vw && ra.x<v.x1-0.01*vw &&
-           visibility()>((mode==="backleg"||mode==="wallpush"||lying)?0.30:0.5);
+           visibility()>((mode==="backleg"||mode==="wallpush"||mode==="pullup"||lying)?0.30:0.5);
   }
 
   /* ---------- skeleton drawing ---------- */
@@ -3550,7 +3577,9 @@
     $("btnBackBar").hidden = phase!=="done";
     $("metricsCard").hidden = !(phase==="done"||
       $("result").classList.contains("show"));
-    if(mode==="pushup"||mode==="curl")
+    if(mode==="pushup"||mode==="curl"||
+       (mode==="pullup" && !(typeof fitSession!=="undefined" &&
+         fitSession && fitSession.inDetail)))
       $("variantSetup").hidden =
         phase==="countdown"||phase==="running";
     if(updateAutoStart(now, full)) return; /* countdown owns the cue now */
@@ -4105,8 +4134,8 @@
       mainK:"撐住秒數",midK:"姿勢狀態",sideK:"身體直線偏差"},
     verticaljump:{howto:"howtoVerticaljump",title:"做法：30 秒原地垂直跳多次",unit:"次",clock:"30.0",clockUnit:"剩下秒數",
       mainK:"跳次數",midK:"最佳上升幅度",sideK:"目前狀態"},
-    pullup:{howto:"howtoPullup",title:"做法：引體向上，做完手動記錄次數",unit:"次",clock:"–",clockUnit:"手動記錄",
-      mainK:"次數",midK:"輔助方式",sideK:"握法"},
+    pullup:{howto:"howtoPullup",title:"做法：手機放遠拍到全身和槓，60 秒引體向上鏡頭計次",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
+      mainK:"引體向上次數",midK:"目前姿勢",sideK:"下巴相對手腕"},
     shuttle:{howto:"howtoShuttle",title:"做法：手機放口袋，10 公尺折返跑 4 趟",unit:"步",clock:"0.0",clockUnit:"已用秒數",
       mainK:"總秒數",midK:"步數",sideK:"轉身次數"},
     shouldermob:{howto:"howtoShouldermob",title:"做法：聽語音左右手上舉、外展，各停 8 秒",unit:"度",clock:"8.0",clockUnit:"這個動作剩下秒數",
@@ -4154,7 +4183,17 @@
     climber:{howto:"howtoClimber",title:"做法：側身對鏡頭，登山者左右收膝",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
       mainK:"登山者總次數",midK:"左／右次數",sideK:"目前姿勢"}
   };
-  function isManualMode(){ return ["band","walkplan","longjump","sitreach","pullup","grip"].indexOf(mode)>=0; }
+  function isManualMode(){
+    if(mode==="pullup"){
+      /* a fitness set's own method wins over the rehab switch,
+         so a manual rehab choice can never hijack a camera set */
+      if(typeof fitSession!=="undefined" && fitSession &&
+         fitSession.inDetail && fitSession.exId==="pullup")
+        return fitSession.method==="manual";
+      return pullupMethod==="manual";
+    }
+    return ["band","walkplan","longjump","sitreach","grip"].indexOf(mode)>=0;
+  }
   function setMode(m){
     mode=m; phase="idle";
     var ui=MODE_UI[m];
@@ -4200,6 +4239,12 @@
     $("mMainK").textContent = ui.mainK;
     $("mMidK").textContent  = ui.midK;
     $("mSideK").textContent = ui.sideK;
+    if(m==="pullup" && !fitEx && isManualMode()){
+      $("testTitle").textContent="做法：引體向上，做完手動記錄次數";
+      hudClock.textContent="–"; hudClockUnit.textContent="手動記錄";
+      $("mMidK").textContent="輔助方式";
+      $("mSideK").textContent="計次方式";
+    }
     $("mMain").textContent="–"; $("mMid").textContent="–"; $("mSide").textContent="–";
     /* phone-sensor items: no camera stage, pocket instructions instead */
     var phone=isPhoneMode(), manual=isManualMode();
@@ -4221,6 +4266,26 @@
         '<option value="啞鈴或重物">啞鈴或重物</option>';
       $("selVariant").value=manualDraft.curlWeight||"空手";
       $("selVariant").onchange=function(){ manualDraft.curlWeight=this.value; };
+    }else if(mode==="pullup" && !(typeof fitSession!=="undefined" &&
+        fitSession && fitSession.inDetail)){
+      /* camera counting is the default; manual entry (assist +
+         typed reps) stays one switch away on the same page */
+      variantBox.hidden=false;
+      $("variantText").textContent="鏡頭計次：手機放遠拍到全身和單槓，倒數時握槓懸垂校準，下巴接近槓算一次。手動記錄：做完選輔助方式、填次數儲存。";
+      $("variantLabel").textContent="計次方式";
+      $("selVariant").innerHTML='<option value="camera">鏡頭計次（60 秒）</option>'+
+        '<option value="manual">手動記錄（填次數）</option>';
+      $("selVariant").value=pullupMethod;
+      $("selVariant").onchange=function(){
+        pullupMethod=this.value==="manual"?"manual":"camera";
+        if(pullupMethod==="manual") stopSource(); /* camera off for typing */
+        setMode("pullup");
+        var sel=$("selVariant");
+        if(sel) try{ sel.focus({preventScroll:true}); }catch(e){}
+        speak(pullupMethod==="manual"
+          ? "改成手動記錄，做完選輔助方式填次數"
+          : "改成鏡頭計次，手機放遠拍到全身和槓");
+      };
     }else variantBox.hidden=true;
     if(typeof fitSession!=="undefined" && fitSession && fitSession.inDetail)
       variantBox.hidden=true; /* fitness weight/variant already set there */
@@ -4265,7 +4330,7 @@
       $("signalText").textContent="感測器還沒開啟。按下下方按鈕後，晃一下手機，這條 bar 會跟著動，就表示收得到訊號。";
       $("signalBar").style.width="0";
       renderPhonePhases("calibrating");
-    }else if(manual){
+    }else if(manual && mode!=="pullup"){
       $("stageEmptyText").textContent="";
     }else{
       $("stageEmptyText").textContent=
@@ -4287,6 +4352,7 @@
         : mode==="pigeon"||mode==="deadbug"||mode==="legraise"||mode==="climber" ? "先站著全身入鏡保持不動，會自動倒數 8 秒；倒數時側身到墊子上就定位（身體側面對鏡頭）。"
         : mode==="wallsit" ? "背靠牆、雙腳往前，全身入鏡保持不動，會自動倒數 8 秒開始；慢慢下滑停住，膝蓋痛就站高一點。"
         : mode==="sumosquat"||mode==="sidelunge" ? "退到全身入鏡保持不動、左右留一步空間，會自動倒數 8 秒開始；膝蓋朝腳尖，痛就縮小幅度。"
+        : mode==="pullup" ? "手機放遠一點（約 3–4 公尺）靠牆或放桌上，正面或側面都可以，拍到全身和單槓。站到槓下全身入鏡保持不動，會自動倒數 8 秒；倒數時握槓懸垂、手臂伸直，鏡頭會記住懸垂基準，下巴接近槓算一次。"
         : "手機靠牆或放在桌上，退到約 2–3 公尺外。全身入鏡、保持不動 2 秒，會自動倒數 8 秒開始，倒數時再就定位。";
     }
     /* a previous item's camera/sensor error must not leak into this one */
@@ -4526,6 +4592,12 @@
       setCue(genCue); speak("開始");
     }else if(FITGEN_MODES.indexOf(mode)>=0){
       fitGen=freshFitGen(mode); fitGen.t0=now; fitGen.lastRepAt=now-1000;
+      /* pull-up dead-hang baseline from the countdown (nose-vs-wrist
+         gap while hanging straight); null = calibrate live below */
+      if(mode==="pullup"){
+        var pg=medianOf(calib.pullGap);
+        if(pg!=null) fitGen.baseGap=Math.max(0.10,Math.min(0.38,pg));
+      }
       phase="running";
       var fitCue={shoulderpress:"開始！啞鈴往上推直，再慢慢放回肩膀",
         lunge:"開始！左右腳交替向前跨、下沉再推回站直",
@@ -4542,7 +4614,10 @@
         deadbug:"開始！左右交替伸直一腳放下，腰貼地",
         legraise:"開始！雙腳慢慢抬起，再慢慢放下",
         russiantwist:"開始！左右交替轉身，不要甩",
-        climber:"開始！左右膝交替往胸口收，腰不要塌"}[mode];
+        climber:"開始！左右膝交替往胸口收，腰不要塌",
+        pullup:"開始！下巴拉到接近槓，慢慢放下到手臂伸直"}[mode];
+      if(mode==="pullup" && fitGen.baseGap==null)
+        fitCue="開始！先握槓懸垂、手臂伸直不動，鏡頭記住基準再拉";
       setCue(fitCue); speak("開始");
     }else{
       leg=freshLeg(); leg.waitStart=now; leg.hintAt=now;
@@ -4686,6 +4761,7 @@
           : mode==="curl" ? "回來了，繼續彎舉"
           : mode==="trunkrot" ? "回來了，坐正繼續轉身"
           : mode==="neckrot" ? "回來了，繼續慢慢轉頭"
+          : mode==="pullup" ? "回來了，握槓懸垂繼續，下巴接近槓算一次"
           : "回來了，繼續站穩");
       }
       return true;
@@ -7701,13 +7777,14 @@
      finish as a 60s practice-target result, no age norm. */
   var FITGEN_MODES=["shoulderpress","lunge","crunch","bridge","bandrow",
     "frog","hip9090","butterfly","pigeon","wallsit","sumosquat",
-    "sidelunge","deadbug","legraise","russiantwist","climber"];
+    "sidelunge","deadbug","legraise","russiantwist","climber","pullup"];
   var FITGEN_TIMED={frog:1,butterfly:1,pigeon:1,wallsit:1};
   var FITGEN_NAME={shoulderpress:"啞鈴肩推",lunge:"弓箭步",crunch:"捲腹",
     bridge:"臀橋",bandrow:"彈力帶划船",frog:"青蛙趴",hip9090:"90/90 髖旋轉",
     butterfly:"蝴蝶式",pigeon:"鴿子式伸展",wallsit:"靠牆靜蹲",
     sumosquat:"相撲深蹲",sidelunge:"側弓箭步",deadbug:"死蟲式",
-    legraise:"仰臥抬腿",russiantwist:"俄羅斯轉體",climber:"登山者"};
+    legraise:"仰臥抬腿",russiantwist:"俄羅斯轉體",climber:"登山者",
+    pullup:"引體向上"};
   var fitGen=null;
   function freshFitGen(kind){
     /* press/row start extended-or-bent ambiguously, so they arm only
@@ -7716,9 +7793,13 @@
     return {kind:kind,reps:0,repsL:0,repsR:0,state:"rest",peak:0,
       minAngle:180,maxAngle:0,t0:0,lastRepAt:0,upFrames:0,downFrames:0,
       downSince:0,elapsed:0,completedFlag:false,baseHipX:null,
-      sideState:null,seg:0,angleNow:0};
+      sideState:null,seg:0,angleNow:0,
+      /* pull-up only: calibrated dead-hang gap, live-calibration
+         samples and the deepest gap seen (fallback baseline) */
+      baseGap:null,calibSamples:[],maxGap:0};
   }
   function fitGenSignal(kind){
+    if(kind==="pullup") return 0; /* pullupSignal() instead */
     if(kind==="shoulderpress"||kind==="bandrow")
       return (elbowAngle(true)+elbowAngle(false))/2;
     if(kind==="lunge"){
@@ -7732,6 +7813,66 @@
     /* bridge: shoulder-hip-knee angle, straightens as hips lift */
     return (angle(pt(11),pt(23),pt(25))+angle(pt(12),pt(24),pt(26)))/2;
   }
+  /* pull-up signal: nose height relative to the wrists on the bar,
+     normalised by shoulder-to-ankle length so camera distance
+     cancels. Dead hang: nose well below the wrists (gap ~0.25);
+     chin at/over the bar: nose at or above wrist height (gap ~0).
+     wristsUp guards against counting a standing arm-bend, where
+     the wrists come down to the nose instead of the chin rising. */
+  function pullupSignal(){
+    var nose=pt(0), sho=mid(pt(11),pt(12)), ank=mid(pt(27),pt(28));
+    var wristY=(pt(15).y+pt(16).y)/2;
+    var scale=Math.max(.15,ank.y-sho.y);
+    return {gap:(nose.y-wristY)/scale,
+      wristsUp:wristY<sho.y-0.12*scale,
+      elbow:(elbowAngle(true)+elbowAngle(false))/2};
+  }
+  /* PULLUP-ANALYZER-START (pure: no DOM, synthetic-testable) */
+  var PULLUP_CFG={confirm:3,resetConfirm:2,refractoryMs:900,
+    topMax:0.05,topFrac:0.4,resetFrac:0.75,stuckMs:5000};
+  function pullupTopThr(baseGap){
+    return Math.min(PULLUP_CFG.topMax,baseGap*PULLUP_CFG.topFrac);
+  }
+  /* one frame of pull-up counting. g carries reps/state/frames/
+     lastRepAt/downSince/baseGap. A rep counts when the chin rises
+     to near/above wrist height (gap at the top threshold) for
+     `confirm` frames with the wrists still up on the bar; it can
+     only count again after descending back near the calibrated
+     dead-hang baseline, and never inside the refractory gap, so
+     jitter at the top or a half-lowering cannot double-count. */
+  function pullupStep(g,gap,wristsUp,now){
+    if(g.baseGap==null || !wristsUp){ g.upFrames=0; return false; }
+    if(g.state==="rest"){
+      if(gap<=pullupTopThr(g.baseGap) &&
+         now-g.lastRepAt>PULLUP_CFG.refractoryMs){
+        g.upFrames++;
+        if(g.upFrames>=PULLUP_CFG.confirm){
+          g.state="effort"; g.upFrames=0; g.downFrames=0;
+          g.reps++; g.lastRepAt=now; g.downSince=now;
+          return true;
+        }
+      }else g.upFrames=0;
+      return false;
+    }
+    /* counted, waiting for the descent back to the baseline */
+    if(gap>=g.baseGap*PULLUP_CFG.resetFrac){
+      g.downFrames++;
+      if(g.downFrames>=PULLUP_CFG.resetConfirm){
+        g.state="rest"; g.downFrames=0; g.upFrames=0;
+      }
+    }else{
+      g.downFrames=0;
+      /* stuck escape: descended off the top but never reaching
+         75% of a possibly-too-deep baseline re-arms after 5s,
+         so one bad calibration cannot swallow the rest */
+      if(gap>pullupTopThr(g.baseGap) &&
+         now-g.downSince>PULLUP_CFG.stuckMs){
+        g.state="rest"; g.upFrames=0;
+      }
+    }
+    return false;
+  }
+  /* PULLUP-ANALYZER-END */
   function analyzeFitGen(now){
     var g=fitGen, kind=g.kind, dur=60;
     var elapsed=(now-g.t0)/1000;
@@ -8039,6 +8180,43 @@
           $("mSide").textContent=elapsed>5?Math.round(g.reps/elapsed*60):"–";
         }
       }
+    }else if(kind==="pullup"){
+      var ps=pullupSignal();
+      g.maxGap=Math.max(g.maxGap,ps.gap);
+      if(g.baseGap==null){
+        /* no countdown baseline (grabbed the bar late): calibrate
+           live on a straight-arm hang, elbows extended, before any
+           rep can count; after 6s fall back to the deepest gap */
+        if(ps.wristsUp && ps.elbow>140 && ps.gap>0.10 && ps.gap<0.55)
+          g.calibSamples.push(ps.gap);
+        var liveBase=g.calibSamples.length>=10
+          ? medianOf(g.calibSamples) : null;
+        if(liveBase!=null){
+          g.baseGap=Math.max(0.10,Math.min(0.38,liveBase));
+          setCue("基準記住了，開始！下巴拉到接近槓");
+          speak("開始，下巴接近槓算一次");
+        }else if(elapsed>6 && g.maxGap>0.10){
+          g.baseGap=Math.max(0.10,Math.min(0.38,g.maxGap));
+          setCue("開始！下巴拉到接近槓，慢慢放下到手臂伸直");
+        }else setCue(ps.wristsUp
+          ? "先懸垂、手臂伸直不動，正在記住基準"
+          : "握槓懸垂、手臂伸直，鏡頭先記住基準");
+        $("mMid").textContent="校準中";
+      }else{
+        var counted=pullupStep(g,ps.gap,ps.wristsUp,now);
+        if(counted){ hudNum.textContent=g.reps; speak(String(g.reps)); }
+        if(g.state==="effort")
+          setCue("第 "+g.reps+" 次，慢慢放下到手臂伸直");
+        else if(ps.gap<g.baseGap*0.55 && ps.gap>pullupTopThr(g.baseGap))
+          setCue("再拉高一點，下巴接近槓才算一次");
+        else setCue(g.reps
+          ? "放回懸垂了，再拉到下巴接近槓"
+          : "開始！下巴拉到接近槓，慢慢放下到手臂伸直");
+        $("mMid").textContent=g.state==="effort"?"下巴到槓":"懸垂中";
+      }
+      $("mMain").textContent=g.reps;
+      $("mSide").textContent=ps.gap<=0.02?"下巴過槓"
+        : "鼻子低於手腕 "+Math.round(ps.gap*100)+"%";
     }
     hudNum.textContent=g.reps;
     if(elapsed>=dur && !fitTargetActive()){ endTest(true); return; }
@@ -8059,7 +8237,7 @@
     var target={shoulderpress:15,lunge:16,crunch:20,bridge:20,bandrow:20,
       hip9090:16,sumosquat:16,sidelunge:16,deadbug:16,legraise:12,
       russiantwist:20,climber:30,frog:30,butterfly:30,pigeon:50,
-      wallsit:30}[kind]||15;
+      wallsit:30,pullup:8}[kind]||15;
     var near=Math.round(target*0.65);
     var score=timed?Math.round(elapsed*10)/10:g.reps;
     var headline=timed
@@ -8089,7 +8267,8 @@
       deadbug:"側身對鏡頭以一腳伸直放下計次，左右分開數；腰有沒有貼地鏡頭看不準，自己留意。",
       legraise:"側身對鏡頭以雙腳抬起計次；腰痛就縮小幅度。",
       russiantwist:"鏡頭以轉身到左右計次；腰椎負荷較大，腰不舒服就停。",
-      climber:"側身對鏡頭以收膝計次，左右分開數；腰塌不塌自己留意。"}[kind];
+      climber:"側身對鏡頭以收膝計次，左右分開數；腰塌不塌自己留意。",
+      pullup:"鏡頭以鼻子相對手腕高度計次：倒數懸垂校準基準，下巴接近或超過槓算一次，放下回懸垂才再計。輔助方式鏡頭分不出來，趨勢只跟鏡頭紀錄比；想分無輔助／彈力帶，請切換手動記錄。"}[kind];
     var advice={shoulderpress:"3 組 × 8–12 次，腰不要後仰；能輕鬆推完就加重一點，肩膀痛就停。",
       lunge:"每腳 3 組 × 8 次，前膝朝腳尖；弱邊多練一組，膝蓋痛縮小步幅。",
       crunch:"3 組 × 15 次，肩胛離地就好、脖子不要拉；腰痛改做臀橋。",
@@ -8105,7 +8284,8 @@
       deadbug:"3 組 × 左右各 8 次，腰全程貼地；動作慢比次數多重要。",
       legraise:"3 組 × 10 次，慢慢放下；腰痛改死蟲式。",
       russiantwist:"3 組 × 左右各 10 次，轉幅小、不要甩；腰不舒服就停，改死蟲式。",
-      climber:"3 組 × 30 秒，腰不要塌；喘就放慢節奏。"}[kind];
+      climber:"3 組 × 30 秒，腰不要塌；喘就放慢節奏。",
+      pullup:"3 組做到接近力竭，慢慢放下到手臂伸直；無輔助還做不到先用彈力帶，逐週減少輔助，肩膀痛就停。"}[kind];
     var verdict,vClass;
     if(score>=target){ verdict="達到練習目標"; vClass="high"; }
     else if(score>=near){ verdict="接近練習目標"; vClass="near"; }
@@ -8118,7 +8298,8 @@
       ? "未測滿的結果會列入紀錄並標示，但不進個人趨勢。"
       : score===0 ? "這次沒有量到完整動作，不進個人趨勢。"
       : trendOnce(g,function(){
-          return trendText(kind,score,timed?"秒":"次",null,true,
+          return trendText(kind,score,timed?"秒":"次",
+            kind==="pullup"?"鏡頭計次":null,true,
             timed?1:null); });
     cameraResult({kind:"fitgen",holder:g,completed:completed,state:state,
       durLabel:timed?"計時停住":"60 秒",
@@ -8134,7 +8315,7 @@
           :g.reps+" 次"+(["lunge","hip9090","sidelunge","deadbug",
             "russiantwist","climber"].indexOf(kind)>=0
             ?"（左 "+g.repsL+"・右 "+g.repsR+"）":""),
-        itemId:kind,num:score,side:null,
+        itemId:kind,num:score,side:kind==="pullup"?"鏡頭計次":null,
         comparable:completed&&score>0,source:"camera"}:null},rerender);
   }
 
@@ -11203,9 +11384,9 @@
    ["verticaljump","垂直跳",["肌力"],"ready","看下肢爆發力：原地向上能跳多高。",
     "全身入鏡，30 秒內下蹲擺臂原地向上跳多次，鏡頭估計身體上升幅度；公分數測完手動填。",
     "頭上方淨空、地面防滑、落地膝蓋微彎；兒童請家長陪同，膝蓋痛就停。","跳次數、最佳上升幅度估計（鏡頭）；跳高公分為手動填寫。對照依分軌練習目標（非年齡常模）。"],
-   ["pullup","引體向上",["肌力"],"manual","看上肢拉的肌力，可用彈力帶輔助。",
-    "穩固單槓雙手握槓，下巴超過槓算一次；做完選填輔助方式與次數手動記錄。",
-    "先確認單槓承重、地面淨空；肩膀痛就停，兒童青少年請家長或教練在旁。","次數與輔助方式（手動記錄）；對照依分軌練習目標（非年齡常模），輔助不同不直接比。"],
+   ["pullup","引體向上",["肌力"],"ready","看上肢拉的肌力，可用彈力帶輔助。",
+    "手機放遠拍到全身和單槓，倒數時握槓懸垂校準，60 秒內下巴接近或超過槓鏡頭計次；也可以切換手動記錄，選填輔助方式與次數。",
+    "先確認單槓承重、地面淨空；肩膀痛就停，兒童青少年請家長或教練在旁。","60 秒鏡頭計次次數（下巴相對手腕高度判定，趨勢只跟鏡頭紀錄比）；手動記錄含輔助方式，輔助不同不直接比。對照依分軌練習目標（非年齡常模）。"],
    ["shuttle","折返跑（10 公尺）",["評估","活動度／耐力"],"phone","看加速、轉身與心肺耐力：10 公尺來回跑。",
     "量好 10 公尺兩端做記號，手機放口袋，跑 4 趟共 40 公尺，感測器量總秒數、步數與轉身次數。",
     "直線淨空防滑、轉身處留緩衝，轉身放慢踩穩；喘到說不出話、頭暈或腳痛就停。","40 公尺總秒數、步數、轉身次數；對照依分軌練習目標（非年齡常模）。"],
@@ -11334,7 +11515,7 @@
     agility:"鏡頭・30 秒側併步",situp:"鏡頭側面・60 秒",
     pushup:"鏡頭側面・60 秒",sitreach:"手動量測・前彎公分",
     deepsquat:"鏡頭・30 秒深蹲",plank:"鏡頭計時・撐到垮掉",
-    verticaljump:"鏡頭・30 秒多次跳",pullup:"手動記錄・次數",
+    verticaljump:"鏡頭・30 秒多次跳",pullup:"鏡頭・60 秒（可手動）",
     shuttle:"手機放口袋・10 公尺 × 4 趟",
     shouldermob:"鏡頭・4 動作各 8 秒",wallpush:"鏡頭側面・30 秒",
     curl:"鏡頭・左右各 30 秒",trunkrot:"鏡頭坐姿・左右各 8 秒",
@@ -11964,6 +12145,14 @@
           /* seated facing the camera, arms crossed: shoulder width
              baseline the rotation shrink is measured against */
           calib.shoWidth.push(Math.abs(pt(11).x-pt(12).x));
+        }else if(mode==="pullup"){
+          /* dead-hang baseline: only a straight-arm hang counts as
+             a sample, so a practice pull or arms-down standing in
+             the last countdown seconds cannot poison it */
+          var pps=pullupSignal();
+          if(pps.wristsUp && pps.elbow>140 &&
+             pps.gap>0.10 && pps.gap<0.55)
+            calib.pullGap.push(pps.gap);
         }else if(mode==="backleg"){
           /* both feet planted side-on: standing angle/lift per leg */
           var bl=backLegSignal(true), br=backLegSignal(false);
@@ -12324,7 +12513,7 @@
     {id:"pushup",name:"伏地挺身",muscle:"推",method:"both",target:10,met:6},
     {id:"wallpush",name:"牆壁伏地挺身",muscle:"推",method:"both",target:12,met:4},
     {id:"shoulderpress",name:"啞鈴肩推",muscle:"推",method:"both",target:10,met:5},
-    {id:"pullup",name:"引體向上",muscle:"拉",method:"manual",target:5,met:6},
+    {id:"pullup",name:"引體向上",muscle:"拉",method:"both",target:5,met:6},
     {id:"curl",name:"手臂彎舉",muscle:"拉",method:"both",target:12,met:5},
     {id:"bandrow",name:"彈力帶划船",muscle:"拉",method:"both",target:12,met:5},
     {id:"situp",name:"仰臥起坐",muscle:"核心",method:"both",target:12,met:4.5},
