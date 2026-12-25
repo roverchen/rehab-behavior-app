@@ -834,6 +834,29 @@
     border-bottom:1px solid var(--line);padding-right:12px}
   .fit-lib-row:last-child{border-bottom:0}
   .fit-lib-row .item-row{flex:1;min-width:0;width:auto;border-bottom:0;padding-right:6px}
+  /* difficulty label on 今日訓練 / 動作庫 rows and the item
+     page head: 初階 green, 中階 amber, 進階 red, same soft
+     palette as the status pills */
+  .fit-level{display:inline-block;vertical-align:2px;margin-left:8px;
+    border-radius:999px;padding:1px 10px;font-size:13.5px;font-weight:900;
+    line-height:1.6;white-space:nowrap}
+  .fit-level.lv1{background:var(--green-soft);color:var(--green)}
+  .fit-level.lv2{background:var(--amber-soft);color:var(--amber)}
+  .fit-level.lv3{background:var(--red-soft);color:var(--red)}
+  /* 安全替代 inside 「做法與安全提醒」, under the safety text:
+     太難？改做 buttons jump straight to the easier exercise */
+  .fit-alt{margin-top:12px;background:var(--teal-soft);border-radius:14px;
+    padding:12px 16px;font-size:16.5px;line-height:1.6;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .fit-alt[hidden]{display:none}
+  .fit-alt strong{color:var(--teal)}
+  .fit-alt-btn{border:2px solid var(--teal-2);background:var(--panel);
+    color:var(--ink);border-radius:999px;padding:6px 8px 6px 16px;
+    font-size:16.5px;font-weight:900;min-height:44px}
+  .fit-alt-btn:active{background:var(--teal-soft)}
+  .fit-alt-btn:focus-visible{outline:4px solid var(--teal-2);outline-offset:2px}
+  .fit-alt-btn .fit-level{margin-left:6px;vertical-align:1px}
+  .fit-alt-note{flex-basis:100%}
   @media (prefers-reduced-motion:reduce){*{transition:none!important}.age-bar.flash{animation:none;box-shadow:0 0 0 5px var(--amber),var(--shadow)}}
 </style>
 </head>
@@ -1409,6 +1432,9 @@
             <div class="safety" id="safetyBox">
               <strong>安全第一：</strong><span id="safetyText"></span>
             </div>
+            <!-- fitness only: 太難？改做安全替代，renderFitAltBox
+                 fills this on the fitness item page -->
+            <div class="fit-alt" id="fitAltBox" hidden></div>
             <div id="demoMedia" hidden>
               <h4 class="collapse-h">動作示範</h4>
               <div id="demoMediaBody"></div>
@@ -12199,6 +12225,8 @@
     $("howtoBody").hidden=true;
     $("howtoToggle").setAttribute("aria-expanded","false");
     renderDemoMedia(id);
+    /* 安全替代 lives in the how-to fold, fitness page only */
+    renderFitAltBox(id,fitSet);
     /* ready items: purpose sits under the title once, steps/safety/
        metrics fold into the panel; other items get the full explanation */
     var fields = ready ? []
@@ -12820,34 +12848,126 @@
      met feeds the calorie estimate (kcal = MET x kg x hours):
      moderate resistance ~5, core ~4, stretching ~2.5, climber ~8. */
   var FIT_EX=[
-    {id:"deepsquat",name:"深蹲",muscle:"腿",method:"both",target:12,met:5},
-    {id:"lunge",name:"弓箭步",muscle:"腿",method:"both",target:12,met:5},
-    {id:"heelraise",name:"扶椅提踵",muscle:"腿",method:"both",target:15,met:4},
-    {id:"bridge",name:"臀橋",muscle:"腿",method:"both",target:15,met:4},
-    {id:"pushup",name:"伏地挺身",muscle:"推",method:"both",target:10,met:6},
-    {id:"wallpush",name:"牆壁伏地挺身",muscle:"推",method:"both",target:12,met:4},
-    {id:"shoulderpress",name:"啞鈴肩推",muscle:"推",method:"both",target:10,met:5},
-    {id:"pullup",name:"引體向上",muscle:"拉",method:"both",target:5,met:6},
-    {id:"curl",name:"手臂彎舉",muscle:"拉",method:"both",target:12,met:5},
-    {id:"bandrow",name:"彈力帶划船",muscle:"拉",method:"both",target:12,met:5},
-    {id:"situp",name:"仰臥起坐",muscle:"核心",method:"both",target:12,met:4.5},
-    {id:"crunch",name:"捲腹",muscle:"核心",method:"both",target:15,met:4},
-    {id:"plank",name:"棒式",muscle:"核心",method:"both",timed:true,target:30,met:4},
-    {id:"frog",name:"青蛙趴（開胯）",muscle:"髖",method:"both",timed:true,target:30,met:2.5},
-    {id:"hip9090",name:"90/90 髖旋轉",muscle:"髖",method:"both",timed:true,target:30,met:2.5},
-    {id:"butterfly",name:"蝴蝶式（開胯）",muscle:"髖",method:"both",target:20,met:2.5},
-    {id:"pigeon",name:"鴿子式伸展",muscle:"髖",method:"both",timed:true,target:60,targetLabel:"30 秒／邊（共 60 秒）",met:2.5},
-    {id:"wallsit",name:"靠牆靜蹲",muscle:"腿",method:"both",timed:true,target:30,met:4},
-    {id:"sumosquat",name:"相撲深蹲",muscle:"腿",method:"both",target:12,met:5},
-    {id:"sidelunge",name:"側弓箭步",muscle:"腿",method:"both",target:20,targetLabel:"10 下／邊（共 20 下）",met:5},
-    {id:"deadbug",name:"死蟲式",muscle:"核心",method:"both",target:20,targetLabel:"10 下／邊（共 20 下）",met:4},
-    {id:"legraise",name:"仰臥抬腿",muscle:"核心",method:"both",target:12,met:4},
-    {id:"russiantwist",name:"俄羅斯轉體",muscle:"核心",method:"both",target:16,met:4},
-    {id:"climber",name:"登山者",muscle:"核心",method:"both",target:20,met:8}
+    {id:"deepsquat",name:"深蹲",muscle:"腿",level:1,method:"both",target:12,met:5},
+    {id:"lunge",name:"弓箭步",muscle:"腿",level:2,method:"both",target:12,met:5},
+    {id:"heelraise",name:"扶椅提踵",muscle:"腿",level:1,method:"both",target:15,met:4},
+    {id:"bridge",name:"臀橋",muscle:"腿",level:1,method:"both",target:15,met:4},
+    {id:"pushup",name:"伏地挺身",muscle:"推",level:2,method:"both",target:10,met:6},
+    {id:"wallpush",name:"牆壁伏地挺身",muscle:"推",level:1,method:"both",target:12,met:4},
+    {id:"shoulderpress",name:"啞鈴肩推",muscle:"推",level:1,method:"both",target:10,met:5},
+    {id:"pullup",name:"引體向上",muscle:"拉",level:3,method:"both",target:5,met:6},
+    {id:"curl",name:"手臂彎舉",muscle:"拉",level:1,method:"both",target:12,met:5},
+    {id:"bandrow",name:"彈力帶划船",muscle:"拉",level:1,method:"both",target:12,met:5},
+    {id:"situp",name:"仰臥起坐",muscle:"核心",level:2,method:"both",target:12,met:4.5},
+    {id:"crunch",name:"捲腹",muscle:"核心",level:2,method:"both",target:15,met:4},
+    {id:"plank",name:"棒式",muscle:"核心",level:2,method:"both",timed:true,target:30,met:4},
+    {id:"frog",name:"青蛙趴（開胯）",muscle:"髖",level:2,method:"both",timed:true,target:30,met:2.5},
+    {id:"hip9090",name:"90/90 髖旋轉",muscle:"髖",level:1,method:"both",timed:true,target:30,met:2.5},
+    {id:"butterfly",name:"蝴蝶式（開胯）",muscle:"髖",level:1,method:"both",target:20,met:2.5},
+    {id:"pigeon",name:"鴿子式伸展",muscle:"髖",level:2,method:"both",timed:true,target:60,targetLabel:"30 秒／邊（共 60 秒）",met:2.5},
+    {id:"wallsit",name:"靠牆靜蹲",muscle:"腿",level:1,method:"both",timed:true,target:30,met:4},
+    {id:"sumosquat",name:"相撲深蹲",muscle:"腿",level:1,method:"both",target:12,met:5},
+    {id:"sidelunge",name:"側弓箭步",muscle:"腿",level:2,method:"both",target:20,targetLabel:"10 下／邊（共 20 下）",met:5},
+    {id:"deadbug",name:"死蟲式",muscle:"核心",level:1,method:"both",target:20,targetLabel:"10 下／邊（共 20 下）",met:4},
+    {id:"legraise",name:"仰臥抬腿",muscle:"核心",level:2,method:"both",target:12,met:4},
+    {id:"russiantwist",name:"俄羅斯轉體",muscle:"核心",level:3,method:"both",target:16,met:4},
+    {id:"climber",name:"登山者",muscle:"核心",level:3,method:"both",target:20,met:8}
   ];
   function fitExById(id){
     for(var i=0;i<FIT_EX.length;i++) if(FIT_EX[i].id===id) return FIT_EX[i];
     return null;
+  }
+  /* difficulty grading (level on each FIT_EX entry): 1 初階
+     牆壁伏地挺身/臀橋/提踵/深蹲/相撲深蹲/靠牆靜蹲/蝴蝶式/
+     90-90/死蟲式/彎舉/肩推（輕重量）/彈力帶划船；2 中階
+     伏地挺身/棒式/弓箭步/側弓箭步/捲腹/仰臥抬腿/仰臥起坐/
+     青蛙趴/鴿子式；3 進階 引體向上/登山者/俄羅斯轉體.
+     The label rides on 今日訓練 / 動作庫 rows and the item
+     page head; FIT_ALT is the 安全替代 shown in
+     「做法與安全提醒」on the fitness item page — to[] jumps
+     to the easier exercise, an empty to[] is a downgrade of
+     the same movement （慢速登山者/跪姿棒式/不硬壓伸展） */
+  var FIT_LEVEL_LABEL={1:"初階",2:"中階",3:"進階"};
+  var FIT_ALT={
+    pullup:{to:["bandrow"],
+      note:"或用彈力帶輔助、腳踩椅子減輕重量；拉不起來不要聳肩硬拉。"},
+    climber:{to:[],
+      note:"改慢速登山者：放慢速度、膝蓋只抬一半；或原地踏步。喘到說不出話、手腕痛就停下休息。"},
+    russiantwist:{to:["deadbug"],
+      note:"腰椎負荷較大；腰不舒服、骨質疏鬆者改做死蟲式。"},
+    situp:{to:["crunch","deadbug"],
+      note:"腰痛、骨質疏鬆者改做捲腹或死蟲式，不要抱頭硬起。"},
+    legraise:{to:["deadbug"],
+      note:"腰拱起離地或腰痛，就改做死蟲式。"},
+    crunch:{to:["deadbug"],
+      note:"腰痛、骨質疏鬆者改做死蟲式；不要拉脖子。"},
+    pushup:{to:["wallpush"],
+      note:"或跪姿伏地挺身；手腕、肩膀痛就降階。"},
+    plank:{to:[],
+      note:"改膝蓋著地、縮短時間；腰塌或下背痛就停下。"},
+    lunge:{to:["deepsquat"],
+      note:"膝蓋朝腳尖、不要內扣；膝痛就縮小步幅與深度、扶著做，或改做深蹲。"},
+    sidelunge:{to:["deepsquat"],
+      note:"膝蓋朝腳尖、不要內扣；膝痛就縮小步幅，或改做深蹲。"},
+    frog:{to:[],
+      note:"做到有伸展感就好，不要硬壓；髖或膝痛就縮小角度或停下。"},
+    pigeon:{to:[],
+      note:"做到有伸展感就好，不要硬壓；膝蓋痛改躺姿抱膝版。"},
+    shoulderpress:{to:[],
+      note:"初階先用輕重量，推得穩再加重；肩膀痛就停下換輕一點。"}
+  };
+  function fitLevelLabel(ex){
+    return ex?FIT_LEVEL_LABEL[ex.level]||"":"";
+  }
+  function fitLevelChipHtml(ex){
+    if(!ex||!ex.level) return "";
+    return '<span class="fit-level lv'+ex.level+'">'+
+      FIT_LEVEL_LABEL[ex.level]+"</span>";
+  }
+  /* 今日訓練 difficulty by age track: 兒童/青少年/65+
+     （rehab/plus) and unset age get 初階+中階 only, never
+     進階； adults （年輕成人/中年預防） may get 進階 but at
+     most one of the three, never all-advanced. The library
+     stays free choice for the visible exercises. */
+  function fitTodayMaxAdvanced(){
+    var trk=currentTrack();
+    return (trk==="young"||trk==="prevent")?1:0;
+  }
+  function fitAdvancedCount(exs){
+    return exs.filter(function(ex){
+      return ex&&ex.level>=3; }).length;
+  }
+  /* 太難？改做 box inside 「做法與安全提醒」: fitness item
+     page only, hidden for rehab items and exercises with no
+     listed alternative. Tapping an alternative starts that
+     exercise (finished sets of this one stay recorded). */
+  function renderFitAltBox(id,isFit){
+    var box=$("fitAltBox"); if(!box) return;
+    var alt=isFit?FIT_ALT[id]:null;
+    box.innerHTML=""; box.hidden=!alt;
+    if(!alt) return;
+    var head=document.createElement("strong");
+    head.textContent=alt.to.length?"太難？改做：":"太難？降階：";
+    box.appendChild(head);
+    var visibleIds=fitVisibleEx().map(function(e){ return e.id; });
+    alt.to.forEach(function(toId){
+      var to=fitExById(toId); if(!to) return;
+      if(visibleIds.indexOf(toId)<0){
+        var s=document.createElement("span");
+        s.textContent=to.name; box.appendChild(s); return;
+      }
+      var b=document.createElement("button");
+      b.type="button"; b.className="fit-alt-btn";
+      b.innerHTML=escapeHtml(to.name)+" "+fitLevelChipHtml(to);
+      b.setAttribute("aria-label","改做"+to.name+"，難度"+
+        fitLevelLabel(to));
+      b.addEventListener("click",function(){
+        startFitExercise(toId); });
+      box.appendChild(b);
+    });
+    var note=document.createElement("span");
+    note.className="fit-alt-note"; note.textContent=alt.note;
+    box.appendChild(note);
   }
   /* the per-set target in force: the user's saved override for
      this exercise (訓練設定 目標 field), else the standard dose.
@@ -13223,13 +13343,13 @@
     var note=$("fitAgeNote");
     if(trk==="child"){
       note.hidden=false;
-      note.textContent="兒童健身：家長全程陪同，只做徒手動作、不加重，玩中練身體控制；孩子說痛、頭暈或不舒服就停下。";
+      note.textContent="兒童健身：家長全程陪同，只做徒手動作、不加重，玩中練身體控制；孩子說痛、頭暈或不舒服就停下。今日訓練只排初階與中階動作。";
     }else if(trk==="teen"){
       note.hidden=false;
-      note.textContent="青少年以徒手為主：動作正確優先於重量；要加重量請用輕的，並有家長或教練在旁看姿勢。";
+      note.textContent="青少年以徒手為主：動作正確優先於重量；要加重量請用輕的，並有家長或教練在旁看姿勢。今日訓練只排初階與中階動作。";
     }else if(trk==="rehab"||trk==="plus"){
       note.hidden=false;
-      note.textContent="高齡健身：輕重量或徒手、扶穩再做，累了就休息；疼痛、頭暈或胸悶立刻停下。";
+      note.textContent="高齡健身：輕重量或徒手、扶穩再做，累了就休息；疼痛、頭暈或胸悶立刻停下。今日訓練只排初階與中階動作。";
     }else note.hidden=true; /* unset age: the age card's hint already says it */
     renderFitToday(); renderFitWeek(); renderWeightCard();
     renderFitLib(); renderFitHistory();
@@ -13240,14 +13360,22 @@
      same-muscle exercises rotate daily instead of repeating the
      same combination (see daily rotation above). Yesterday's
      exercises are skipped, relaxing only when a muscle has no
-     other candidate. Tapping anywhere on a row prepares set 1
+     other candidate. Difficulty follows the age track: no
+     進階 for 兒童/青少年/65+/未設定， at most one for adults.
+     Tapping anywhere on a row prepares set 1
      from the saved defaults and opens the item page, where the
      訓練設定 line edits them (camera sets wait there for the
      bottom 開啟鏡頭開始 tap) and each finished set is
      auto-recorded; the library below is for free choice. */
   function fitTodayList(doneIds,forDate){
     forDate=forDate||new Date();
-    var visible=fitVisibleEx();
+    /* difficulty gate by age track (fitTodayMaxAdvanced):
+       no 進階 at all for 兒童/青少年/65+/未設定， at most
+       one 進階 for adults — the pool and every pick below
+       (including the anti-repeat swap) honour it */
+    var maxAdv=fitTodayMaxAdvanced();
+    var visible=fitVisibleEx().filter(function(ex){
+      return maxAdv>0||ex.level<3; });
     var seed=dayNumber(forDate);
     var monday=fitWeekStart(forDate).getTime();
     var week=fitAggregate(monday,monday+7*864e5);
@@ -13280,6 +13408,7 @@
       if(usedMuscle[m]&&!allowReuse) return false;
       var cands=visible.filter(function(ex){
         return ex.muscle===m&&!picked[ex.id]&&
+          !(ex.level>=3&&fitAdvancedCount(exs)>=maxAdv)&&
           !(skipYesterday&&yesterday[ex.id])&&
           !(skipToday&&doneIds.indexOf(ex.id)>=0);
       }).map(function(ex){
@@ -13343,7 +13472,8 @@
         });
       trials.sort(function(a,b){ return a.score-b.score; });
       for(var ti=0;ti<trials.length;ti++)
-        if(!fitIsPast(trials[ti].trial)){
+        if(!fitIsPast(trials[ti].trial)&&
+           fitAdvancedCount(trials[ti].trial)<=maxAdv){
           exs=trials[ti].trial; break;
         }
     }
@@ -13406,8 +13536,12 @@
     var exs=null;
     if(fitTodayPinned&&fitTodayPinned.key===todayKey()){
       var visibleIds=fitVisibleEx().map(function(e){ return e.id; });
+      /* a track change that hides a pinned exercise — or makes
+         its difficulty too advanced for the new track — re-picks */
       if(fitTodayPinned.ids.length&&fitTodayPinned.ids.every(
-          function(id){ return visibleIds.indexOf(id)>=0; }))
+          function(id){ return visibleIds.indexOf(id)>=0; })&&
+         fitAdvancedCount(fitTodayPinned.ids.map(fitExById))<=
+           fitTodayMaxAdvanced())
         exs=fitTodayPinned.ids.map(fitExById);
     }
     if(!exs){
@@ -13424,12 +13558,13 @@
       go.type="button"; go.className="practice-go";
       go.innerHTML='<span class="pname"></span>'+
         '<span class="pdose"></span><span class="pwhy"></span>';
-      go.querySelector(".pname").textContent=ex.name;
+      go.querySelector(".pname").innerHTML=escapeHtml(ex.name)+
+        fitLevelChipHtml(ex);
       go.querySelector(".pdose").textContent=fitTargetText(ex)+"・"+
         fitLastText(ex);
       go.querySelector(".pwhy").textContent=ex.muscle+"肌群・本週練得較少";
       var doneToday=fitTodaySetCount(ex.id);
-      go.setAttribute("aria-label",ex.name+
+      go.setAttribute("aria-label",ex.name+"，難度"+fitLevelLabel(ex)+
         (doneToday?"，今日已做 "+doneToday+" 組":"")+
         "，進項目頁用鏡頭或手動訓練");
       /* whole row is the entry: the name button and the static
@@ -13500,13 +13635,14 @@
       b.type="button"; b.className="item-row";
       b.innerHTML='<span class="row-main"><span class="name"></span>'+
         '<span class="meta"></span></span>';
-      b.querySelector(".name").textContent=ex.name;
+      b.querySelector(".name").innerHTML=escapeHtml(ex.name)+
+        fitLevelChipHtml(ex);
       b.querySelector(".meta").textContent=ex.muscle+"・"+
         fitTargetText(ex)+"・"+
         (ex.method==="manual"?"手動填次數":"鏡頭計次或手動")+"・"+
         fitLastText(ex);
       var doneToday=fitTodaySetCount(ex.id);
-      b.setAttribute("aria-label",ex.name+
+      b.setAttribute("aria-label",ex.name+"，難度"+fitLevelLabel(ex)+
         (doneToday?"，今日已做 "+doneToday+" 組":"")+
         "，進項目頁用鏡頭或手動訓練");
       row.addEventListener("click",function(){ startFitExercise(ex.id); });
@@ -13563,7 +13699,8 @@
     $("detailName").textContent=fitSession.phase==="done"
       ? fitSession.name+"・全部 "+fitSession.targetSets+" 組完成"
       : fitSession.name+"・第 "+setNo+"／"+fitSession.targetSets+" 組";
-    $("detailCats").textContent=fitTargetText(ex);
+    $("detailCats").innerHTML=escapeHtml(fitTargetText(ex))+
+      fitLevelChipHtml(ex);
     $("detailPurpose").hidden=true; /* no rehab purpose / 體適能 line */
   }
   function fitSettingsHtml(ex){
