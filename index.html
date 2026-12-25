@@ -2221,6 +2221,8 @@
   function setFoldOpen(btnId,bodyId,open){
     $(bodyId).hidden=!open;
     $(btnId).setAttribute("aria-expanded", open?"true":"false");
+    var hint=$(btnId).querySelector(".toggle-hint");
+    if(hint) hint.textContent=open?"點按收合":"點開展開";
   }
   function foldRecordCards(){
     setFoldOpen("recordsToggle","recordsBody",false);
@@ -12231,15 +12233,7 @@
     sizeCanvas();
     refreshStatus();
   }
-  /* open a folded list from code (returning to the list item just
-     tested) without toggling it shut if it is already open */
-  function expandList(btnId,bodyId){
-    $(bodyId).hidden=false;
-    $(btnId).setAttribute("aria-expanded","true");
-    var hint=$(btnId).querySelector(".toggle-hint");
-    if(hint) hint.textContent="點按收合";
-  }
-  function showCatalog(fromItem){
+  function showCatalog(){
     /* leaving the integrated fitness page mid-session (ready /
        counting / rest / done / manual) ends the session: sets
        already finished are recorded one by one, an unfinished
@@ -12270,6 +12264,8 @@
     phase="idle";
     setAgeSettingsOpen(false); /* home always starts folded to one line */
     foldRecordCards();         /* records card too */
+    /* 為你推薦 stays folded on return too — only a tap opens it */
+    setFoldOpen("readyToggle","readyBody",false);
     $("fitDetailPanel").hidden=true;
     $("viewDetail").hidden=true;
     $("viewFitness").hidden=true;
@@ -12279,24 +12275,17 @@
     document.body.classList.remove("has-bottom-bar");
     renderReady();         /* keep the just-tested item highlighted */
     renderItems();
-    /* coming back from an item: unfold the list that holds it so the
-       highlighted row is visible; a plain mode switch stays folded */
-    if(fromItem && activeItem){
-      /* both lists live in the one folded 為你推薦 block now */
-      if(itemVis(activeItem)==="rec"||itemVis(activeItem)==="other")
-        expandList("readyToggle","readyBody");
-    }
     renderSession();
     renderScreeningHome(); renderToday();
     syncAgeExtras();
     window.scrollTo(0,0);
   }
-  $("btnBackTop").addEventListener("click",function(){ showCatalog(true); });
-  $("btnBackBottom").addEventListener("click",function(){ showCatalog(true); });
-  $("btnBackBar").addEventListener("click",function(){ showCatalog(true); });
+  $("btnBackTop").addEventListener("click",function(){ showCatalog(); });
+  $("btnBackBottom").addEventListener("click",function(){ showCatalog(); });
+  $("btnBackBar").addEventListener("click",function(){ showCatalog(); });
   /* fullscreen 離開: same exit as 回清單 — cancels any running test
      without a partial record and turns the camera off */
-  $("btnStageExit").addEventListener("click",function(){ showCatalog(true); });
+  $("btnStageExit").addEventListener("click",function(){ showCatalog(); });
   function wireToggle(btnId, bodyId){
     $(btnId).addEventListener("click",function(){
       var body=$(bodyId), open=body.hidden;
@@ -14186,6 +14175,8 @@
     renderDemoMedia(null); /* drop the muscle animation */
     setAgeSettingsOpen(false); /* home always starts folded to one line */
     foldRecordCards();         /* records card too */
+    /* 動作庫 stays folded on return too — only a tap opens it */
+    setFoldOpen("fitLibToggle","fitLibBody",false);
     $("fitDetailPanel").hidden=true;
     $("viewDetail").hidden=true;
     $("viewCatalog").hidden=true;
