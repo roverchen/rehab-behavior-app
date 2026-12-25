@@ -1533,6 +1533,18 @@
      stay alive (fitKeepCamera) so the next set never re-asks for
      the camera; cleared when the set starts or the session ends */
   var fitKeepCamera = false;
+  /* which item the camera display state (video element geometry,
+     contain/rotate decision, landmark coordinates) belongs to.
+     Opening the camera for a different item is a full display
+     reset even when the stream itself is reused: the previous
+     item's crop/zoom/rotation state must never frame the next
+     item (上一項目結束、下一項目只看到局部). Only the next set
+     of the SAME item reuses the display state as the rest left it */
+  var camItemId = null;
+  /* bumped on every display reset; a pose result sent before the
+     reset (previous item's frame/coordinate system) is dropped
+     instead of landing in the new item's framing */
+  var camGen = 0, poseSendGen = 0;
   var fitFramingVoiceText = "", fitFramingVoiceLastAt = 0;
   /* portrait display guarantee: when the stream's shape disagrees
      with how the phone is held (landscape 1280x720 on a portrait
@@ -2964,6 +2976,36 @@
     rotateSwitchCount=0; lastRotateSwitchAt=0; rotateTimeoutStage=0;
     axisStreakKind=""; axisStreakN=0;
   }
+  /* full framing reset for a new camera entry / item change:
+     rotate decision back to plain contain (whole body in frame,
+     nothing cropped), landmark coordinate system emptied, every
+     geometry key dropped so video rect / skeleton / guide are
+     recomputed from the current stream and fullscreen stage,
+     and the old item's pinned rect, guide box and skeleton
+     pixels cleared off the stage. The stream may be reused;
+     the display layer may not. enterSync pairs this with a
+     rebuilt <video> element born at the new contain rect */
+  function resetCamDisplayState(){
+    camGen++; /* in-flight pose results are the old item's now */
+    resetRotateState();
+    landmarks=null; worldLandmarks=null; lastSeenAt=0;
+    poseInputTag={rotate:false,dir:-1};
+    poseCanvas=null; /* rotated-input canvas sized for the old frame */
+    displayModeKey=""; stageImageKey=""; guideKey="";
+    stage.classList.remove("rotate-display");
+    video.style.left=video.style.top="";
+    video.style.width=video.style.height="";
+    video.style.right=video.style.bottom="";
+    video.style.objectFit="contain";
+    video.style.objectPosition="center";
+    var fg=$("frameGuide");
+    if(fg){
+      fg.style.left=fg.style.top=fg.style.width=fg.style.height="";
+      fg.style.right=fg.style.bottom="";
+      fg.classList.remove("ok");
+    }
+    if(ctx) ctx.clearRect(0,0,canvas.width,canvas.height);
+  }
   function applyRotateSwitch(rotate,dir,now){
     displayRotate=rotate; if(dir) rotateDir=dir;
     rotateSwitchCount++; lastRotateSwitchAt=now||performance.now();
@@ -3366,11 +3408,20 @@
     fresh.setAttribute("webkit-playsinline","");
     fresh.setAttribute("muted","");
     fresh.setAttribute("autoplay","");
+    /* contain, always: the whole frame (head to feet) inside the
+       rect, never a cover crop inherited from anywhere */
+    fresh.style.objectFit="contain";
+    fresh.style.objectPosition="center";
     /* preset the exact contain rect while still detached, using
-       the outgoing element's frame size (displaySize reads it) */
+       the outgoing element's frame size (displaySize reads it).
+       Frame size not known yet (fresh stream): preset the full
+       stage rect instead, so the layer is still born at
+       fullscreen size; loadedmetadata/playing then re-pin the
+       exact contain rect once the dimensions arrive */
     var r=stage.getBoundingClientRect();
-    if(r.width&&r.height&&displaySize()){
-      var ir=imageRectIn(r.width,r.height);
+    if(r.width&&r.height){
+      var ir=displaySize() ? imageRectIn(r.width,r.height)
+                           : {x:0,y:0,w:r.width,h:r.height};
       fresh.style.left=ir.x+"px"; fresh.style.top=ir.y+"px";
       fresh.style.width=ir.w+"px"; fresh.style.height=ir.h+"px";
       fresh.style.right="auto"; fresh.style.bottom="auto";
@@ -3696,11 +3747,14 @@
     fitKeepCamera=false; poseBusy=false;
     if(stream){ stream.getTracks().forEach(function(t){t.stop();}); stream=null; }
     video.srcObject=null;
-    resetRotateState();
-    displayModeKey="";
+    /* the item that owned this framing is over: drop its rotate
+       decision, pinned rect, guide and landmarks wholesale, so
+       the next item's camera starts from plain contain instead
+       of inheriting this item's crop/zoom/rotation */
+    resetCamDisplayState();
     $("streamDiag").textContent="";
     if(source==="sync"){
-      source="none"; landmarks=null; worldLandmarks=null;
+      source="none";
       layoutStageImage(false); /* drop the pinned rect with the stream */
       drawSkeleton();
     }
@@ -3730,10 +3784,19 @@
     if(p&&p.catch) p.catch(function(){});
   }
   /* the single entry: camera image + real skeleton overlay.
-     reuse=true: same live stream across fitness sets — keep the
-     rotate decision, landmarks and detection clock exactly as the
-     rest left them, only re-arm the framing auto-start */
+     reuse=true: same live stream across fitness sets of the SAME
+     item — keep the rotate decision, landmarks and detection
+     clock exactly as the rest left them, only re-arm the framing
+     auto-start. A different item never reuses: even on a reused
+     stream its framing is reset wholesale (contain fit, rotate
+     decision, landmark coordinates, rebuilt video element), or
+     the previous item's crop/zoom is what frames the next item
+     and the whole body no longer fits the picture */
   function enterSync(reuse){
+    var itemChanged=camItemId!==null &&
+      typeof activeItem!=="undefined" && !!activeItem &&
+      camItemId!==activeItem;
+    if(itemChanged) reuse=false;
     source="sync";
     /* a fresh entry is framing again, never the previous result:
        a leftover phase "done" would keep syncCamFull out of
@@ -3747,18 +3810,38 @@
     poseBusy=false; /* a send hung on the old set must not mute this one */
     fitFramingVoiceText=""; fitFramingVoiceLastAt=0;
     if(!reuse){
-      lastSeenAt=0; landmarks=null; worldLandmarks=null;
-      resetRotateState(); displayModeKey="";
+      /* fresh entry / item change: full display reset, and the
+         keep-alive flag from a previous item/set must not talk
+         syncCamFull out of rebuilding the video element */
+      resetCamDisplayState();
+      fitKeepCamera=false;
     }
+    if(typeof activeItem!=="undefined" && activeItem)
+      camItemId=activeItem;
     applySourceUI(); sizeCanvas(); updateStreamDiag();
+    var rebuildAtEntry=lastVideoRebuildAt;
     syncCamFull(true); /* fullscreen + fresh video element, every entry */
-    /* backstop: if fullscreen was somehow already applied (no
-       transition for syncCamFull to rebuild on), still replace
-       the element the stream was first attached to at card size.
-       Never on reuse: the element never shrank, and swapping it is
-       what can leave detection staring at a paused frame */
-    if(!reuse && performance.now()-lastVideoRebuildAt>100)
+    /* backstop: exactly one rebuild per fresh/item-change entry.
+       If fullscreen was somehow already applied (no transition
+       for syncCamFull to rebuild on), still replace the element
+       the stream was first attached to at the previous item's
+       size — comparing against this entry's start, not a time
+       window a quick item switch could fall inside. Never on
+       same-item reuse: the element never shrank, and swapping it
+       is what can leave detection staring at a paused frame */
+    if(!reuse && lastVideoRebuildAt===rebuildAtEntry)
       rebuildVideoElement();
+    if(!reuse){
+      /* recompute the contain geometry once more after the
+         fullscreen layout settles, from the current stream size:
+         video rect, skeleton canvas and guide all re-derive from
+         the same image rect, so they cannot disagree */
+      requestAnimationFrame(function(){
+        if(source!=="sync") return;
+        sizeCanvas(); updateDisplayMode(); layoutStageImage(true);
+        layoutFrameGuide(); updateStreamDiag();
+      });
+    }
     ensureVideoPlaying();
     /* fitness set (incl. the auto-started next set after rest):
        confirm by voice that the camera is live and what happens
@@ -3848,9 +3931,13 @@
   function startCamera(){
     $("camError").style.display="none";
     /* stream kept alive across fitness sets: enter framing on it
-       directly — no getUserMedia, no permission prompt, no button */
+       directly — no getUserMedia, no permission prompt, no button.
+       Reuse of the DISPLAY state is same-item only: a live stream
+       carried into a different item still gets the full framing
+       reset in enterSync, just without a new getUserMedia */
     if(cameraLive() && pose){
-      enterSync(true);
+      enterSync(camItemId!==null &&
+        typeof activeItem!=="undefined" && camItemId===activeItem);
       fitKeepCamera=false; /* consumed (locked-item confirm path too) */
       refreshStatus(); return;
     }
@@ -3956,6 +4043,11 @@
     tryAttempt(0,null)
     .then(function(s){
       cleanupProbe();
+      /* never attach a new item's stream to an element still
+         wearing the previous item's pinned rect / rotate class:
+         reset the display state first (enterSync then rebuilds
+         the element at the fullscreen contain rect) */
+      resetCamDisplayState();
       stream=s; video.srcObject=s; updateStreamDiag();
       return video.play().catch(function(){
         /* release the camera again, or our own leftover stream would
@@ -3970,7 +4062,12 @@
         pose=new Pose({locateFile:function(f){ return "https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/"+f; }});
         pose.setOptions({modelComplexity:1,smoothLandmarks:true,minDetectionConfidence:.5,minTrackingConfidence:.5});
         pose.onResults(function(res){
-          poseBusy=false; poseResultAt=performance.now();
+          poseBusy=false;
+          /* sent before a display reset (previous item / previous
+             coordinate system): its landmarks and axis evidence
+             must not frame or rotate the new item */
+          if(poseSendGen!==camGen) return;
+          poseResultAt=performance.now();
           var tag=poseInputTag, now=performance.now();
           if(res.poseLandmarks){
             var raw=res.poseLandmarks;
@@ -12105,6 +12202,7 @@
            the tag tells onResults what this frame's coordinates are */
         var rot=rotating();
         poseInputTag={rotate:rot,dir:rotateDir};
+        poseSendGen=camGen;
         pose.send({image:rot?rotatedPoseInput():video})
           .catch(function(){ poseBusy=false; });
       }
