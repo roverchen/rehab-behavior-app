@@ -514,10 +514,12 @@
     padding:8px 16px 8px 12px;font-size:16.5px;font-weight:700;cursor:pointer;min-height:48px;background:var(--panel);color:var(--ink);
   }
   .toggle input{width:24px;height:24px;accent-color:var(--teal);margin:0}
-  /* safety key point stays visible; steps fold away until asked */
-  .safety-line{grid-column:1/-1;margin:0;background:var(--amber-soft);border-radius:14px;
-    padding:12px 16px;font-size:16.5px}
-  .safety-line strong{color:var(--amber)}
+  /* general safety text lives only inside 「做法與安全提醒」;
+     this alert is not resident — it appears only for screening
+     companion/stop advice and high-risk/locked companion
+     warnings, which must not hide inside the fold */
+  .safety-alert{grid-column:1/-1;margin:0;background:var(--amber-soft);border-radius:14px;
+    padding:12px 16px;font-size:16.5px;font-weight:700}
   .collapse-card{background:var(--panel);border:1px solid var(--line);border-radius:20px;
     box-shadow:var(--shadow);overflow:hidden}
   .collapse-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
@@ -714,8 +716,7 @@
   .pwa-hint p{margin:0;flex:1}
   .pwa-hint button{flex:none;border:2px solid var(--teal-2);background:var(--panel);color:var(--teal);
     border-radius:999px;padding:6px 14px;font-size:15px;font-weight:900;min-height:44px}
-  .safety-line.level-stop{background:var(--red-soft)}
-  .safety-line.level-stop strong{color:var(--red)}
+  .safety-alert.level-stop{background:var(--red-soft)}
   .screen-q{background:var(--panel);border:1px solid var(--line);border-radius:20px;
     box-shadow:var(--shadow);padding:16px 18px;margin-bottom:10px}
   .screen-q p{margin:0 0 10px;font-size:19px;font-weight:700;line-height:1.55}
@@ -1042,7 +1043,11 @@
     <section class="fit-detail" id="fitDetailPanel" aria-label="健身訓練" hidden></section>
 
     <div class="layout" id="readyArea">
-      <p class="safety-line"><strong>安全：</strong><span id="safetyLineText"></span></p>
+      <!-- not a resident safety box: general safety text is only
+           in 「做法與安全提醒」 below. This stays hidden unless
+           screening says companion/stop (or child/80+ companion),
+           or the item is high-risk/locked and needs a companion -->
+      <p class="safety-alert" id="safetyAlert" role="alert" hidden></p>
       <section class="phone-setup" id="phoneSetup" aria-label="手機感測準備" hidden>
         <h3>開始前先準備</h3>
         <p id="phoneSetupText"></p>
@@ -10446,8 +10451,12 @@
     }
     renderAgeSummary(); /* screening state is part of the one line */
   }
-  /* reminder prepended to a rehab test page's safety line
-     (fitness sets skip it: no screening in fitness mode) */
+  /* screening advice for a rehab item page: only the companion /
+     stop levels (and child / 80+ companion advice) surface as
+     the visible #safetyAlert — see openItem. Self / not-yet-done
+     advice is not repeated on the page: the home summary shows
+     the state and the start button runs the screening first.
+     Fitness sets skip it: no screening in fitness mode */
   function screeningSafetyPrefix(){
     if(!screening)
       return "還沒做安全篩檢：按下方開始時會先回答 5 題，確認今天適不適合測。";
@@ -10467,7 +10476,8 @@
       return "安全篩檢：可以測；80 歲以上請有人在附近、全程扶穩。";
     return "安全篩檢：可以自行測，旁邊仍要有可扶家具。";
   }
-  /* per-item track note on the test page safety line */
+  /* per-item track note, appended once to the safety text inside
+     「做法與安全提醒」 (the only copy of the general safety text) */
   function trackSafetyNote(id){
     var t=currentTrack();
     if(t==="child")
@@ -10492,6 +10502,37 @@
     if(t==="plus")
       return "80 歲以上加強扶持：請有人陪、全程扶穩，累了就休息，不用一次做完。";
     return "";
+  }
+  /* The safety text inside 「做法與安全提醒」 is the one copy:
+     the item's own safety line (it[6], formerly also shown in a
+     resident box above the stage) is merged into it clause by
+     clause, dropping clauses the specialised text or track note
+     already covers (character-bigram overlap), so nothing
+     item-specific is lost and nothing reads twice. */
+  function mergeSafetyText(base,itemSafety,trackNote,alertText){
+    var norm=function(s){
+      return s.replace(/[\s，。；：、＋+／/（）()「」]/g,"");
+    };
+    var grams=function(s){
+      var n=norm(s),g={};
+      for(var i=0;i+1<n.length;i++) g[n.slice(i,i+2)]=1;
+      return g;
+    };
+    /* alertText: companion/stop warnings already visible above
+       the fold must not repeat inside it either */
+    var covered=grams(base+" "+(trackNote||"")+" "+(alertText||""));
+    var kept=(itemSafety||"").split(/[。；]/)
+      .map(function(c){ return c.trim(); })
+      .filter(function(c){ return c.length>0; })
+      .filter(function(clause){
+        var keys=Object.keys(grams(clause));
+        if(!keys.length) return false;
+        var hit=0;
+        keys.forEach(function(k){ if(covered[k]) hit++; });
+        return hit/keys.length<0.55;
+      });
+    return base+(kept.length?" "+kept.join("；")+"。":"")+
+      (trackNote?" "+trackNote:"");
   }
   var screenAnswers=[null,null,null,null,null];
   /* deferred screening: first launch goes straight home so the
@@ -10566,7 +10607,7 @@
       return;
     }
     /* "stop" result, or backed out: nothing auto-starts; refresh
-       the open item's safety line so it shows the new advice */
+       the open item so its safety alert shows the new advice */
     if(screening && activeItem && !$("viewDetail").hidden)
       openItem(activeItem);
     var back=screenReturnFocus; screenReturnFocus=null;
@@ -11576,7 +11617,8 @@
     /* fitness page: no rehab pill, no 評估 categories, no 體適能
        purpose — renderFitDetail writes 動作・第 X/Y 組 and 目標次數
        instead; weight/sets/rest/method sit in the panel's
-       訓練設定 line (safety line stays) */
+       訓練設定 line. General safety text is only inside
+       「做法與安全提醒」; no resident safety box on this page */
     badge.hidden=fitSet||it[3]==="ready";
     if(!fitSet){
       $("detailName").textContent=it[1];
@@ -11611,23 +11653,34 @@
         "先看做法與安全提醒，實際練習請依醫師或物理治療師指示；開放量測後，會直接在這一頁開始測。";
     }
     if(ready){
-      $("safetyLineText").textContent=
-        (fitSet?"":screeningSafetyPrefix()+" ")+
-        (highRisk?"高風險項目：一定要有人陪＋全程扶持。":"")+
-        (isLocked(id)?"80 歲以上加強扶持：這一項要先確認有人陪，按下方按鈕確認後才解鎖開始。":"")+
-        it[6]+
-        (trackSafetyNote(id)?" "+trackSafetyNote(id):"");
-      document.querySelector(".safety-line").className=
-        "safety-line"+(!fitSet&&screening&&screening.level==="stop"
+      /* No resident safety box: the general safety text below
+         (#safetyText, inside 「做法與安全提醒」) is the one copy.
+         Only warnings that must not wait behind the fold surface
+         here — screening companion/stop advice, child / 80+
+         companion advice, and high-risk / locked companion
+         warnings. Everything else stays hidden. */
+      var alertParts=[];
+      if(!fitSet&&screening&&(screening.level!=="self"||
+         currentTrack()==="child"||currentTrack()==="plus"))
+        alertParts.push(screeningSafetyPrefix());
+      if(highRisk)
+        alertParts.push("高風險項目：一定要有人陪＋全程扶持。");
+      if(isLocked(id))
+        alertParts.push("80 歲以上加強扶持：這一項要先確認有人陪，按下方按鈕確認後才解鎖開始。");
+      var safetyAlert=$("safetyAlert");
+      safetyAlert.hidden=!alertParts.length;
+      safetyAlert.className="safety-alert"+
+        (!fitSet&&screening&&screening.level==="stop"
           ?" level-stop":"");
-      $("safetyText").textContent=
+      safetyAlert.textContent=alertParts.join(" ");
+      var safetyBase=
         id==="turning" ? "旁邊要有可扶物，用小碎步慢慢轉、不要扭腰硬轉；頭暈就扶著停下坐好。第一次做，最好有人在旁邊。"
         : id==="carry" ? "先用輕且不會碎的物品，走道先淨空；頭暈、胸悶或走不穩就停下放好物品、扶牆坐好，不要邊走邊看手機。"
         : id==="sidewalk" ? "全程扶著檯面或牆，步幅小、腳不要交叉；頭暈或走不穩就扶著停下站好，不要邊走邊看手機。"
-        : id==="stepup" ? "高風險項目：一定要有人陪，踏階低矮穩固不滑動，全程扶牆或椅背；踏階會晃或膝蓋痛就停下。"
-        : id==="obstacle" ? "高風險項目：一定要有人陪，障礙低矮穩固，全程扶家具慢慢跨；不要用會滑動的物品。"
-        : id==="stairs" ? "高風險項目：一定要有人陪、全程扶扶手，選熟悉光線亮的樓梯一層；喘、胸悶或頭暈就扶著停下坐好。"
-        : id==="transfer" ? "高風險項目：請有人在旁邊陪，椅子固定好，站穩再轉身；站不穩請治療師評估家具高度與距離。"
+        : id==="stepup" ? "踏階低矮穩固不滑動，全程扶牆或椅背；踏階會晃或膝蓋痛就停下。"
+        : id==="obstacle" ? "障礙低矮穩固，全程扶家具慢慢跨；不要用會滑動的物品。"
+        : id==="stairs" ? "全程扶扶手，選熟悉光線亮的樓梯一層；喘、胸悶或頭暈就扶著停下坐好。"
+        : id==="transfer" ? "椅子固定好，站穩再轉身；站不穩請治療師評估家具高度與距離。"
         : id==="backleg" ? "側身對鏡頭、扶好椅子，腰不要過度後仰；髖部或腰痛就縮小幅度或停下。"
         : id==="longjump"||id==="verticaljump"||id==="hop" ? "先暖身，地面防滑淨空，落地膝蓋微彎緩衝；兒童請家長全程陪同，膝蓋或腳踝痛就停下。"
         : id==="shuttle" ? "直線淨空防滑、轉身處留緩衝，轉身放慢踩穩；喘到說不出話、頭暈或腳痛就停下，不要邊跑邊看手機。"
@@ -11655,8 +11708,12 @@
         : (it[3]==="phone")
         ? "走道先淨空，第一次最好有人陪；頭暈、胸悶或走不穩就扶牆停下坐好，不要邊走邊看手機。"
         : "旁邊要有可以扶的家具；頭暈、胸悶或關節痛就立刻停下坐好。第一次做，最好有人在旁邊。";
-      if(trackSafetyNote(id))
-        $("safetyText").textContent+=" "+trackSafetyNote(id);
+      /* one copy, inside the fold: specialised text + any
+         item-specific safety clause it does not already cover
+         + the track note (mergeSafetyText drops duplicates) */
+      $("safetyText").textContent=
+        mergeSafetyText(safetyBase,it[6],trackSafetyNote(id),
+          alertParts.join(" "));
       $("detailMetrics").textContent=it[7];
       setMode({chair:"chair",leg:"leg",heelraise:"heel",sideleg:"side",
         tandem:"tandem",kneeext:"knee",toeraise:"toe",wallsquat:"squat",
