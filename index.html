@@ -1545,7 +1545,7 @@
      reset (previous item's frame/coordinate system) is dropped
      instead of landing in the new item's framing */
   var camGen = 0, poseSendGen = 0;
-  var fitFramingVoiceText = "", fitFramingVoiceLastAt = 0;
+  var framingVoiceText = "", framingVoiceLastAt = 0;
   /* portrait display guarantee: when the stream's shape disagrees
      with how the phone is held (landscape 1280x720 on a portrait
      phone), the picture is still presented portrait — shown whole
@@ -3669,20 +3669,20 @@
     if(now<heldCueUntil || source==="none") return;
     if(!full){
       setCue(issue.long, true);
-      /* fitness set, camera live but framing not ready: the cue is
-         on a phone across the room, so say it too (throttled) —
-         a silent fullscreen with no voice guidance is exactly the
-         "繼續訓練只有全螢幕" failure */
-      maybeFitFramingVoice(issue.long, !seen);
+      /* camera live but framing not ready, rehab and fitness
+         alike: the cue is on a phone across the room, so say it
+         too (throttled) — a silent fullscreen with no voice
+         guidance is exactly the "繼續訓練只有全螢幕" failure */
+      maybeFramingVoice(issue.long, !seen);
     }
     else if(autoArmed){
-      fitFramingVoiceText="";
+      framingVoiceText="";
       var remain=Math.max(1, Math.ceil((AUTO_STABLE_MS-stableMs)/1000));
       setCue("全身都在框裡了，站穩，約 "+remain+" 秒後自動倒數");
     }
     else if(phase==="idle"){
       setCue("已取消自動倒數。按「開始測驗」，或走出畫面再回來入鏡");
-      maybeFitFramingVoice(
+      maybeFramingVoice(
         "全身都在框裡了。按開始測驗，或走出畫面再回來，會自動倒數", false);
     }
     /* phase done + full + spent arm: keep the completion cue */
@@ -3819,7 +3819,7 @@
     lastAutoTick=performance.now(); heldCueUntil=0;
     camEnteredAt=performance.now();
     poseBusy=false; /* a send hung on the old set must not mute this one */
-    fitFramingVoiceText=""; fitFramingVoiceLastAt=0;
+    framingVoiceText=""; framingVoiceLastAt=0;
     if(!reuse){
       /* fresh entry / item change: full display reset, and the
          keep-alive flag from a previous item/set must not talk
@@ -3854,12 +3854,17 @@
       });
     }
     ensureVideoPlaying();
-    /* fitness set (incl. the auto-started next set after rest):
-       confirm by voice that the camera is live and what happens
-       next, so fullscreen never arrives in silence */
-    if(typeof fitSession!=="undefined" && fitSession &&
-       fitSession.awaitingCamera){
-      fitFramingVoiceAt=Date.now()+6000;
+    /* both sides alike — rehab test and fitness set (incl. the
+       auto-started next set after rest): the moment the camera is
+       open, confirm by voice that it is live and what happens
+       next, so fullscreen never arrives in silence and stepping
+       into frame is guided from the start. Voice was unlocked
+       synchronously in the tap that got here (item tap, then the
+       開啟鏡頭開始 tap), so this prompt can actually sound. */
+    var fitSet=typeof fitSession!=="undefined" && fitSession &&
+      fitSession.inDetail;
+    if(!fitSet || fitSession.awaitingCamera){
+      framingVoiceAt=Date.now()+6000;
       /* reuse: startFitSet already announced this set; don't repeat */
       if(!reuse)
         speak("鏡頭開了，退到全身都在框裡，站穩，會自動倒數開始");
@@ -4529,6 +4534,7 @@
     setCue("還沒準備好，沒有開始："+issue.long+"。全身都在框裡站穩，會重新自動倒數", true);
     heldCueUntil=performance.now()+4500;
     speak("還沒準備好，請回到畫面裡，全身都在框裡站穩");
+    framingVoiceAt=Date.now()+6000; /* let that prompt finish first */
     refreshStatus();
   }
   $("btnStart").addEventListener("click",function(){
@@ -4545,6 +4551,9 @@
       setCue(issue.long+"，全身都在框裡站穩就會自動倒數", true);
       heldCueUntil=performance.now()+3000;
       speak(issue.long);
+      /* framing voice must not repeat/interrupt this same prompt */
+      framingVoiceText=issue.long; framingVoiceLastAt=Date.now();
+      framingVoiceAt=Date.now()+20000;
       return;
     }
     startCountdown(3, false);
@@ -9362,20 +9371,26 @@
      bottom bar for the whole run, so taking the phone out and tapping
      it always ends the test with a result. */
   var phoneTest=null, phoneCdIv=null, phoneTickIv=null, wakeLock=null;
-  var wakeLockPending=false, wakeLockGen=0, fitFramingVoiceAt=0;
-  /* spoken framing guidance for a fitness set (phone across the
-     room): a changed issue may speak after 6s, the same issue only
-     repeats after 20s — never a loop of the same sentence. "還沒
-     看到人" is only blamed on the person once pose results are
-     actually flowing; while the pipeline is still starting (or
-     hung, which the loop watchdog revives) it stays silent, and
-     only after 8s with no results at all does it say the picture
-     itself has not arrived */
-  function maybeFitFramingVoice(text, notSeen){
-    if(typeof fitSession==="undefined" || !fitSession ||
-       !fitSession.awaitingCamera || phase!=="idle") return;
+  var wakeLockPending=false, wakeLockGen=0, framingVoiceAt=0;
+  /* spoken framing guidance, the same on both sides — a rehab
+     test and a fitness set alike: once the camera is open and the
+     person is stepping into frame, voice guidance starts (the
+     phone is across the room, the cue text cannot be read). A
+     changed issue may speak after 6s, the same issue only repeats
+     after 20s — never a loop of the same sentence. "還沒看到人"
+     is only blamed on the person once pose results are actually
+     flowing; while the pipeline is still starting (or hung, which
+     the loop watchdog revives) it stays silent, and only after 8s
+     with no results at all does it say the picture itself has not
+     arrived. A fitness session not awaiting its camera (rest /
+     done / manual) never gets framing voice; a finished rehab
+     test (phase done) stays quiet while the result is read. */
+  function maybeFramingVoice(text, notSeen){
+    if(phase!=="idle" || source!=="sync") return;
+    if(typeof fitSession!=="undefined" && fitSession &&
+       fitSession.inDetail && !fitSession.awaitingCamera) return;
     var now=Date.now();
-    if(now<fitFramingVoiceAt) return;
+    if(now<framingVoiceAt) return;
     if(notSeen){
       var pipelineAlive=poseResultAt &&
         performance.now()-poseResultAt<3000;
@@ -9384,10 +9399,10 @@
         text="鏡頭畫面還沒進來，請靠近手機看一下畫面";
       }
     }
-    var gap=(text===fitFramingVoiceText)?20000:6000;
-    if(now-fitFramingVoiceLastAt<gap) return;
-    fitFramingVoiceText=text; fitFramingVoiceLastAt=now;
-    fitFramingVoiceAt=now+gap;
+    var gap=(text===framingVoiceText)?20000:6000;
+    if(now-framingVoiceLastAt<gap) return;
+    framingVoiceText=text; framingVoiceLastAt=now;
+    framingVoiceAt=now+gap;
     speak(text);
   }
   var motionListening=false, motionValid=false, lastMotionAt=0;
@@ -11488,7 +11503,10 @@
       /* whole row is the entry: the name button and the static
          badge both land here (one listener, bubbling). No
          check-in button — finishing the item auto-records. */
-      li.addEventListener("click",function(){ openItem(pick.id); });
+      li.addEventListener("click",function(){
+        unlockVoice(); /* item tap unlocks voice, same as fitness */
+        openItem(pick.id);
+      });
       li.appendChild(go);
       var badge=makeTodayDoneBadge(pick.id,doneIds);
       if(badge) li.appendChild(badge);
@@ -11819,7 +11837,10 @@
            has a record today; the row itself stays the entry */
         var badge=makeTodayDoneBadge(it[0],doneIds);
         if(badge) b.insertBefore(badge,b.querySelector(".arrow"));
-        b.addEventListener("click",function(){ openItem(it[0]); });
+        b.addEventListener("click",function(){
+          unlockVoice(); /* item tap unlocks voice, same as fitness */
+          openItem(it[0]);
+        });
         list.appendChild(b);
       });
     });
@@ -11838,7 +11859,10 @@
         '<span class="go">點開開始測 →</span></span>';
       b.querySelector(".name").textContent=it[1]+(isLocked(it[0])?"（需有人陪確認）":"");
       b.querySelector(".purpose").textContent=it[4];
-      b.addEventListener("click",function(){ openItem(it[0]); });
+      b.addEventListener("click",function(){
+        unlockVoice(); /* item tap unlocks voice, same as fitness */
+        openItem(it[0]);
+      });
       grid.appendChild(b);
     });
     var note=$("othersNote");
@@ -13981,7 +14005,7 @@
     var setNo=fitSession.sets.length+1;
     if(fitSession.method==="camera"){
       fitSession.awaitingCamera=true;
-      fitFramingVoiceAt=Date.now()+4000;
+      framingVoiceAt=Date.now()+4000;
       speak((opts.announce?opts.announce+"。":"第 "+setNo+" 組。")+
         fitTargetText(fitExById(fitSession.exId))+
         "，做到自動結束。開啟鏡頭，全身入鏡站穩，會自動倒數開始");
