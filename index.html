@@ -13188,9 +13188,6 @@
   function endFitSession(){
     stopFitRest(); stopFitTempo();
     fitSettingsOpen=false;
-    /* a corrected 上一組 count typed before leaving still lands
-       in that set's record */
-    if(fitSession) applyFixLastSet(fitExById(fitSession.exId));
     var done=fitSession?fitSession.sets.length:0;
     var name=fitSession?fitSession.name:"";
     fitSession=null; saveState();
@@ -13229,7 +13226,6 @@
       html+='<div class="fit-rest"><div class="lab">休息，下一組準備</div>'+
         '<div class="big" id="fitRestNum">'+restLeft+'</div>'+
         '<div class="lab">秒後自動開始下一組（語音會提醒，螢幕保持亮著）</div></div>'+
-        fixLastSetHtml(ex)+
         '<div class="fit-actions">'+
         '<button type="button" class="btn btn-primary" id="btnFitSkipRest">休息好了，開始下一組</button>'+
         '<button type="button" class="btn btn-ghost" id="btnFitMoreRest">多休息 30 秒</button></div>';
@@ -13247,7 +13243,6 @@
         "；實際訓練時間約 "+Math.round(totalDur)+" 秒，"+
         escapeHtml(fitKcalNote(fitSession.sets))+
         (fitSession.pbUpdated?"。個人最佳更新！":"。")+"</p>"+
-        fixLastSetHtml(ex)+
         '<div class="fit-form"><div class="field">'+
         '<label for="fitRpe">自覺強度 RPE（1–10，選填，選了就記在最後一組）</label>'+
         '<select id="fitRpe"><option value="">不填</option>'+
@@ -13291,41 +13286,13 @@
     }
     wireFitDetail(ex);
   }
-  function fixLastSetHtml(ex){
-    if(!fitSession.sets.length) return "";
-    var last=fitSession.sets[fitSession.sets.length-1];
-    var v=ex&&ex.timed?Math.round(last.secs||0):(last.reps||0);
-    return '<div class="fit-form"><div class="field">'+
-      '<label for="fitFixReps">上一組'+(ex&&ex.timed?"秒數":"次數")+
-      "（鏡頭數錯可修正）</label>"+
-      '<input id="fitFixReps" type="number" inputmode="numeric" min="0" max="1000" step="1" value="'+v+'"></div></div>';
-  }
   function fitRecordById(id){
     for(var i=0;i<fitRecords.length;i++)
       if(fitRecords[i].id===id) return fitRecords[i];
     return null;
   }
-  function applyFixLastSet(ex){
-    var input=$("fitFixReps");
-    if(!input||!fitSession||!fitSession.sets.length) return;
-    var v=parseInt(input.value,10);
-    if(!(v>=0&&v<=1000)) return;
-    var last=fitSession.sets[fitSession.sets.length-1];
-    if(ex&&ex.timed){ last.secs=v; last.reps=0; } else last.reps=v;
-    /* the set was recorded the moment it finished: correcting
-       the count corrects that record too, looked up by recId */
-    var rec=last.recId?fitRecordById(last.recId):null;
-    if(rec&&rec.sets.length){
-      if(ex&&ex.timed){ rec.sets[0].secs=v; rec.sets[0].reps=0; }
-      else rec.sets[0].reps=v;
-      rec.volume=fitVolume(rec.sets);
-    }
-    saveState();
-  }
   function wireFitDetail(ex){
     wireFitSettings(ex);
-    var fix=$("fitFixReps");
-    if(fix) fix.addEventListener("change",function(){ applyFixLastSet(ex); });
     var man=$("btnFitManualSet");
     if(man) man.addEventListener("click",function(){
       unlockVoice();
@@ -13368,11 +13335,11 @@
     });
     var doneHome=$("btnFitDoneHome");
     if(doneHome) doneHome.addEventListener("click",function(){
-      unlockVoice(); applyFixLastSet(ex); finishFitSession();
+      unlockVoice(); finishFitSession();
     });
     var extra=$("btnFitExtraSet");
     if(extra) extra.addEventListener("click",function(){
-      unlockVoice(); applyFixLastSet(ex);
+      unlockVoice();
       fitSession.targetSets=fitSession.sets.length+1;
       fitSession.phase="ready"; saveState();
       startFitSet({focusManual:true});
@@ -13548,8 +13515,6 @@
   function endFitRest(announce){
     stopFitRest();
     if(!fitSession||fitSession.phase!=="rest") return;
-    var ex=fitExById(fitSession.exId);
-    applyFixLastSet(ex);
     fitSession.phase="ready";
     fitSession.restEndsAt=null;
     if(announce) beep(990,200,0);
@@ -13586,7 +13551,6 @@
   function finishFitSession(){
     if(!fitSession) return;
     stopFitRest(); stopFitTempo();
-    applyFixLastSet(fitExById(fitSession.exId));
     var sets=fitSession.sets, name=fitSession.name;
     var totalDur=Math.round(sets.reduce(function(a,x){
       return a+(x.dur||0); },0));
