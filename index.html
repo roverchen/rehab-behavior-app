@@ -1366,7 +1366,7 @@
             </ol>
             <ol class="howto" id="howtoFrog" hidden><li>四足跪姿面對鏡頭，膝蓋慢慢打開、腳掌朝外，髖部往後坐到有伸展感停住計時；膝蓋痛就縮小角度，墊軟墊。</li></ol>
             <ol class="howto" id="howtoHip9090" hidden><li>坐地面對鏡頭，雙膝彎曲一邊在前一邊在後成 90/90，左右交替把雙膝倒向另一邊，鏡頭計次；髖或膝痛就縮小幅度。</li></ol>
-            <ol class="howto" id="howtoButterfly" hidden><li>坐地面對鏡頭，腳掌相對、膝蓋往兩邊放下，背打直停住計時；不要用手硬壓膝蓋，髖痛就停。</li></ol>
+            <ol class="howto" id="howtoButterfly" hidden><li>坐地面對鏡頭，腳掌相對、背打直。倒數時膝蓋往兩邊放下停住，鏡頭先記住膝蓋放下的基準；開始後雙膝一起上下輕拍（像蝴蝶拍翅），抬起再放下算一下。不要用手硬壓膝蓋，髖痛就停。</li></ol>
             <ol class="howto" id="howtoPigeon" hidden><li>側身對鏡頭，一腳在前彎曲、另一腳往後伸直，骨盆放正停住，左右各 30 秒；膝蓋痛改躺姿抱膝版。</li></ol>
             <ol class="howto" id="howtoWallsit" hidden><li>背靠牆、雙腳往前，慢慢下滑到大腿接近水平停住計時，鏡頭量膝角度；膝蓋痛就站高一點。</li></ol>
             <ol class="howto" id="howtoSumosquat" hidden><li>雙腳站寬、腳尖朝外，全身入鏡，慢慢蹲下再站直，膝蓋朝腳尖；鏡頭計次並量深度。</li></ol>
@@ -1603,7 +1603,7 @@
   /* targets: per-exercise 每組目標 override {exId:count};
      absent = that exercise's standard dose (FIT_EX target) */
   var fitPrefs={rest:90,tempo:false,sets:3,method:"camera",weight:null,
-    targets:{}};
+    targets:{},butterflyTargetUnit:"reps"};
   /* weight tracking (adults only in UI): manual kg + optional waist */
   var weightLog=[];        /* [{ts,kg,waist}] newest first */
   var weightGoal=null;     /* kg or null */
@@ -1687,6 +1687,14 @@
                 fitPrefs.targets[k]=Math.round(v);
             });
           }
+          /* butterfly target changed unit (timed seconds -> knee-
+             flap reps, standard 20): a target saved before that
+             change is in seconds and must not be read as reps.
+             Drop it once; the flag (persisted on the next save)
+             keeps a reps target set after the change. */
+          if(data.fitPrefs.butterflyTargetUnit!=="reps")
+            delete fitPrefs.targets.butterfly;
+          fitPrefs.butterflyTargetUnit="reps";
         }
         if(Array.isArray(data.weightLog))
           weightLog=data.weightLog.filter(function(w){
@@ -1763,7 +1771,8 @@
   function freshCalib(){ return { samples:[], heelL:[], heelR:[],
     hipY:[], groundY:[], legLen:[], plankDev:[],
     backL:[], backR:[], liftL:[], liftR:[],
-    elbow:[], curlL:[], curlR:[], shoWidth:[], pullGap:[], endsAt:0 }; }
+    elbow:[], curlL:[], curlR:[], shoWidth:[], pullGap:[],
+    butterflyLift:[], endsAt:0 }; }
   var calib=freshCalib();
   function freshSide(){ return { reps:0, state:"down", side:null, peak:0,
     angles:[], maxAngle:0, repTimes:[], lastRepAt:0, t0:0 }; }
@@ -1860,7 +1869,7 @@
     if(mode==="bandrow") return "請側身對鏡頭、雙手握帶、髖部微彎背打直";
     if(mode==="frog") return "請四足跪姿面對鏡頭、膝蓋慢慢打開";
     if(mode==="hip9090") return "請坐好、雙膝彎曲成 90/90";
-    if(mode==="butterfly") return "請坐好、腳掌相對、膝蓋往兩邊放下";
+    if(mode==="butterfly") return "請坐好、腳掌相對、膝蓋往兩邊放下停住，鏡頭先記住基準，開始後雙膝上下輕拍";
     if(mode==="pigeon") return "請側身對鏡頭、一腳在前彎曲另一腳往後伸直";
     if(mode==="wallsit") return "請背靠牆、雙腳往前站好";
     if(mode==="sumosquat") return "請雙腳站寬、腳尖朝外站好";
@@ -2819,7 +2828,7 @@
      the detailed metrics appear only with the result. */
   var HUD_CLOCK_MAIN={leg:1,tandem:1,fourstage:1,plank:1,tug:1,gait:1,
     carry:1,tandemwalk:1,stairs:1,transfer:1,shuttle:1,
-    frog:1,butterfly:1,pigeon:1,wallsit:1};
+    frog:1,pigeon:1,wallsit:1};
   /* [segment seconds, drains?] — drains = remaining time counting
      down; fills = held seconds toward the cap / stage length */
   var HUD_BAR={chair:[30,1],heel:[30,1],side:[30,1],knee:[30,1],
@@ -2831,7 +2840,7 @@
     neckrot:[8,1],shoulderpress:[60,1],lunge:[60,1],crunch:[60,1],
     bridge:[60,1],bandrow:[60,1],hip9090:[60,1],sumosquat:[60,1],
     sidelunge:[60,1],deadbug:[60,1],legraise:[60,1],russiantwist:[60,1],
-    climber:[60,1],pullup:[60,1],
+    climber:[60,1],pullup:[60,1],butterfly:[60,1],
     leg:[30,0],tandem:[30,0],fourstage:[10,0]};
   var hudBarShown=-1;
   function updateHudBar(){
@@ -4261,8 +4270,8 @@
       mainK:"停住秒數",midK:"髖外展角度（估計）",sideK:"目前姿勢"},
     hip9090:{howto:"howtoHip9090",title:"做法：90/90 左右交替倒膝",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
       mainK:"轉換總次數",midK:"左／右次數",sideK:"目前方向"},
-    butterfly:{howto:"howtoButterfly",title:"做法：蝴蝶式停住計時，膝蓋放下",unit:"秒",clock:"0.0",clockUnit:"已停秒數",
-      mainK:"停住秒數",midK:"膝離地（估計）",sideK:"目前姿勢"},
+    butterfly:{howto:"howtoButterfly",title:"做法：蝴蝶式雙膝上下拍動計次，60 秒",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
+      mainK:"拍動次數",midK:"膝蓋狀態",sideK:"已用秒數"},
     pigeon:{howto:"howtoPigeon",title:"做法：鴿子式左右各停 30 秒",unit:"秒",clock:"0.0",clockUnit:"這一邊秒數",
       mainK:"停住秒數",midK:"目前邊",sideK:"前腳髖角度（估計）"},
     wallsit:{howto:"howtoWallsit",title:"做法：靠牆靜蹲停住計時",unit:"秒",clock:"0.0",clockUnit:"已蹲秒數",
@@ -4445,7 +4454,8 @@
         : mode==="lunge" ? "退到全身入鏡保持不動、旁邊有可扶物，會自動倒數 8 秒開始；左右腳交替向前跨、下沉再推回站直。"
         : mode==="crunch"||mode==="bridge" ? "先站著全身入鏡保持不動，會自動倒數 8 秒；倒數時側身躺到墊子上就定位（身體側面對鏡頭）。"
         : mode==="bandrow" ? "彈力帶固定在前方低處，側身對鏡頭、雙手握帶、髖部微彎背打直，全身入鏡保持不動，會自動倒數 8 秒開始；手肘往後拉再慢慢放回。"
-        : mode==="frog"||mode==="butterfly"||mode==="hip9090"||mode==="russiantwist" ? "在墊子上就定位面對鏡頭、全身入鏡保持不動，會自動倒數 8 秒開始；做到有伸展感就好，不要硬壓。"
+        : mode==="butterfly" ? "在墊子上坐好面對鏡頭、腳掌相對、全身入鏡保持不動，會自動倒數 8 秒開始；倒數時膝蓋往兩邊放下停住，鏡頭會記住放下的基準，開始後雙膝上下輕拍計次，不要用手壓。"
+        : mode==="frog"||mode==="hip9090"||mode==="russiantwist" ? "在墊子上就定位面對鏡頭、全身入鏡保持不動，會自動倒數 8 秒開始；做到有伸展感就好，不要硬壓。"
         : mode==="pigeon"||mode==="deadbug"||mode==="legraise"||mode==="climber" ? "先站著全身入鏡保持不動，會自動倒數 8 秒；倒數時側身到墊子上就定位（身體側面對鏡頭）。"
         : mode==="wallsit" ? "背靠牆、雙腳往前，全身入鏡保持不動，會自動倒數 8 秒開始；慢慢下滑停住，膝蓋痛就站高一點。"
         : mode==="sumosquat"||mode==="sidelunge" ? "退到全身入鏡保持不動、左右留一步空間，會自動倒數 8 秒開始；膝蓋朝腳尖，痛就縮小幅度。"
@@ -4695,6 +4705,10 @@
         var pg=medianOf(calib.pullGap);
         if(pg!=null) fitGen.baseGap=Math.max(0.10,Math.min(0.38,pg));
       }
+      if(mode==="butterfly"){
+        var bl=medianOf(calib.butterflyLift);
+        if(bl!=null) fitGen.baseLift=bl;
+      }
       phase="running";
       var fitCue={shoulderpress:"開始！啞鈴往上推直，再慢慢放回肩膀",
         lunge:"開始！左右腳交替向前跨、下沉再推回站直",
@@ -4703,7 +4717,7 @@
         bandrow:"開始！手肘往後拉、肩胛夾緊，再慢慢放回",
         frog:"開始！膝蓋打開、髖部往後坐，停住呼吸",
         hip9090:"開始！雙膝左右交替倒向另一邊",
-        butterfly:"開始！膝蓋往兩邊放下，背打直停住",
+        butterfly:"開始！雙膝一起往上抬、再放下，上下輕拍計次",
         pigeon:"開始！先停一邊，骨盆放正呼吸",
         wallsit:"開始！背靠牆慢慢下滑，停住",
         sumosquat:"開始！雙腳站寬慢慢蹲下，再站直",
@@ -4715,6 +4729,8 @@
         pullup:"開始！下巴拉到接近槓，慢慢放下到手臂伸直"}[mode];
       if(mode==="pullup" && fitGen.baseGap==null)
         fitCue="開始！先握槓懸垂、手臂伸直不動，鏡頭記住基準再拉";
+      if(mode==="butterfly" && fitGen.baseLift==null)
+        fitCue="開始！先把膝蓋往兩邊放下停一下，鏡頭記住基準再拍";
       setCue(fitCue); speak("開始");
     }else{
       leg=freshLeg(); leg.waitStart=now; leg.hintAt=now;
@@ -7875,7 +7891,7 @@
   var FITGEN_MODES=["shoulderpress","lunge","crunch","bridge","bandrow",
     "frog","hip9090","butterfly","pigeon","wallsit","sumosquat",
     "sidelunge","deadbug","legraise","russiantwist","climber","pullup"];
-  var FITGEN_TIMED={frog:1,butterfly:1,pigeon:1,wallsit:1};
+  var FITGEN_TIMED={frog:1,pigeon:1,wallsit:1};
   var FITGEN_NAME={shoulderpress:"啞鈴肩推",lunge:"弓箭步",crunch:"捲腹",
     bridge:"臀橋",bandrow:"彈力帶划船",frog:"青蛙趴",hip9090:"90/90 髖旋轉",
     butterfly:"蝴蝶式",pigeon:"鴿子式伸展",wallsit:"靠牆靜蹲",
@@ -7893,7 +7909,10 @@
       sideState:null,seg:0,angleNow:0,
       /* pull-up only: calibrated dead-hang gap, live-calibration
          samples and the deepest gap seen (fallback baseline) */
-      baseGap:null,calibSamples:[],maxGap:0};
+      baseGap:null,calibSamples:[],maxGap:0,
+      /* butterfly only: calibrated knees-down lift baseline,
+         live-calibration samples, baseline-refinement frames */
+      baseLift:null,baseFrames:0};
   }
   function fitGenSignal(kind){
     if(kind==="pullup") return 0; /* pullupSignal() instead */
@@ -7970,6 +7989,72 @@
     return false;
   }
   /* PULLUP-ANALYZER-END */
+  /* butterfly signal: mean knee height relative to the hips,
+     normalised by shoulder width so camera distance cancels.
+     Knees down (soles together, knees dropped to the sides) is
+     the calibrated baseline; flapping raises both knees toward
+     hip height, so the lift grows by the flap amplitude. */
+  function butterflyLift(){
+    var hip=mid(pt(23),pt(24));
+    var kneeY=(pt(25).y+pt(26).y)/2;
+    var shoW=Math.max(.08,Math.abs(pt(11).x-pt(12).x));
+    return (hip.y-kneeY)/shoW;
+  }
+  /* BUTTERFLY-ANALYZER-START (pure: no DOM, synthetic-testable) */
+  var BUTTERFLY_CFG={amp:0.12,confirm:2,resetConfirm:2,
+    refractoryMs:400,resetFrac:0.35,stuckMs:5000};
+  /* one frame of knee-flap counting. g carries reps/state/frames/
+     lastRepAt/downSince/baseLift (knees-down baseline from the
+     countdown, or live-calibrated in analyzeFitGen). A rep counts
+     when both knees rise amp above the baseline for `confirm`
+     frames; it can only count again after the knees drop back
+     near the baseline, and never inside the refractory gap, so
+     jitter at the top or a half-lowering cannot double-count.
+     A sustained lower knees-down position refines the baseline
+     downward a little at a time (deeper drop than calibration),
+     so the amplitude is always measured from the real bottom. */
+  function butterflyStep(g,lift,now){
+    if(g.baseLift==null) return false;
+    var upThr=g.baseLift+BUTTERFLY_CFG.amp;
+    if(g.state==="rest"){
+      if(lift<g.baseLift-0.02){
+        g.baseFrames=(g.baseFrames||0)+1;
+        if(g.baseFrames>=3){
+          g.baseLift=Math.max(lift,g.baseLift-0.05);
+          g.baseFrames=0;
+        }
+      }else g.baseFrames=0;
+      if(lift>=upThr &&
+         now-g.lastRepAt>BUTTERFLY_CFG.refractoryMs){
+        g.upFrames++;
+        if(g.upFrames>=BUTTERFLY_CFG.confirm){
+          g.state="effort"; g.upFrames=0; g.downFrames=0;
+          g.reps++; g.lastRepAt=now; g.downSince=now;
+          g.peak=lift;
+          return true;
+        }
+      }else g.upFrames=0;
+      return false;
+    }
+    /* counted, waiting for the knees to drop back down */
+    g.peak=Math.max(g.peak||lift,lift);
+    if(lift<=g.baseLift+BUTTERFLY_CFG.amp*BUTTERFLY_CFG.resetFrac){
+      g.downFrames++;
+      if(g.downFrames>=BUTTERFLY_CFG.resetConfirm){
+        g.state="rest"; g.downFrames=0; g.upFrames=0;
+      }
+    }else{
+      g.downFrames=0;
+      /* stuck escape: knees came off the top but never near a
+         possibly-too-low baseline re-arms after 5s, so one bad
+         calibration cannot swallow the rest of the set */
+      if(lift<upThr && now-g.downSince>BUTTERFLY_CFG.stuckMs){
+        g.state="rest"; g.upFrames=0;
+      }
+    }
+    return false;
+  }
+  /* BUTTERFLY-ANALYZER-END */
   function analyzeFitGen(now){
     var g=fitGen, kind=g.kind, dur=60;
     var elapsed=(now-g.t0)/1000;
@@ -8101,6 +8186,48 @@
       $("mMain").textContent=g.reps;
       $("mMid").textContent=g.state==="effort"?"抬起":"放下";
       $("mSide").textContent=g.maxAngle?Math.round(g.maxAngle)+"°":"–";
+    }else if(kind==="butterfly"){
+      /* knee-flap reps against the calibrated knees-down baseline;
+         elapsed seconds ride along in the metrics (and, in fitness,
+         the set ends at the rep target and records how long it
+         took — the main loop owns that finish) */
+      var lift=butterflyLift();
+      g.angleNow=lift;
+      var kneeVis=Math.min(pt(25).visibility==null?1:pt(25).visibility,
+                           pt(26).visibility==null?1:pt(26).visibility);
+      if(g.baseLift==null){
+        /* no countdown baseline (sat down late): live-calibrate on
+           the knees-down pose; the low percentile of the samples
+           is the bottom even if a flap slipped in */
+        if(kneeVis>0.25) g.calibSamples.push(lift);
+        if(g.calibSamples.length>=18 || elapsed>2.5){
+          var sorted=g.calibSamples.slice().sort(function(a,b){
+            return a-b; });
+          if(sorted.length)
+            g.baseLift=sorted[Math.floor(sorted.length*0.2)];
+          if(g.baseLift!=null){
+            setCue("基準記住了，開始！雙膝上下輕拍計次");
+            speak("開始，雙膝上下輕拍");
+          }
+        }else setCue("先把膝蓋往兩邊放下停一下，正在記住基準");
+        $("mMid").textContent="校準中";
+      }else if(kneeVis<=0.25){
+        g.upFrames=0; g.downFrames=0; /* knees not seen: no counting */
+        $("mMid").textContent="看不到膝蓋";
+      }else{
+        var countedB=butterflyStep(g,lift,now);
+        if(countedB){ hudNum.textContent=g.reps; speak(String(g.reps)); }
+        if(g.state==="effort")
+          setCue("第 "+g.reps+" 下，膝蓋放回去再抬");
+        else if(lift>g.baseLift+BUTTERFLY_CFG.amp*0.55)
+          setCue("再抬高一點，雙膝一起往上拍才算一下");
+        else setCue(g.reps
+          ? "放回去了，雙膝再往上拍"
+          : "開始！雙膝一起往上抬、再放下，上下輕拍計次");
+        $("mMid").textContent=g.state==="effort"?"膝蓋抬起":"膝蓋放下";
+      }
+      $("mMain").textContent=g.reps;
+      $("mSide").textContent=elapsed.toFixed(1)+" 秒";
     }else if(FITGEN_TIMED[kind]){
       /* timed holds: seconds are the score, angle is an estimate
          shown beside it; wallsit ends itself once you stand up */
@@ -8114,11 +8241,6 @@
         g.maxAngle=Math.max(g.maxAngle,g.angleNow);
         $("mMid").textContent=Math.round(g.angleNow)+"°（估計）";
         $("mSide").textContent="膝蓋打開停住";
-      }else if(kind==="butterfly"){
-        var drop=groundToeY()-(pt(25).y+pt(26).y)/2;
-        g.angleNow=Math.max(0,drop);
-        $("mMid").textContent=Math.round(g.angleNow*100)+"% 畫面高（估計）";
-        $("mSide").textContent=g.angleNow<0.06?"膝蓋放得很低":"膝蓋往兩邊放下";
       }else if(kind==="pigeon"){
         var pseg=elapsed<30?0:1;
         if(pseg!==g.seg){ g.seg=pseg; speak("換邊，另一腳在前"); }
@@ -8333,7 +8455,7 @@
     incomplete=!completed;
     var target={shoulderpress:15,lunge:16,crunch:20,bridge:20,bandrow:20,
       hip9090:16,sumosquat:16,sidelunge:16,deadbug:16,legraise:12,
-      russiantwist:20,climber:30,frog:30,butterfly:30,pigeon:50,
+      russiantwist:20,climber:30,frog:30,butterfly:20,pigeon:50,
       wallsit:30,pullup:8}[kind]||15;
     var near=Math.round(target*0.65);
     var score=timed?Math.round(elapsed*10)/10:g.reps;
@@ -8343,7 +8465,8 @@
           "／"+Math.round(Math.max(0,elapsed-30))+" 秒）":"")
       : (completed?"60 秒"+name+" ":"未測滿："+name+" ")+g.reps+" 次"+
         (["lunge","hip9090","sidelunge","deadbug","russiantwist","climber"]
-          .indexOf(kind)>=0?"（左 "+g.repsL+"、右 "+g.repsR+"）":"");
+          .indexOf(kind)>=0?"（左 "+g.repsL+"、右 "+g.repsR+"）":"")+
+        (kind==="butterfly"?"，花了 "+elapsed.toFixed(1)+" 秒":"");
     var raw={shoulderpress:"鏡頭以手肘彎曲再推直計次；重量鏡頭量不到，想記組數與公斤數請用健身模式。",
       lunge:"鏡頭以單腳膝蓋彎曲下沉再站直計次，左右分開數；步幅大小鏡頭量不準。",
       crunch:"側身對鏡頭計次，肩胛離地捲起算一次，幅度比仰臥起坐小。",
@@ -8352,7 +8475,7 @@
       bandrow:"側身對鏡頭以手肘拉回計次；彈力帶阻力鏡頭量不到，重量由你填、未自動量測。",
       frog:"鏡頭計時，髖外展角度以大腿夾角估計（正面投影，約 "+
         Math.round(g.maxAngle)+"°），是估計值。練活動度，不會局部瘦身。",
-      butterfly:"鏡頭計時，膝離地以相對腳掌高度估計，是估計值；膝蓋越低代表髖越開。",
+      butterfly:"鏡頭以雙膝高度計次：倒數時膝蓋放下校準基準，雙膝一起抬高再放下算一下，紀錄次數與實際花費秒數。以前的計時停住紀錄單位不同，不跟計次紀錄比趨勢。",
       pigeon:"鏡頭計時左右各 30 秒，前腳髖角度為估計值。",
       wallsit:"鏡頭計時，膝角度約 "+
         (g.minAngle<180?Math.round(g.minAngle)+"°":"未量到")+
@@ -8372,7 +8495,7 @@
       bridge:"3 組 × 12 次，抬起停 1 秒；輕鬆後可單腳版，腰痛縮小幅度。",
       bandrow:"3 組 × 12 次，肩胛夾緊、慢慢放回；站遠一點增加阻力，肩膀痛就停。",
       frog:"停 30–60 秒 × 2–3 組，有伸展感就好；髖活動度慢慢開，不要硬壓。",
-      butterfly:"停 30–60 秒 × 2–3 組，膝蓋自然往下沉；不要用手壓。",
+      butterfly:"3 組 × 20 下，雙膝上下輕拍、幅度不用大；不要用手壓，髖痛就停。健身模式做到目標次數會自動結束並顯示花了幾秒。",
       pigeon:"左右各 30 秒 × 2 組，骨盆放正呼吸；膝痛改躺姿抱膝。",
       wallsit:"3 組 × 目標秒數，膝蓋痛就站高一點；能撐 60 秒再下滑更低。",
       hip9090:"3 組 × 左右各 8 次，慢慢倒、不要用腰甩。",
@@ -8395,14 +8518,24 @@
       ? "未測滿的結果會列入紀錄並標示，但不進個人趨勢。"
       : score===0 ? "這次沒有量到完整動作，不進個人趨勢。"
       : trendOnce(g,function(){
+          /* first knee-flap record after the unit change: say so,
+             instead of pretending the old timed holds never were */
+          if(kind==="butterfly" && !prevRecord(kind,"膝拍計次") &&
+             prevRecord(kind,null))
+            return "這是改成膝拍計次後的第一筆正式紀錄；以前計時"+
+              "停住的秒數單位不同，不直接比。之後再測，會跟這次"+
+              "的次數比，跨天也算。";
           return trendText(kind,score,timed?"秒":"次",
-            kind==="pullup"?"鏡頭計次":null,true,
+            kind==="pullup"?"鏡頭計次"
+            :kind==="butterfly"?"膝拍計次":null,true,
             timed?1:null); });
     cameraResult({kind:"fitgen",holder:g,completed:completed,state:state,
       durLabel:timed?"計時停住":"60 秒",
       headline:headline,raw:raw+(incomplete?"這次提早停止，未測滿。":""),
       verdict:verdict,vClass:vClass,advice:advice,trend:trend,
       speakText:timed?"完成，"+name+"停住"+Math.round(elapsed)+"秒"
+        :kind==="butterfly"?(incomplete?"已停止，未測滿，":"完成，")+
+          name+g.reps+"次，花了"+Math.round(elapsed)+"秒"
         :incomplete?"已停止，未測滿，"+name+g.reps+"次"
         :"完成，"+name+g.reps+"次",
       cueText:incomplete?"未測滿，這次不判定；準備好再測滿"
@@ -8411,8 +8544,11 @@
         val:timed?score.toFixed(1)+" 秒"
           :g.reps+" 次"+(["lunge","hip9090","sidelunge","deadbug",
             "russiantwist","climber"].indexOf(kind)>=0
-            ?"（左 "+g.repsL+"・右 "+g.repsR+"）":""),
-        itemId:kind,num:score,side:kind==="pullup"?"鏡頭計次":null,
+            ?"（左 "+g.repsL+"・右 "+g.repsR+"）"
+            :kind==="butterfly"?"・花了 "+elapsed.toFixed(1)+" 秒":""),
+        itemId:kind,num:score,
+        side:kind==="pullup"?"鏡頭計次"
+          :kind==="butterfly"?"膝拍計次":null,
         comparable:completed&&score>0,source:"camera"}:null},rerender);
   }
 
@@ -11524,8 +11660,8 @@
     "坐地面對鏡頭，雙膝彎曲成 90/90，60 秒左右交替把雙膝倒向另一邊，鏡頭計次。",
     "髖或膝痛就縮小幅度、手撐地輔助；不要用腰甩。","60 秒左右轉換次數；對照依分軌練習目標（非年齡常模）。"],
    ["butterfly","蝴蝶式（開胯）",["活動度／耐力"],"ready","溫和打開髖與大腿內側，坐著就能練。",
-    "坐地面對鏡頭，腳掌相對、膝蓋往兩邊放下，背打直停住計時，鏡頭估計膝離地高度。",
-    "不要用手硬壓膝蓋；髖痛就墊高臀部或停下。","停住秒數、膝離地估計（相對腳掌高度）；對照依分軌練習目標（非年齡常模）。"],
+    "坐地面對鏡頭，腳掌相對、背打直；倒數時膝蓋往兩邊放下停住校準基準，開始後雙膝上下輕拍，60 秒鏡頭計次。",
+    "不要用手硬壓膝蓋；髖痛就墊高臀部或停下。","60 秒拍動次數與實際花費秒數（膝高相對校準基準估計）；對照依分軌練習目標（非年齡常模），舊計時紀錄不比趨勢。"],
    ["pigeon","鴿子式伸展",["活動度／耐力"],"ready","伸展臀部與髖外側，久坐臀部緊繃時放鬆。",
     "側身對鏡頭，一腳在前彎曲、另一腳往後伸直，骨盆放正左右各停 30 秒，鏡頭計時並估計前腳髖角度。",
     "膝蓋痛改躺姿抱膝版；髖痛就縮小幅度，不要硬壓。","左右各停秒數、前腳髖角度估計；對照依分軌練習目標（非年齡常模）。"],
@@ -11621,7 +11757,7 @@
     crunch:"鏡頭側面・60 秒",bridge:"鏡頭側面・60 秒",
     bandrow:"鏡頭側面・60 秒划船",
     frog:"鏡頭・計時停住",hip9090:"鏡頭・60 秒左右交替",
-    butterfly:"鏡頭・計時停住",pigeon:"鏡頭側面・左右各 30 秒",
+    butterfly:"鏡頭・60 秒膝蓋拍動計次",pigeon:"鏡頭側面・左右各 30 秒",
     wallsit:"鏡頭・計時蹲住",sumosquat:"鏡頭・60 秒寬站蹲",
     sidelunge:"鏡頭・60 秒左右交替",deadbug:"鏡頭側面・60 秒",
     legraise:"鏡頭側面・60 秒",russiantwist:"鏡頭・60 秒左右交替",
@@ -12251,6 +12387,10 @@
           if(pps.wristsUp && pps.elbow>140 &&
              pps.gap>0.10 && pps.gap<0.55)
             calib.pullGap.push(pps.gap);
+        }else if(mode==="butterfly"){
+          /* knees dropped to the sides, holding still: the
+             knees-down baseline the flap amplitude is measured from */
+          calib.butterflyLift.push(butterflyLift());
         }else if(mode==="backleg"){
           /* both feet planted side-on: standing angle/lift per leg */
           var bl=backLegSignal(true), br=backLegSignal(false);
@@ -12301,7 +12441,9 @@
             hudClock.textContent=fel.toFixed(1);
             if(fex2.timed ? fel>=ftgt : fdone>=ftgt){
               fitReachedMsg="做到目標"+ftgt+
-                (fex2.timed?"秒":"下")+"，這一組完成";
+                (fex2.timed?"秒":"下")+"，這一組完成"+
+                (fex2.id==="butterfly"
+                  ?"，花了"+Math.round(fel)+"秒":"");
               speak(fitReachedMsg);
               setCue("做到目標，這一組完成");
               endTest(true);
@@ -12619,7 +12761,7 @@
     {id:"plank",name:"棒式",muscle:"核心",method:"both",timed:true,target:30,met:4},
     {id:"frog",name:"青蛙趴（開胯）",muscle:"髖",method:"both",timed:true,target:30,met:2.5},
     {id:"hip9090",name:"90/90 髖旋轉",muscle:"髖",method:"both",timed:true,target:30,met:2.5},
-    {id:"butterfly",name:"蝴蝶式（開胯）",muscle:"髖",method:"both",timed:true,target:30,met:2.5},
+    {id:"butterfly",name:"蝴蝶式（開胯）",muscle:"髖",method:"both",target:20,met:2.5},
     {id:"pigeon",name:"鴿子式伸展",muscle:"髖",method:"both",timed:true,target:60,targetLabel:"30 秒／邊（共 60 秒）",met:2.5},
     {id:"wallsit",name:"靠牆靜蹲",muscle:"腿",method:"both",timed:true,target:30,met:4},
     {id:"sumosquat",name:"相撲深蹲",muscle:"腿",method:"both",target:12,met:5},
@@ -12746,7 +12888,10 @@
       if(!last) last=r;
       r.sets.forEach(function(x){
         if((x.weight||0)>bestW) bestW=x.weight;
-        var v=x.secs||x.reps||0;
+        /* butterfly was a timed hold before knee-flap reps:
+           legacy sets carry hold seconds in secs, reps 0 — only
+           real reps count toward its personal best now */
+        var v=exId==="butterfly"?(x.reps||0):(x.secs||x.reps||0);
         if(v>bestReps) bestReps=v;
       });
     });
@@ -12757,6 +12902,10 @@
     if(!pb.last) return "還沒練過，從輕的開始";
     var r=pb.last;
     var sets=r.sets.map(function(x){
+      if(ex.id==="butterfly")
+        return x.reps?(x.reps+" 次・花了 "+
+            (Math.round((x.dur||0)*10)/10)+" 秒")
+          :"停住 "+Math.round(x.secs||x.dur||0)+" 秒（舊計時）";
       return ex.timed?Math.round(x.secs||0)+" 秒":(x.reps||0)+" 次";
     }).join("、");
     return "上次 "+formatRecordWhen(r)+"："+
@@ -13547,13 +13696,20 @@
         fitSession.targetSets+" 組",focusManual:true});
   }
   function fitSetText(ex,x){
-    return (ex&&ex.timed
+    var legacyButterfly=ex&&ex.id==="butterfly"&&!x.reps&&
+      (x.secs||x.dur);
+    return (legacyButterfly
+        ? "停住 "+Math.round(x.secs||x.dur||0)+" 秒（舊計時）"
+        : ex&&ex.timed
         ? Math.round(x.secs||0)+" 秒"+(x.reps?"（"+x.reps+" 次）":"")
         : (x.reps||0)+" 次")+
       (x.weight>0?" × "+x.weight+" 公斤":" × 徒手")+
       (x.method==="camera"?"（鏡頭計次）"
         :x.method==="checkin"?"（打卡）":"（手動）")+
-      (x.dur&&!(ex&&ex.timed)?"・"+Math.round(x.dur)+" 秒":"")+
+      (x.dur&&!(ex&&ex.timed)&&!legacyButterfly
+        ? (ex&&ex.id==="butterfly"
+            ?"・花了 "+(Math.round(x.dur*10)/10)+" 秒"
+            :"・"+Math.round(x.dur)+" 秒") : "")+
       (x.kcal!=null?"・約 "+fitFmt(x.kcal)+" 大卡":"");
   }
   /* tear a live session down without a message: rest/tempo
@@ -13764,7 +13920,8 @@
     if(!reached && ex && (ex.timed
         ? (vals.secs||0)>=fitTargetOf(ex)
         : (vals.reps||0)>=fitTargetOf(ex)))
-      reached="做到目標"+fitTargetOf(ex)+(ex.timed?"秒":"下")+"，這一組完成";
+      reached="做到目標"+fitTargetOf(ex)+(ex.timed?"秒":"下")+"，這一組完成"+
+        (ex.id==="butterfly"&&dur?",花了"+Math.round(dur)+"秒":"");
     fitSession.restPrefix=reached;
     if(fitSession.sets.length>=fitSession.targetSets){
       fitSession.phase="done";
