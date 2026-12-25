@@ -139,7 +139,7 @@
   .item-row:last-child{border-bottom:0}
   .item-row:active{background:var(--teal-soft)}
   .item-row[aria-pressed="true"]{background:var(--teal-soft)}
-  .item-row .row-main{flex:1;display:flex;flex-direction:column;gap:1px}
+  .item-row .row-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
   .item-row .name{font-size:20px;font-weight:900;line-height:1.3}
   .item-row .meta{font-size:15.5px;color:var(--muted);font-weight:700}
   .item-row .arrow{font-size:30px;line-height:1;color:var(--teal);font-weight:900}
@@ -708,9 +708,10 @@
   .practice-go .pname{display:block;font-size:19px;font-weight:900;line-height:1.35}
   .practice-go .pdose{display:block;font-size:15.5px;color:var(--muted);font-weight:700;line-height:1.5}
   .practice-go .pwhy{display:block;font-size:15px;color:var(--teal);font-weight:700;line-height:1.5}
-  .btn-checkin{flex:none;align-self:center;border:2.5px solid var(--teal-2);background:var(--panel);
-    color:var(--teal);border-radius:999px;padding:8px 16px;font-size:16px;font-weight:900;min-height:52px}
-  .btn-checkin[aria-pressed="true"]{background:var(--green-soft);border-color:var(--green);color:var(--green)}
+  /* static 今日已做 badge on a 今日練習 / 為你推薦 row once the
+     item has a record today — not a button; the whole row opens
+     the item page and finishing there auto-records (same badge
+     style as fitness 今日 N 組, shared rule below) */
   .pwa-hint{display:flex;align-items:center;gap:10px;margin-top:16px;background:var(--teal-soft);
     border-radius:16px;padding:12px 16px;font-size:16px;font-weight:700}
   .pwa-hint p{margin:0;flex:1}
@@ -823,7 +824,7 @@
      static badge on the right shows the count. Library rows
      work the same way. */
   .item-row[disabled]{opacity:.5;cursor:not-allowed}
-  .fit-today-badge{flex:none;align-self:center;background:var(--green-soft);
+  .fit-today-badge,.today-done-badge{flex:none;align-self:center;background:var(--green-soft);
     border:2px solid var(--green);color:var(--green);border-radius:999px;
     padding:6px 12px;font-size:15px;font-weight:900;white-space:nowrap}
   .fit-lib-row{display:flex;gap:6px;align-items:center;
@@ -1566,7 +1567,11 @@
   var STORE_KEY="rehab-trust-v1";
   var storageOk=false, privacySeen=false, storedProfile=null, records=[];
   var screening=null;      /* {answers:[bool x5], level, ts} */
-  var checkins={};         /* {"2026-12-21":["chair",...]} practice days */
+  var checkins={};         /* legacy {"2026-12-21":["chair",...]} practice
+                              check-ins: kept (loaded, saved, shown in the
+                              report) but no longer written — finishing an
+                              item auto-records, and rotation / 今日已做
+                              read records, not check-in state */
   var pwaHintDismissed=false;
   var walkGoal=20;         /* daily walking minutes target, adjustable */
   var walkLog={};          /* {"2026-12-21":minutes} manual walk check-ins */
@@ -10849,12 +10854,14 @@
   }
   /* ---------- daily rotation (今日練習 / 今日訓練) ----------
      Picks are seeded by the calendar date: the same day always
-     yields the same combination (reload-stable, and checking in
-     today never reshuffles today's list), while the next day
-     rotates. Weakness (rehab) / least-trained muscle (fitness)
+     yields the same combination (reload-stable; recording today
+     never reshuffles today's list — renderToday pins the day's
+     picks for the session), while the next day rotates.
+     Weakness (rehab) / least-trained muscle (fitness)
      still decides the pool — the seed only shuffles near-ties, so
      a clearly weaker item or a clearly neglected muscle stays
-     first. Items done yesterday are skipped unless the pool is
+     first. Items done yesterday (by measurement record, never
+     by legacy check-in state) are skipped unless the pool is
      too small to fill three slots without them; items done
      2–6 days ago are deprioritised, and an exact combination
      already done within the week swaps one pick out, so a
@@ -10872,20 +10879,11 @@
     h^=h>>>13; h=Math.imul(h,3266489917); h^=h>>>16;
     return (h>>>0)/4294967296;
   }
-  function daysAgoKey(forDate,n){
-    return todayKey(new Date(forDate.getFullYear(),
-      forDate.getMonth(),forDate.getDate()-n));
-  }
   /* rehab items done yesterday / 2–6 days ago (recent maps id to
-     days ago, most recent wins), from practice check-ins and
-     measurement records alike */
+     days ago, most recent wins), from measurement records only —
+     legacy practice check-ins no longer steer the rotation */
   function practiceDoneSets(forDate){
-    var yesterday={}, recent={}, seed=dayNumber(forDate), n;
-    (checkins[daysAgoKey(forDate,1)]||[]).forEach(function(id){
-      yesterday[id]=1; });
-    for(n=6;n>=2;n--)
-      (checkins[daysAgoKey(forDate,n)]||[]).forEach(function(id){
-        recent[id]=n; });
+    var yesterday={}, recent={}, seed=dayNumber(forDate);
     records.forEach(function(r){
       if(!r.ts||!r.itemId) return;
       var diff=seed-dayNumber(new Date(r.ts));
@@ -10934,16 +10932,8 @@
         queued[x.id]=1; ordered.push(make(x));
       });
     }
-    function scoredPick(x){
-      return {id:x.id,why:"最近量測 "+x.rec.val+
-        (x.ratio<1?"，還沒到這一項的目標，先練這個"
-                  :"，維持練習把表現穩住")};
-    }
-    function fillPick(x){
-      return {id:x.id,why:records.length
-        ?"還沒測過這一項，先從入門練習開始"
-        :"還沒有量測紀錄，先從入門項目開始"};
-    }
+    function scoredPick(x){ return {id:x.id}; }
+    function fillPick(x){ return {id:x.id}; }
     /* weakest first, then rotating fillers — both skipping
        yesterday's items; only relax that skip when the pool
        cannot fill three slots without them */
@@ -10952,17 +10942,23 @@
     queue(scored,false,scoredPick);
     queue(fill,false,fillPick);
     var picks=ordered.slice(0,3);
-    /* if that exact combination was already done 2–6 days ago,
-       swap the last pick for the next candidate so the week
-       does not repeat a combination */
-    var pastCombos=[];
+    /* if that exact combination was already done 2–6 days ago
+       (all three have a record on the same past day), swap the
+       last pick for the next candidate so the week does not
+       repeat a combination */
+    var pastDays=[];
     for(var n=2;n<=6;n++){
-      var ids=checkins[daysAgoKey(forDate,n)]||[];
-      if(ids.length===3) pastCombos.push(ids.slice().sort().join(","));
+      var daySet={};
+      records.forEach(function(r){
+        if(r.ts&&r.itemId&&PRACTICE[r.itemId]&&
+           seed-dayNumber(new Date(r.ts))===n) daySet[r.itemId]=1;
+      });
+      if(Object.keys(daySet).length>=3) pastDays.push(daySet);
     }
     function isPast(list){
-      return pastCombos.indexOf(list.map(function(p){
-        return p.id; }).sort().join(","))>=0;
+      return pastDays.some(function(set){
+        return list.every(function(p){ return set[p.id]; });
+      });
     }
     if(picks.length===3&&isPast(picks)){
       var swapped=false;
@@ -10975,6 +10971,42 @@
     }
     return picks;
   }
+  /* why a pick is on today's list, read fresh at render time so
+     finishing it today updates the line instead of going stale */
+  function practiceWhy(id){
+    var r=latestComparable(id);
+    if(r) return "最近量測 "+r.val+
+      (practiceRatio(id,r.num)<1?"，還沒到這一項的目標，先練這個"
+                                :"，維持練習把表現穩住");
+    return records.length
+      ?"還沒測過這一項，先從入門練習開始"
+      :"還沒有量測紀錄，先從入門項目開始";
+  }
+  /* items with a record today (any source: camera, phone IMU,
+     manual entry — finishing an item auto-records) */
+  function doneTodayIds(){
+    var today0=new Date(); today0.setHours(0,0,0,0);
+    var ids={};
+    records.forEach(function(r){
+      if(r.ts&&r.ts>=today0.getTime()) ids[r.itemId]=1;
+    });
+    return ids;
+  }
+  /* static badge once done today; null before. Not a button —
+     tapping the row opens the item page (same as fitness) */
+  function makeTodayDoneBadge(id,doneIds){
+    if(!doneIds[id]) return null;
+    var badge=document.createElement("span");
+    badge.className="today-done-badge";
+    badge.textContent="今日已做 ✓";
+    return badge;
+  }
+  /* once today's three are shown they stay for the day (same
+     session): recording one must not swap its row for a fresh
+     item before the 今日已做 badge is seen. A track change
+     re-picks (key carries the track); a pinned item the new
+     track hides also re-picks. */
+  var rehabTodayPinned=null;
   function renderToday(){
     var list=$("practiceList"); if(!list) return;
     /* week dots, Monday first */
@@ -10983,7 +11015,13 @@
     var dots="", doneDays=0;
     ["一","二","三","四","五","六","日"].forEach(function(label,i){
       var d=new Date(monday.getFullYear(),monday.getMonth(),monday.getDate()+i);
-      var done=(checkins[todayKey(d)]||[]).length>0;
+      var from=d.getTime();
+      var to=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime();
+      /* a record that day lights the dot; legacy check-in days
+         from before the button was removed stay lit too */
+      var done=records.some(function(r){
+            return r.ts>=from&&r.ts<to; })||
+          (checkins[todayKey(d)]||[]).length>0;
       if(done) doneDays++;
       dots+='<span class="'+(done?"done":"")+(i===dow?" today":"")+'">'+
         label+"</span>";
@@ -11006,9 +11044,20 @@
       warn.hidden=false; warn.className="today-warn";
       warn.textContent="兒童練習請家長全程陪同，地面淨空防滑；孩子說痛、頭暈或不舒服就停下休息。";
     }else warn.hidden=true;
-    var todayDone=checkins[todayKey()]||[];
+    var doneIds=doneTodayIds();
+    var pinKey=todayKey()+"|"+visTrack(), picks=null;
+    if(rehabTodayPinned&&rehabTodayPinned.key===pinKey&&
+       rehabTodayPinned.ids.length&&
+       rehabTodayPinned.ids.every(function(id){
+         return itemById(id)&&itemVis(id)!=="hidden"; }))
+      picks=rehabTodayPinned.ids.map(function(id){ return {id:id}; });
+    if(!picks){
+      picks=pickPractice();
+      rehabTodayPinned={key:pinKey,
+        ids:picks.map(function(p){ return p.id; })};
+    }
     list.innerHTML="";
-    pickPractice().forEach(function(pick){
+    picks.forEach(function(pick){
       var it=itemById(pick.id); if(!it) return;
       var li=document.createElement("li");
       var go=document.createElement("button");
@@ -11017,25 +11066,16 @@
         '<span class="pwhy"></span>';
       go.querySelector(".pname").textContent=it[1];
       go.querySelector(".pdose").textContent=practiceDose(pick.id)+"（點進去跟著做）";
-      go.querySelector(".pwhy").textContent=pick.why;
-      go.addEventListener("click",function(){ openItem(pick.id); });
-      var chk=document.createElement("button");
-      chk.type="button"; chk.className="btn-checkin";
-      var isDone=todayDone.indexOf(pick.id)>=0;
-      chk.setAttribute("aria-pressed",isDone);
-      chk.textContent=isDone?"今天已打卡 ✓":"做完打卡";
-      chk.addEventListener("click",function(){
-        var key=todayKey(), arr=(checkins[key]||[]).slice();
-        var at=arr.indexOf(pick.id);
-        if(at>=0) arr.splice(at,1); else arr.push(pick.id);
-        if(arr.length) checkins[key]=arr; else delete checkins[key];
-        /* keep about two months of check-ins, drop older */
-        var cutoff=todayKey(new Date(Date.now()-62*86400000));
-        Object.keys(checkins).forEach(function(k){
-          if(k<cutoff) delete checkins[k]; });
-        saveState(); renderToday();
-      });
-      li.appendChild(go); li.appendChild(chk);
+      go.querySelector(".pwhy").textContent=practiceWhy(pick.id);
+      go.setAttribute("aria-label",it[1]+
+        (doneIds[pick.id]?"，今日已做":"")+"，進項目頁測量");
+      /* whole row is the entry: the name button and the static
+         badge both land here (one listener, bubbling). No
+         check-in button — finishing the item auto-records. */
+      li.addEventListener("click",function(){ openItem(pick.id); });
+      li.appendChild(go);
+      var badge=makeTodayDoneBadge(pick.id,doneIds);
+      if(badge) li.appendChild(badge);
       list.appendChild(li);
     });
     renderPwaHint();
@@ -11350,6 +11390,7 @@
       var list=$(pair[0]); list.innerHTML="";
       var show=pair[1].length>0;
       list.hidden=!show; $(pair[2]).hidden=!show; $(pair[3]).hidden=!show;
+      var doneIds=doneTodayIds();
       pair[1].forEach(function(it){
         var b=document.createElement("button");
         b.type="button"; b.className="item-row";
@@ -11358,6 +11399,10 @@
           '<span class="meta"></span></span><span class="arrow" aria-hidden="true">›</span>';
         b.querySelector(".name").textContent=it[1]+(isLocked(it[0])?"（需有人陪確認）":"");
         b.querySelector(".meta").textContent=(DUR[it[0]]||"")+" · "+it[2].join("／");
+        /* same static 今日已做 badge as 今日練習 once the item
+           has a record today; the row itself stays the entry */
+        var badge=makeTodayDoneBadge(it[0],doneIds);
+        if(badge) b.insertBefore(badge,b.querySelector(".arrow"));
         b.addEventListener("click",function(){ openItem(it[0]); });
         list.appendChild(b);
       });
@@ -12109,6 +12154,9 @@
           ? "篩檢為青少年／年輕成人版安全提醒，不是醫療診斷。"
           : "篩檢題目含 CDC STEADI 跌倒風險篩檢三問，為健康促進安全提醒，不是醫療診斷。")+'</p>';
     }
+    /* legacy practice check-ins stay in the report as history;
+       the week count also counts record days, since finishing
+       an item now auto-records instead of checking in */
     var checkinDays=Object.keys(checkins).filter(function(k){
       return checkins[k].length; }).sort().reverse();
     if(mode==="rehab" && checkinDays.length){
@@ -12119,7 +12167,12 @@
       for(var di=0;di<7;di++){
         var dd=new Date(monday2.getFullYear(),monday2.getMonth(),
           monday2.getDate()+di);
-        if((checkins[todayKey(dd)]||[]).length) weekCount++;
+        var ddFrom=dd.getTime();
+        var ddTo=new Date(dd.getFullYear(),dd.getMonth(),
+          dd.getDate()+1).getTime();
+        if((checkins[todayKey(dd)]||[]).length||
+           records.some(function(r){
+             return r.ts>=ddFrom&&r.ts<ddTo; })) weekCount++;
       }
       html+='<h2>每日練習打卡</h2><p class="report-latest">本週已練習 '+
         weekCount+' 天；最近打卡日：'+
