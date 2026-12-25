@@ -1653,9 +1653,15 @@
      session and these defaults together; weight null = use that
      exercise's last weight (bodyweight if never done) */
   /* targets: per-exercise 每組目標 override {exId:count};
-     absent = that exercise's standard dose (FIT_EX target) */
+     absent = that exercise's standard dose (FIT_EX target).
+     setsByEx / restByEx: per-exercise 目標組數 / 組間休息
+     {exId:n}; absent = the global sets / rest below, which is
+     only the starting value for an exercise never set (the
+     user's last global choice, else 3 組 / 90 秒) and is no
+     longer edited — changing one exercise never moves another.
+     method / tempo stay global on purpose. */
   var fitPrefs={rest:90,tempo:false,sets:3,method:"camera",weight:null,
-    targets:{},butterflyTargetUnit:"reps"};
+    targets:{},setsByEx:{},restByEx:{},butterflyTargetUnit:"reps"};
   /* weight tracking (adults only in UI): manual kg + optional waist */
   var weightLog=[];        /* [{ts,kg,waist}] newest first */
   var weightGoal=null;     /* kg or null */
@@ -1739,6 +1745,17 @@
                 fitPrefs.targets[k]=Math.round(v);
             });
           }
+          [["setsByEx",1,6],["restByEx",30,180]].forEach(function(spec){
+            var src=data.fitPrefs[spec[0]];
+            if(src && typeof src==="object" && !Array.isArray(src)){
+              Object.keys(src).forEach(function(k){
+                var v=src[k];
+                if(typeof v==="number" && isFinite(v) &&
+                   v>=spec[1] && v<=spec[2])
+                  fitPrefs[spec[0]][k]=Math.round(v);
+              });
+            }
+          });
           /* butterfly target changed unit (timed seconds -> knee-
              flap reps, standard 20): a target saved before that
              change is in seconds and must not be read as reps.
@@ -12983,6 +13000,21 @@
     return (typeof v==="number" && v>=r[0] && v<=r[1])
       ? Math.round(v) : ex.target;
   }
+  /* 目標組數 / 組間休息 in force for one exercise: its own
+     saved value （訓練設定）, else the global starting value.
+     The session is seeded from these, so the settings summary,
+     the 第 X/Y 組 header and the rest countdown all read the
+     exercise's own numbers. */
+  function fitSetsOf(exId){
+    var v=fitPrefs.setsByEx?fitPrefs.setsByEx[exId]:null;
+    return (typeof v==="number" && v>=1 && v<=6)
+      ? Math.round(v) : fitPrefs.sets;
+  }
+  function fitRestOf(exId){
+    var v=fitPrefs.restByEx?fitPrefs.restByEx[exId]:null;
+    return (typeof v==="number" && v>=30 && v<=180)
+      ? Math.round(v) : fitPrefs.rest;
+  }
   function fitTargetText(ex){
     if(!ex) return "";
     var t=fitTargetOf(ex);
@@ -13656,10 +13688,13 @@
      at the top of the panel (fitSettingsHtml); the home card
      keeps only age + 體重與活動趨勢 — the same fields never
      appear twice. Editing applies to this session at once and
-     saves as the default (fitPrefs) for the next exercise.
+     saves in fitPrefs for the next time.
      Before set 1 starts, weight / target / sets / rest / method /
-     tempo are all editable; the target is saved per exercise
-     (fitPrefs.targets) and read everywhere through fitTargetOf.
+     tempo are all editable; target, sets and rest are saved per
+     exercise (fitPrefs.targets / setsByEx / restByEx) and read
+     through fitTargetOf / fitSetsOf / fitRestOf, so one
+     exercise's numbers never move another's; method and tempo
+     are global.
      Once training is under way weight, target, sets
      and method lock (sets already done were recorded under
      them), while rest still edits — it takes effect from the
@@ -13723,10 +13758,10 @@
       "，可改 "+tgtRange[0]+"–"+tgtRange[1]+
       "，依這個動作記住。";
     var note=editable
-      ? "改了馬上套用到這次訓練，也會記成下次的預設。"
+      ? "改了馬上套用到這次訓練；目標、組數、休息依這個動作記住，不影響其他動作。"
       : fitSession.phase==="done"
-        ? "這次已完成；改休息或節奏提示會記成下次的預設。"
-        : "已開始訓練：重量、目標、組數、計次方式不能改；休息改了從下一段休息生效，這一段不變。";
+        ? "這次已完成；改休息會記在這個動作，節奏提示全部動作共用。"
+        : "已開始訓練：重量、目標、組數、計次方式不能改；休息改了從下一段休息生效並記在這個動作，這一段不變。";
     return '<div class="fit-settings">'+
       '<button type="button" class="fit-settings-toggle" id="fitSettingsToggle" '+
         'aria-expanded="'+(fitSettingsOpen?"true":"false")+'" aria-controls="fitSettingsBody">'+
@@ -13835,14 +13870,14 @@
       if(!fitSettingsEditable()) return;
       var n=+$("fitSetSets").value;
       if(!(n>=1&&n<=6)) return;
-      fitSession.targetSets=n; fitPrefs.sets=n; save();
+      fitSession.targetSets=n; fitPrefs.setsByEx[ex.id]=n; save();
     });
     $("fitSetRest").addEventListener("change",function(){
       var n=+$("fitSetRest").value;
       if(!(n>=30&&n<=180)) return;
       /* next rest uses the new value; a countdown already
          running keeps its original end time */
-      fitSession.rest=n; fitPrefs.rest=n; save();
+      fitSession.rest=n; fitPrefs.restByEx[ex.id]=n; save();
     });
     $("fitSetMethod").addEventListener("change",function(){
       if(!fitSettingsEditable()) return;
@@ -13890,8 +13925,8 @@
     fitSettingsOpen=false; /* item page starts with settings folded */
     setAgeSettingsOpen(false); /* training starts, home card folds away */
     fitSession={exId:ex.id,name:ex.name,muscle:ex.muscle,
-      weight:fitDefaultWeight(exId),targetSets:fitPrefs.sets,
-      rest:fitPrefs.rest,tempo:fitPrefs.tempo,
+      weight:fitDefaultWeight(exId),targetSets:fitSetsOf(exId),
+      rest:fitRestOf(exId),tempo:fitPrefs.tempo,
       method:ex.method==="manual"?"manual":fitPrefs.method,
       sets:[],phase:"ready",awaitingCamera:false,awaitingStart:false};
     saveState();
