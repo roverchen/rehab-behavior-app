@@ -392,11 +392,11 @@
   body.cam-full .stream-diag{display:block;position:absolute;z-index:7;
     top:calc(66px + env(safe-area-inset-top,0px));
     right:calc(50% - var(--fs-col)/2);
-    padding:2px 10px;border-radius:999px;background:rgba(8,30,36,.55);
-    color:rgba(255,255,255,.85);font-size:12.5px;font-weight:700;
+    padding:2px 10px;border-radius:12px;background:rgba(8,30,36,.55);
+    color:rgba(255,255,255,.85);font-size:12px;font-weight:700;
     font-variant-numeric:tabular-nums;pointer-events:none;
-    white-space:nowrap;max-width:94vw;overflow:hidden;
-    text-overflow:ellipsis}
+    white-space:normal;text-align:center;line-height:1.5;
+    max-width:min(94vw,var(--fs-col))}
   body.cam-full .stream-diag:empty{display:none}
   /* landscape phone: image fills the height, overlays shrink to fit */
   @media (orientation:landscape) and (max-height:500px){
@@ -1612,6 +1612,19 @@
      can never start the ~10s (2s stable + 8s countdown) by
      themselves, and neither can a frozen/paused frame. */
   var epochPoseResults = 0;
+  /* pose pipeline health: a send whose image element/stream was
+     torn down at item end may never answer, wedging the Pose
+     instance — the picture stays live (person visible) but no
+     result ever arrives, so no skeleton on any next item. These
+     counters drive the entry restart + no-result watchdog in the
+     main loop and the diagnostic label (骨架結果/最近/重啟), so a
+     screenshot shows whether results are flowing at all. */
+  var poseInFlight = null;      /* send rec awaiting its result */
+  var poseResultTotal = 0;      /* results from the live instance */
+  var poseRestartCount = 0, poseRestartsSinceResult = 0;
+  var lastPoseRestartAt = 0, poseEverResulted = false;
+  var loopToken = 0, lastLoopAt = 0, lastEnsureLoopAt = -10000;
+  var lastDiagAt = 0, posePictureLiveSince = 0;
   /* getUserMedia is async (constraint ladder): a token + the item
      it was opened for, so leaving / switching items while the
      camera is still opening cannot attach the stream to, or
@@ -3223,12 +3236,19 @@
      element's actual on-screen px sizes, so one screenshot shows
      whether the picture really fills the fullscreen stage (e.g.
      「720×1280 直立・舞台393×852・影像393×699」) or is stuck small */
+  function poseDiagSuffix(){
+    var age=poseResultAt ?
+      ((performance.now()-poseResultAt)/1000).toFixed(1)+"秒前" : "尚無";
+    return "・骨架結果"+epochPoseResults+"（總"+poseResultTotal+
+      "）・最近"+age+"・重啟"+poseRestartCount;
+  }
   function diagSuffix(){
     var sr=stage.getBoundingClientRect();
     var vr=video.getBoundingClientRect();
-    if(!sr.width||!vr.width) return "";
+    if(!sr.width||!vr.width) return poseDiagSuffix();
     return "・舞台"+Math.round(sr.width)+"×"+Math.round(sr.height)+
-      "・影像"+Math.round(vr.width)+"×"+Math.round(vr.height);
+      "・影像"+Math.round(vr.width)+"×"+Math.round(vr.height)+
+      poseDiagSuffix();
   }
   function updateStreamDiag(){
     var el=$("streamDiag");
@@ -3236,7 +3256,8 @@
     if(!stream){ el.textContent=""; return; }
     var vw=video.videoWidth, vh=video.videoHeight;
     if(!vw||!vh){ var sz=streamSize(stream);
-      el.textContent=sz ? sz.w+"×"+sz.h+diagSuffix() : ""; return; }
+      el.textContent=(sz ? sz.w+"×"+sz.h : "串流尺寸未知")+
+        diagSuffix(); return; }
     var portrait=windowPortrait();
     if(rotating()){
       el.textContent="串流 "+vw+"×"+vh+" → 顯示 "+vh+"×"+vw+
@@ -3949,14 +3970,115 @@
     stage.classList.toggle("stage-live", source!=="none");
     updateDisplayMode(); /* leaving sync drops rotate-display with the image */
   }
+  /* ---------- pose pipeline lifecycle ----------
+     One Pose instance, one send in flight, results attributed
+     FIFO by queued {gen,tag}. The failure this guards: the last
+     send of an item/set is still in flight when its video
+     element is rebuilt/discarded or its stream stopped, and
+     that send never answers. poseBusy then stays true, the old
+     watchdog marked the abandoned queue HEAD again every 2s
+     while new sends piled up behind it, and the wedged instance
+     produced no results ever again — live picture, person
+     visible, no skeleton, on every following item. Recovery is
+     therefore not "abandon and resend on the same instance" but
+     a real pipeline restart: queue emptied, busy cleared, and
+     when the instance itself is suspect a fresh Pose replaces
+     it (the old one's late results are ignored by identity). */
+  function createPoseInstance(){
+    if(typeof Pose==="undefined") return null;
+    var inst=new Pose({locateFile:function(f){
+      return "https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/"+f; }});
+    inst.setOptions({modelComplexity:1,smoothLandmarks:true,
+      minDetectionConfidence:.5,minTrackingConfidence:.5});
+    inst.onResults(function(res){
+      if(pose!==inst) return; /* superseded instance: drop silently */
+      var rec=poseSendQueue.shift();
+      /* only the in-flight send's own result frees the sender; a
+         late result for an abandoned earlier send must not let a
+         third send race the one still outstanding */
+      if(rec && rec===poseInFlight){ poseBusy=false; poseInFlight=null; }
+      else if(!poseInFlight) poseBusy=false;
+      poseResultTotal++; poseEverResulted=true;
+      poseRestartsSinceResult=0;
+      /* sent before an entry/reset — previous set, previous
+         item, rest — its landmarks and axis evidence must not
+         frame, rotate, or start a countdown for this epoch.
+         (The total above still counts it: the label then shows
+         results flowing but 本epoch 0, a different failure.) */
+      if(!rec || rec.abandoned || rec.gen!==camGen) return;
+      var now=performance.now();
+      poseResultAt=now; epochPoseResults++;
+      var tag=rec.tag;
+      if(res.poseLandmarks){
+        var raw=res.poseLandmarks;
+        /* body-axis evidence in the input coordinates just
+           measured decides plain contain vs 90-degree rotation */
+        if(raw[0]&&raw[27]&&raw[28])
+          handleAxisEvidence(axisEvidence(raw[0],
+            {x:(raw[27].x+raw[28].x)/2,y:(raw[27].y+raw[28].y)/2}),
+            tag,now);
+        /* measurement coordinates are always upright: rotated
+           input already is; a raw frame measured just before a
+           switch into rotate mode is transformed explicitly.
+           Left/right indices are untouched either way. */
+        landmarks=(!tag.rotate&&rotating())
+          ? uprightLandmarks(raw,rotateDir) : raw;
+        lastSeenAt=now;
+      }else{
+        /* no person in this frame: clear, never keep measuring
+           or framing on the last body that was seen */
+        landmarks=null;
+      }
+      worldLandmarks=res.poseWorldLandmarks||null;
+      if(worldLandmarks&&!tag.rotate&&rotating())
+        worldLandmarks=uprightLandmarks(worldLandmarks,rotateDir);
+    });
+    return inst;
+  }
+  /* restart the rAF/send loop as a single chain: bumping the
+     token retires the previous chain at its next frame, so a
+     dead or duplicated loop cannot survive an entry. Throttled
+     so two calls inside one frame cannot spawn two chains. */
+  function ensureLoop(){
+    var now=performance.now();
+    if(now-lastEnsureLoopAt<250) return;
+    lastEnsureLoopAt=now;
+    loopToken++;
+    rafId=requestAnimationFrame(loop);
+  }
+  /* rebuild=true also replaces the Pose instance itself (entry
+     with a send still in flight / queue not empty, or the
+     no-result watchdog). Epoch proof restarts from zero either
+     way: only results from sends after this restart count. */
+  function restartPosePipeline(rebuild){
+    poseBusy=false; poseInFlight=null; poseSendQueue=[];
+    landmarks=null; worldLandmarks=null; lastSeenAt=0;
+    epochPoseResults=0; poseResultAt=0;
+    if(rebuild || !pose){
+      var old=pose; pose=null;
+      if(old && old.close){
+        try{
+          var cp=old.close();
+          if(cp && cp.catch) cp.catch(function(){});
+        }catch(e){}
+      }
+      try{ pose=createPoseInstance(); }catch(e){ pose=null; }
+      if(rebuild && old){
+        poseRestartCount++; poseRestartsSinceResult++;
+      }
+      lastPoseRestartAt=performance.now();
+    }
+    ensureLoop();
+    updateStreamDiag();
+  }
   function stopCamera(){
     fitKeepCamera=false;
     camOpenSeq++; /* a getUserMedia still opening is now stale */
-    /* poseBusy is NOT cleared here: a send still in flight must
-       finish (its queued gen is stale after the reset below, so
-       its result is dropped) before the next send, or results
-       could be attributed to the wrong entry. The loop watchdog
-       abandons a send that truly never answers. */
+    /* poseBusy/queue are NOT cleared here: a send still in
+       flight at exit is exactly the suspect signal enterSync
+       rebuilds the Pose instance on (its image element/stream
+       are being torn down, so it may never answer). Clearing
+       them here would hide that and reuse a wedged instance. */
     if(stream){ stream.getTracks().forEach(function(t){t.stop();}); stream=null; }
     video.srcObject=null;
     /* the item that owned this framing is over: drop its rotate
@@ -4023,11 +4145,15 @@
     autoArmed=true; stableMs=0; notFullMs=0; fullAnnounced=false;
     lastAutoTick=performance.now(); heldCueUntil=0;
     camEnteredAt=performance.now();
-    /* poseBusy is NOT cleared: a send in flight from the previous
-       set/item finishes first and its queued gen (stale after the
-       reset below) drops its result; clearing it would let two
-       sends race and misattribute results. A truly hung send is
-       abandoned by the loop watchdog. */
+    /* the pose pipeline is restarted below, after the epoch
+       reset: busy/queue cleared, rAF chain renewed, and the
+       Pose instance itself rebuilt whenever the previous
+       set/item left a send in flight or results queued — that
+       send's element/stream are gone, so waiting for it (or
+       abandoning it and resending on the same instance) is how
+       the next item ended up with a live picture and no
+       skeleton at all. A clean pipeline (nothing outstanding)
+       is reused as-is for a fast first result. */
     framingVoiceText=""; framingVoiceLastAt=0;
     if(!reuse){
       /* fresh entry / item change: full display reset */
@@ -4040,6 +4166,7 @@
     }
     if(typeof activeItem!=="undefined" && activeItem)
       camItemId=activeItem;
+    restartPosePipeline(poseBusy || poseSendQueue.length>0 || !pose);
     applySourceUI(); sizeCanvas(); updateStreamDiag();
     var rebuildAtEntry=lastVideoRebuildAt;
     syncCamFull(true); /* fullscreen + fresh video element, every entry */
@@ -4161,11 +4288,14 @@
        Reuse of the DISPLAY state is same-item only: a live stream
        carried into a different item still gets the full framing
        reset in enterSync, just without a new getUserMedia */
-    if(cameraLive() && pose){
-      enterSync(camItemId!==null &&
-        typeof activeItem!=="undefined" && camItemId===activeItem);
-      fitKeepCamera=false; /* consumed (locked-item confirm path too) */
-      refreshStatus(); return;
+    if(cameraLive()){
+      if(!pose){ try{ pose=createPoseInstance(); }catch(e){ pose=null; } }
+      if(pose){
+        enterSync(camItemId!==null &&
+          typeof activeItem!=="undefined" && camItemId===activeItem);
+        fitKeepCamera=false; /* consumed (locked-item confirm path too) */
+        refreshStatus(); return;
+      }
     }
     if(cameraBlockedByContext()){
       showCamError(camErrorMessage({name:"SecurityError"})); return;
@@ -4308,46 +4438,7 @@
         return;
       }
       updateStreamDiag(); /* video dimensions are known once playing */
-      if(!pose){
-        pose=new Pose({locateFile:function(f){ return "https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/"+f; }});
-        pose.setOptions({modelComplexity:1,smoothLandmarks:true,minDetectionConfidence:.5,minTrackingConfidence:.5});
-        pose.onResults(function(res){
-          poseBusy=false;
-          /* attribute this result to the send that produced it
-             (FIFO queue): sent before an entry/reset — previous
-             set, previous item, rest — its landmarks and axis
-             evidence must not frame, rotate, or start a countdown
-             for the current epoch */
-          var rec=poseSendQueue.shift();
-          if(!rec || rec.abandoned || rec.gen!==camGen) return;
-          var now=performance.now();
-          poseResultAt=now; epochPoseResults++;
-          var tag=rec.tag;
-          if(res.poseLandmarks){
-            var raw=res.poseLandmarks;
-            /* body-axis evidence in the input coordinates just
-               measured decides plain contain vs 90-degree rotation */
-            if(raw[0]&&raw[27]&&raw[28])
-              handleAxisEvidence(axisEvidence(raw[0],
-                {x:(raw[27].x+raw[28].x)/2,y:(raw[27].y+raw[28].y)/2}),
-                tag,now);
-            /* measurement coordinates are always upright: rotated
-               input already is; a raw frame measured just before a
-               switch into rotate mode is transformed explicitly.
-               Left/right indices are untouched either way. */
-            landmarks=(!tag.rotate&&rotating())
-              ? uprightLandmarks(raw,rotateDir) : raw;
-            lastSeenAt=now;
-          }else{
-            /* no person in this frame: clear, never keep measuring
-               or framing on the last body that was seen */
-            landmarks=null;
-          }
-          worldLandmarks=res.poseWorldLandmarks||null;
-          if(worldLandmarks&&!tag.rotate&&rotating())
-            worldLandmarks=uprightLandmarks(worldLandmarks,rotateDir);
-        });
-      }
+      if(!pose) pose=createPoseInstance();
       btn.disabled=false; btn.textContent=btnText;
       enterSync();
       refreshStatus();
@@ -12643,7 +12734,11 @@
 
   /* ---------- main loop ---------- */
   function loop(now){
-    rafId=requestAnimationFrame(loop);
+    var myToken=loopToken;
+    rafId=requestAnimationFrame(function(n){
+      if(myToken===loopToken) loop(n);
+    });
+    lastLoopAt=now;
     if(source==="sync"){
       rotateTimeoutFallback(now);
       ensureVideoPlaying();
@@ -12652,13 +12747,30 @@
         lastVideoTime=video.currentTime;
         camFrameAdvancedAt=now; frameClockSeen=true;
       }
-      /* watchdog: a pose.send that never answers (element swapped,
-         stream hiccup) must not mute detection for the rest of the
-         session — after 2s, abandon that send (its late result is
-         dropped by the queue) and send again */
-      if(poseBusy && now-poseSentAt>2000){
-        if(poseSendQueue.length) poseSendQueue[0].abandoned=true;
-        poseBusy=false;
+      /* watchdog: camera open, picture playing, but no accepted
+         pose result for 2s — the pipeline is wedged (a send that
+         never answers, results all dropped as stale), whatever
+         the cause. Restart it for real, Pose instance included;
+         abandoning the queue head and resending on the same
+         instance is what left 人在畫面裡、骨架永遠不出現.
+         Grace: the very first instance may still be loading its
+         model (10s), and each consecutive restart waits longer
+         (2s→4s→8s) so a fresh instance gets time to initialise
+         instead of being rebuilt before its first result. */
+      if(pose && video.readyState>=2 && !video.paused &&
+         video.videoWidth>0){
+        if(!posePictureLiveSince) posePictureLiveSince=now;
+        /* base includes when the picture actually came live, so
+           a slow play() after entry is not counted as silence */
+        var poseBase=Math.max(poseResultAt,lastPoseRestartAt,
+          camEnteredAt,posePictureLiveSince);
+        var poseLimit=!poseEverResulted ? 10000 :
+          Math.min(8000,2000*Math.pow(2,poseRestartsSinceResult));
+        if(now-poseBase>poseLimit) restartPosePipeline(true);
+      }else posePictureLiveSince=0;
+      /* diagnostic label ticks (最近結果秒數) twice a second */
+      if(now-lastDiagAt>500){
+        lastDiagAt=now; updateStreamDiag();
       }
       /* only ever measure a playing picture: sending a paused /
          frozen frame would keep re-detecting the previous set's
@@ -12674,12 +12786,22 @@
         var sendRec={gen:camGen,
           tag:{rotate:rot,dir:rotateDir},abandoned:false};
         poseSendQueue.push(sendRec);
-        pose.send({image:rot?rotatedPoseInput():video})
-          .catch(function(){
-            var qi=poseSendQueue.indexOf(sendRec);
-            if(qi>=0) poseSendQueue.splice(qi,1);
-            poseBusy=false;
-          });
+        poseInFlight=sendRec;
+        var sendInst=pose;
+        try{
+          sendInst.send({image:rot?rotatedPoseInput():video})
+            .catch(function(){
+              var qi=poseSendQueue.indexOf(sendRec);
+              if(qi>=0) poseSendQueue.splice(qi,1);
+              if(pose===sendInst && poseInFlight===sendRec){
+                poseBusy=false; poseInFlight=null;
+              }
+            });
+        }catch(e){
+          var qi2=poseSendQueue.indexOf(sendRec);
+          if(qi2>=0) poseSendQueue.splice(qi2,1);
+          poseBusy=false; poseInFlight=null;
+        }
       }
     }
     if(!$("viewDetail").hidden){
