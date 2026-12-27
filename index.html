@@ -272,6 +272,8 @@
   .item-head h2{font-family:"Noto Serif TC",serif;font-size:clamp(26px,4vw,36px);margin:2px 0 2px;line-height:1.3}
   .item-head .cats{margin:0;color:var(--muted);font-weight:700;font-size:16px}
   .item-head .purpose{margin:6px 0 0;font-size:18.5px;max-width:820px}
+  .item-head .side-note{margin:10px 0 0;max-width:820px;background:var(--teal-soft);
+    border-radius:12px;padding:10px 14px;font-size:16.5px;font-weight:700;line-height:1.55}
   .detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 28px}
   @media (max-width:700px){.detail-grid{grid-template-columns:1fr}}
   .detail-grid h4{margin:12px 0 2px;font-size:15px;font-weight:900;color:var(--teal);letter-spacing:.04em}
@@ -1087,6 +1089,7 @@
       <h2 id="detailName"></h2>
       <p class="cats" id="detailCats"></p>
       <p class="purpose" id="detailPurpose"></p>
+      <p class="side-note" id="detailSideNote" hidden></p>
     </section>
 
     <!-- fitness session integrated into this page: 訓練設定 one
@@ -1931,10 +1934,33 @@
      arm curl / seated trunk rotation / neck rotation share one
      state object; grip strength is manual (no camera state) */
   var upper=null;
+  /* arm curl counts per arm from that arm's own hanging-straight
+     elbow baseline (sampled in the countdown), heel-raise style:
+     flexion relative to the baseline, an easy return threshold,
+     and a stuck escape with re-baseline, so a small range, a
+     not-fully-straightened return, or one bad baseline can never
+     swallow later reps. Left and right are judged independently,
+     so alternating or both-arm curls count on both sides. */
+  function freshCurlArm(){ return { state:"down", reps:0, peak:0,
+    upFrames:0, downFrames:0, upSince:0, armed:true, disarmSince:0,
+    lastRepAt:0, base:null, base0:0, maxSig:0 }; }
+  /* countdown baseline, clamped to a plausible hanging elbow;
+     a bent-arm sample or too few samples fall back gracefully
+     (the live creep in curlStep then settles it to the true hang) */
+  function curlBaseOf(samples){
+    var m=medianOf(samples);
+    if(m==null && samples && samples.length>=3){
+      var s=samples.slice().sort(function(a,b){return a-b;});
+      m=s[s.length>>1];
+    }
+    if(m==null) return 162;
+    return Math.max(140,Math.min(172,m));
+  }
   function freshUpper(kind){ return { kind:kind, seg:-1, maxes:{},
     reps:0, repsL:0, repsR:0, state:"up", downFrames:0, upFrames:0,
     downSince:0, lastRepAt:0, t0:0, minL:180, minR:180, minAngle:180,
     baseElbow:null, baseCurlL:null, baseCurlR:null, baseWidth:null,
+    curlL:freshCurlArm(), curlR:freshCurlArm(), hintAt:0,
     weight:null, elapsed:0, completedFlag:false }; }
   function freshStretch(){ return { seg:-1, secs:[0,0,0],
     poseFrames:[0,0,0], seenFrames:[0,0,0], totalFrames:[0,0,0], t0:0 }; }
@@ -5036,8 +5062,11 @@
          (wall push-up / curl) and seated shoulder width (trunk
          rotation); null = fall back to absolute thresholds */
       upper.baseElbow=medianOf(calib.elbow);
-      upper.baseCurlL=medianOf(calib.curlL);
-      upper.baseCurlR=medianOf(calib.curlR);
+      upper.baseCurlL=curlBaseOf(calib.curlL);
+      upper.baseCurlR=curlBaseOf(calib.curlR);
+      upper.curlL.base=upper.curlL.base0=upper.baseCurlL;
+      upper.curlR.base=upper.curlR.base0=upper.baseCurlR;
+      upper.curlL.lastRepAt=upper.curlR.lastRepAt=now-1000;
       upper.baseWidth=medianOf(calib.shoWidth);
       if(mode==="curl") upper.weight=$("selVariant").value||"空手";
       phase="running";
@@ -7555,6 +7584,72 @@
     var dx=pt(0).x-(pt(11).x+pt(12).x)/2;
     return (dx>=0?1:-1)*Math.min(90,Math.abs(dx)/w*300);
   }
+  /* curl thresholds are degrees of flexion from the arm's own
+     hanging baseline: bending 38° counts (a modest curl, forearm
+     well short of horizontal, already passes), lowering back
+     within 18° of the baseline — or below 65% of the peak — re-arms
+     the next rep, so not straightening fully never blocks counting.
+     Few confirming frames and a short refractory keep fast tempos
+     counted; a stuck arm force-resets and re-baselines instead of
+     staying deaf. Returns "rep", "done", "stuck", "rebase" or null. */
+  var CURL_CFG={ up:38, down:18, returnFrac:0.65, refractory:300,
+    confirmUp:2, confirmDown:1, stuckMs:2500 };
+  function curlStep(a,cea,now){
+    var sig=a.base-cea;
+    if(sig>a.maxSig) a.maxSig=sig;
+    /* baseline sampled a touch bent: while resting straighter
+       than the baseline, creep it up to the true hang (heel-style
+       downward-only re-baseline, mirrored). sig<0 means extending,
+       so this never chases an actual curl. */
+    if(a.state==="down" && a.armed && sig<0)
+      a.base=Math.min(178,a.base0+25,a.base+(cea-a.base)*0.04);
+    if(a.state==="down"){
+      if(!a.armed){
+        if(sig<CURL_CFG.up){ a.armed=true; a.disarmSince=0; }
+        else if(now-a.disarmSince>CURL_CFG.stuckMs){
+          /* never lowered back: if the arm is fairly extended the
+             baseline was poisoned high, so re-baseline here; if it
+             is still curled, keep waiting for the lowering rather
+             than poisoning the baseline with a curled angle */
+          if(cea>118){
+            a.base=Math.max(135,Math.min(175,cea+10));
+            a.base0=a.base; a.armed=true; a.disarmSince=0;
+            return "rebase";
+          }
+          a.disarmSince=now;
+        }
+        return null;
+      }
+      if(sig>CURL_CFG.up && now-a.lastRepAt>CURL_CFG.refractory){
+        a.upFrames++;
+        if(a.upFrames>=CURL_CFG.confirmUp){
+          a.state="up"; a.peak=sig; a.reps++; a.upSince=now;
+          a.upFrames=0; a.downFrames=0; a.lastRepAt=now;
+          return "rep";
+        }
+      }else a.upFrames=0;
+      return null;
+    }
+    if(sig>a.peak) a.peak=sig;
+    if(sig<CURL_CFG.down || sig<a.peak*CURL_CFG.returnFrac){
+      a.downFrames++;
+      if(a.downFrames>=CURL_CFG.confirmDown){
+        a.state="down"; a.downFrames=0; a.upFrames=0; a.peak=0;
+        a.armed=sig<CURL_CFG.up;
+        a.disarmSince=a.armed?0:now;
+        return "done";
+      }
+    }else a.downFrames=0;
+    /* held curled (or baseline drift): force back to down, keeping
+       the counted rep; lowering re-arms, timeout re-baselines */
+    if(now-a.upSince>CURL_CFG.stuckMs){
+      a.state="down"; a.downFrames=0; a.upFrames=0; a.peak=0;
+      a.armed=sig<CURL_CFG.up;
+      a.disarmSince=a.armed?0:now;
+      return "stuck";
+    }
+    return null;
+  }
   function analyzeUpper(now){
     var u=upper, kind=u.kind, elapsed=(now-u.t0)/1000;
     if(UPPER_SEGS[kind]){
@@ -7627,47 +7722,53 @@
       if(30-elapsed<5.05&&30-elapsed>4.95&&!fitTargetActive()) speak("剩下五秒");
       return;
     }
-    /* curl: rehab left arm 30s then right arm 30s; a fitness set
-       switches at half the standard count, ends at the full count */
+    /* curl: rehab cues left arm 30s then right arm 30s; a fitness
+       set cues the switch at half the target and ends at the full
+       count. Both arms are judged every frame against their own
+       baseline, so alternating or both-arm curls count on the side
+       that actually moved instead of being swallowed by the segment. */
     if(elapsed>=60 && !fitTargetActive()){ endTest(true); return; }
     var cseg=fitTargetActive()
       ? (u.repsL>=Math.ceil(fitTargetOf(fitExById("curl"))/2)?1:0)
       : elapsed<30?0:1;
     if(cseg!==u.seg){
-      u.seg=cseg; u.state="up"; u.downFrames=0; u.upFrames=0;
-      u.lastRepAt=now-500;
-      speak("換右手彎舉");
-      setCue("換邊！換右手彎舉，手肘貼著身體");
+      var switchCue=u.seg===0&&cseg===1;
+      u.seg=cseg;
+      if(switchCue){
+        speak("換右手彎舉");
+        setCue("換邊！換右手彎舉，手肘貼著身體");
+      }
     }
     hudClock.textContent=Math.max(0,30-(elapsed-cseg*30)).toFixed(1);
-    var cea=elbowAngle(cseg===0);
-    if(cseg===0) u.minL=Math.min(u.minL,cea);
-    else u.minR=Math.min(u.minR,cea);
-    var cbase=(cseg===0?u.baseCurlL:u.baseCurlR);
-    cbase=cbase!=null?cbase:165;
-    var bentTh=Math.min(85,cbase-65), extTh=Math.max(125,cbase-30);
-    if(u.state==="up"){
-      if(cea<bentTh){
-        u.downFrames++;
-        if(u.downFrames>=2){ u.state="down"; u.downSince=now;
-          u.downFrames=0; u.upFrames=0;
-          setCue("慢慢放直手臂，不要甩"); }
-      }else u.downFrames=0;
-    }else if(cea>extTh&&now-u.lastRepAt>500){
-      u.upFrames++;
-      if(u.upFrames>=2){
-        u.state="up"; u.upFrames=0; u.downFrames=0;
-        u.reps++; if(cseg===0)u.repsL++; else u.repsR++;
-        u.lastRepAt=now;
-        hudNum.textContent=u.reps; speak(String(cseg===0?u.repsL:u.repsR));
-        setCue((cseg===0?"左手":"右手")+"第 "+
-          (cseg===0?u.repsL:u.repsR)+" 次，再慢慢彎起來");
+    var ceaL=elbowAngle(true), ceaR=elbowAngle(false);
+    u.minL=Math.min(u.minL,ceaL);
+    u.minR=Math.min(u.minR,ceaR);
+    var carms=[{a:u.curlL,cea:ceaL,side:"左手"},
+               {a:u.curlR,cea:ceaR,side:"右手"}];
+    for(var ai=0;ai<2;ai++){
+      var arm=carms[ai].a;
+      if(arm.base==null){ arm.base=162; arm.base0=162; }
+      var cev=curlStep(arm,carms[ai].cea,now);
+      if(cev==="rep"){
+        u.repsL=u.curlL.reps; u.repsR=u.curlR.reps;
+        u.reps=u.repsL+u.repsR;
+        hudNum.textContent=u.reps;
+        speak(String(arm.reps));
+        setCue(carms[ai].side+"第 "+arm.reps+" 次，慢慢放下再彎起來");
+      }else if(cev==="rebase"){
+        setCue(carms[ai].side+"重新校準好了，手臂放下再慢慢彎起來");
       }
-    }else if(cea<=extTh){
-      u.upFrames=0;
-      if(now-u.downSince>4000){ /* stuck bent: reset, no count */
-        u.state="up"; u.downFrames=0;
-        setCue("先把手臂放直，再慢慢彎起來，幅度小一點也可以");
+    }
+    u.repsL=u.curlL.reps; u.repsR=u.curlR.reps;
+    u.reps=u.repsL+u.repsR;
+    if(u.reps===0 && elapsed>6 && now-u.hintAt>9000){
+      u.hintAt=now;
+      if(Math.max(u.curlL.maxSig,u.curlR.maxSig)>14){
+        setCue("有看到手臂在彎了，再彎多一點（前臂抬到接近水平）就會計次",true);
+        speak("再彎多一點就會計次");
+      }else{
+        setCue("還沒看到彎舉：確認雙手都在畫面裡、手肘貼著身體慢慢彎起來",true);
+        speak("還沒看到彎舉，確認雙手入鏡");
       }
     }
     hudNum.textContent=u.reps;
@@ -7857,7 +7958,7 @@
         : "未測滿：手臂彎舉共 "+tot+" 次（"+w+"）";
       raw="左手 "+u.repsL+" 次（最彎手肘約 "+deg(u.minL<180?u.minL:null)+
         "）、右手 "+u.repsR+" 次（最彎手肘約 "+deg(u.minR<180?u.minR:null)+
-        "），彎起再放直才計一次（相對你倒數時手臂伸直的基準判定）。重量「"+w+
+        "），彎起再放下計一次（相對你倒數時手臂垂放的個人基準判定，左右手各自計）。重量「"+w+
         "」由你選填、未量測，趨勢只跟同重量比。"+
         (incomplete?"這次提早停止，未測滿左右各 30 秒。":"");
       trend=incomplete
@@ -12493,6 +12594,29 @@
     body.appendChild(lab);
     syncDemoMedia(); /* no-op while the how-to section is collapsed */
   }
+  /* items measured or counted per side say so under the title, on
+     both the rehab and fitness item page: why the sides are split
+     (compare the two sides) and how (one side, then the other) */
+  var SIDE_NOTES={
+    curl:"左右手分開計次：一手做完換另一手（交替做也會分別計），比較兩邊肌力，弱的那邊多練。",
+    leg:"左右腳分開計時：一腳站完換另一腳，比較兩邊平衡，弱的那邊多練。",
+    sideleg:"左右腳分開計次：一邊做完換另一邊，比較兩邊臀部肌力。",
+    backleg:"左右腳分開計次：一邊做完換另一邊，比較兩邊臀腿肌力。",
+    kneeext:"左右腳交替伸直、分別計次，比較兩邊大腿肌力。",
+    hop:"左右腳分開計次：一腳跳完換另一腳，比較兩邊腿力與平衡。",
+    tandem:"左右腳在前各測一次，比較兩邊平衡。",
+    shouldermob:"左右手分開量角度：依序上舉、外展，比較兩邊肩關節活動範圍。",
+    trunkrot:"左右分開量角度：先向左轉、再向右轉，比較兩邊轉身活動範圍。",
+    neckrot:"左右分開量角度：先向左轉頭、再向右轉頭，比較兩邊頸部活動範圍。",
+    mobility:"每個動作左右各做一次，比較兩邊關節活動範圍。",
+    grip:"左右手分開量：各握一次填公斤數，比較兩邊握力。",
+    pigeon:"左右邊分開計時：一邊停完換另一邊，兩邊髖部都伸展到。"
+  };
+  function renderSideNote(id){
+    var el=$("detailSideNote"), note=SIDE_NOTES[id];
+    el.hidden=!note;
+    el.textContent=note||"";
+  }
   function openItem(id){
     var it=itemById(id); if(!it) return;
     setAgeSettingsOpen(false); /* detail page keeps the one line */
@@ -12525,6 +12649,7 @@
       $("detailPurpose").hidden=false;
       $("detailPurpose").textContent=it[4];
     }
+    renderSideNote(id);
     $("readyArea").hidden=!ready;
     $("introHeader").hidden=true;
     $("bottomBar").hidden=!ready;
@@ -14079,6 +14204,7 @@
     $("detailCats").innerHTML=escapeHtml(fitTargetText(ex))+
       fitLevelChipHtml(ex);
     $("detailPurpose").hidden=true; /* no rehab purpose / 體適能 line */
+    renderSideNote(ex?ex.id:null); /* per-side note stays, same as rehab */
   }
   function fitSettingsHtml(ex){
     var editable=fitSettingsEditable(), locked=fitWeightLocked();
