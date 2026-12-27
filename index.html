@@ -1596,7 +1596,36 @@
   /* bumped on every display reset; a pose result sent before the
      reset (previous item's frame/coordinate system) is dropped
      instead of landing in the new item's framing */
-  var camGen = 0, poseSendGen = 0;
+  var camGen = 0;
+  /* pose results are attributed FIFO to the send that produced
+     them: each send queues {gen,tag} and onResults shifts it, so a
+     result sent before an entry/reset can never be mistaken for
+     the new item's (a single shared gen/tag global could, once a
+     second send overwrote it while the first was still in flight) */
+  var poseSendQueue = [];
+  /* framing epoch: bumped (via camGen) on EVERY camera entry —
+     next set of the same item included. epochPoseResults counts
+     only results from frames sent in this epoch; the auto
+     countdown may not start until several have arrived, the
+     picture is actually playing, and the full body they show is
+     fresh. Landmarks from the previous set/item/rest therefore
+     can never start the ~10s (2s stable + 8s countdown) by
+     themselves, and neither can a frozen/paused frame. */
+  var epochPoseResults = 0;
+  /* getUserMedia is async (constraint ladder): a token + the item
+     it was opened for, so leaving / switching items while the
+     camera is still opening cannot attach the stream to, or
+     auto-open the camera on, whatever page is current when it
+     finally resolves */
+  var camOpenSeq = 0;
+  /* presented-frame clock: video.currentTime advancing is the
+     proof the picture on screen is live, not a frozen frame the
+     pose model keeps re-measuring. frameClockSeen latches once
+     advancement is ever observed, so a platform that never moves
+     currentTime for a MediaStream falls back to the playing
+     state alone instead of blocking the countdown forever */
+  var lastVideoTime = -1, camFrameAdvancedAt = 0, frameClockSeen = false;
+  var countdownNotReadySince = 0;
   var framingVoiceText = "", framingVoiceLastAt = 0;
   /* portrait display guarantee: when the stream's shape disagrees
      with how the phone is held (landscape 1280x720 on a portrait
@@ -1608,7 +1637,6 @@
   var displayRotate=false, rotateDir=-1, camEnteredAt=0;
   var rotateSwitchCount=0, lastRotateSwitchAt=0, rotateTimeoutStage=0;
   var axisStreakKind="", axisStreakN=0;
-  var poseInputTag={rotate:false,dir:-1}; /* what the in-flight pose.send saw */
   var poseCanvas=null; /* rotated copy fed to MediaPipe in rotate mode */
   /* last finished result, so setting the age afterwards can fill in the
      same-age layer in place instead of forcing a retest */
@@ -3072,7 +3100,9 @@
     camGen++; /* in-flight pose results are the old item's now */
     resetRotateState();
     landmarks=null; worldLandmarks=null; lastSeenAt=0;
-    poseInputTag={rotate:false,dir:-1};
+    epochPoseResults=0; poseResultAt=0;
+    stableMs=0; notFullMs=0; fullAnnounced=false;
+    countdownNotReadySince=0; showAutoProgress(null);
     poseCanvas=null; /* rotated-input canvas sized for the old frame */
     displayModeKey=""; stageImageKey=""; guideKey="";
     stage.classList.remove("rotate-display");
@@ -3087,6 +3117,25 @@
       fg.style.right=fg.style.bottom="";
       fg.classList.remove("ok");
     }
+    if(ctx) ctx.clearRect(0,0,canvas.width,canvas.height);
+  }
+  /* same-item next set: the stream and the rotate decision carry
+     over (same phone, same placement), but detection does not.
+     The previous set's / rest's landmarks, stability timer and
+     pose-result clock are emptied and a new framing epoch begins,
+     so the next countdown can only be earned by fresh frames of
+     this set showing the full body standing still — never by
+     where the person happened to be when the last set ended or
+     while resting. In-flight results from before the epoch are
+     dropped by their queued gen. */
+  function resetFramingDetection(){
+    camGen++;
+    landmarks=null; worldLandmarks=null; lastSeenAt=0;
+    epochPoseResults=0; poseResultAt=0;
+    stableMs=0; notFullMs=0; fullAnnounced=false;
+    countdownNotReadySince=0; showAutoProgress(null);
+    var fg=$("frameGuide");
+    if(fg) fg.classList.remove("ok");
     if(ctx) ctx.clearRect(0,0,canvas.width,canvas.height);
   }
   function applyRotateSwitch(rotate,dir,now){
@@ -3326,6 +3375,30 @@
            la.x>v.x0+0.01*vw && la.x<v.x1-0.01*vw &&
            ra.x>v.x0+0.01*vw && ra.x<v.x1-0.01*vw &&
            visibility()>((mode==="backleg"||mode==="wallpush"||mode==="pullup"||lying)?0.30:0.5);
+  }
+  /* the picture on screen is a live, advancing frame — not a
+     paused element or frozen frame left over from the previous
+     set/item. The main loop stamps camFrameAdvancedAt whenever
+     video.currentTime moves. */
+  function cameraPictureLive(now){
+    if(source!=="sync" || !video.videoWidth || !video.videoHeight)
+      return false;
+    if(video.paused || video.readyState<2) return false;
+    if(frameClockSeen && now-camFrameAdvancedAt>=1500) return false;
+    return true;
+  }
+  /* full body, proven by THIS framing epoch: several pose results
+     from frames sent after the camera (re-)opened, the newest
+     landmark under 700ms old, and the picture actually playing.
+     This — not a bare fullBodyInFrame() on whatever landmarks
+     happen to be lying around — is the only condition that may
+     accumulate stability toward, or directly start, a countdown.
+     If results stop flowing, freshness expires in 700ms and the
+     stability timer resets long before it could reach 2s. */
+  function freshFullBody(now){
+    return epochPoseResults>=3 &&
+      !!(landmarks && now-lastSeenAt<700) &&
+      cameraPictureLive(now) && fullBodyInFrame();
   }
 
   /* ---------- skeleton drawing ---------- */
@@ -3612,7 +3685,11 @@
     box.classList.add("show");
     $("autoProgressBar").style.width=Math.round(Math.min(1,frac)*100)+"%";
   }
-  /* returns true when it just launched the auto countdown */
+  /* returns true when it just launched the auto countdown.
+     `full` here is freshFullBody(): fresh-epoch, live-picture
+     full body only — stability never accumulates on stale or
+     frozen-frame landmarks, so the countdown cannot begin
+     before the camera and framing are actually ready. */
   function updateAutoStart(now, full){
     var dt = lastAutoTick ? Math.max(0, Math.min(100, now-lastAutoTick)) : 0;
     lastAutoTick = now;
@@ -3640,8 +3717,7 @@
       showAutoProgress(stableMs/AUTO_STABLE_MS);
       if(stableMs>=AUTO_STABLE_MS){
         stableMs=0; showAutoProgress(null);
-        startCountdown(AUTO_COUNTDOWN_S, true);
-        return true;
+        return startCountdown(AUTO_COUNTDOWN_S, true);
       }
     }else{
       notFullMs+=dt;
@@ -3701,8 +3777,12 @@
     var now=performance.now();
     var seen = !!(landmarks && (now-lastSeenAt<1200));
     var full = seen && fullBodyInFrame();
+    /* countdown-grade full body: this epoch's fresh results on a
+       live picture. `full` alone (stale landmarks, frozen frame,
+       pipeline still warming up) shows guidance, never a start. */
+    var freshFull = full && freshFullBody(now);
     var issue = full ? null : framingIssue(seen);
-    frameGuide.classList.toggle("ok", !!full);
+    frameGuide.classList.toggle("ok", !!freshFull);
     /* bottom action bar appears only when it holds an action:
        開啟鏡頭開始 before the camera, 開始測驗 once framing is
        ready, stop while measuring, 再測一次／回清單 after a result */
@@ -3716,14 +3796,34 @@
          fitSession && fitSession.inDetail)))
       $("variantSetup").hidden =
         phase==="countdown"||phase==="running";
-    if(updateAutoStart(now, full)) return; /* countdown owns the cue now */
+    if(updateAutoStart(now, freshFull)) return; /* countdown owns the cue now */
     if(phase==="countdown"){
+      /* Losing the body mid-countdown resets the countdown back
+         to framing instead of letting it run blind to zero:
+         unseen for ~1.8s on any item, or — on standing items,
+         where prep means standing ready, not moving onto a mat
+         or chair — not full-body for ~2.5s. abortCountdown
+         voices the specific correction and re-arms, so fixing
+         the framing restarts the whole stable->countdown order. */
+      var prepInPlace=["chair","knee","trunkrot","situp","pushup",
+        "plank","crunch","bridge","pigeon","deadbug","legraise",
+        "climber","frog","hip9090","butterfly","russiantwist",
+        "pullup","wallpush","backleg","stepup","obstacle",
+        "bandrow","wallsit"].indexOf(mode)>=0;
+      var notReady=!seen || (!prepInPlace && !freshFull);
+      if(notReady){
+        if(!countdownNotReadySince) countdownNotReadySince=now;
+        else if(now-countdownNotReadySince>=(!seen?1800:2500)){
+          abortCountdown(); return;
+        }
+      }else countdownNotReadySince=0;
       /* the countdown overlay is the one prompt; the cue only
          speaks up when the person is lost, a different message */
       if(!seen) setCue("看不到你了，回到框裡，倒數結束前要看得到全身", true);
       else if(cue.textContent) setCue("");
       return;
     }
+    countdownNotReadySince=0;
     if(phase!=="idle" && phase!=="done") return;
     var btn=$("btnStart");
     /* the framing reason lives only in the stage cue: while framing
@@ -3731,15 +3831,25 @@
        not be pressed anyway — auto-start fires once framing is
        ready), and the bottom bar hides until it holds an action.
        After a result 回清單 stays, so the bar stays with it. */
-    btn.hidden = source==="none" || !full;
-    btn.disabled = !full;
-    if(source!=="none" && full)
+    btn.hidden = source==="none" || !freshFull;
+    btn.disabled = !freshFull;
+    if(source!=="none" && freshFull)
       setTextIfChanged(btn, phase==="done" && !autoArmed ? "再測一次" : "開始測驗");
     if(!$("readyArea").hidden)
       $("bottomBar").hidden =
-        source!=="none" && !full && phase==="idle";
+        source!=="none" && !freshFull && phase==="idle";
     if(now<heldCueUntil || source==="none") return;
-    if(!full){
+    if(source==="sync" && phase==="idle" &&
+       !cameraPictureLive(now) && now-camEnteredAt>1500){
+      /* the stream is open but no live picture is reaching the
+         screen (paused element / frozen frame after the previous
+         set or item): say that, not "還沒看到人" — and no
+         countdown can start until the picture is live and the
+         full body is freshly detected in it */
+      setCue("鏡頭畫面還沒進來：靠近手機看一下畫面，畫面出來、全身入鏡站穩才會倒數", true);
+      maybeFramingVoice("鏡頭畫面還沒進來，請靠近手機看一下畫面", true);
+    }
+    else if(!full){
       setCue(issue.long, true);
       /* camera live but framing not ready, rehab and fitness
          alike: the cue is on a phone across the room, so say it
@@ -3747,10 +3857,16 @@
          guidance is exactly the "繼續訓練只有全螢幕" failure */
       maybeFramingVoice(issue.long, !seen);
     }
-    else if(autoArmed){
+    else if(autoArmed && freshFull){
       framingVoiceText="";
       var remain=Math.max(1, Math.ceil((AUTO_STABLE_MS-stableMs)/1000));
       setCue("全身都在框裡了，站穩，約 "+remain+" 秒後自動倒數");
+    }
+    else if(autoArmed){
+      /* full body in the landmarks, but not yet countdown-grade
+         (this epoch's results / live picture still confirming):
+         no countdown promise until freshFullBody holds */
+      setCue("全身都在框裡了，站穩，鏡頭確認中");
     }
     else if(phase==="idle"){
       setCue("已取消自動倒數。按「開始測驗」，或走出畫面再回來入鏡");
@@ -3795,10 +3911,17 @@
     var reentering=want && !applied;
     camFull=want;
     document.body.classList.toggle("cam-full",want);
-    /* across fitness sets the same element/stream stayed live the
-       whole rest: rebuilding it is what risks a paused element and
-       dead detection on the next set, so keep it and just re-pin */
-    if(reentering && !fitKeepCamera) rebuildVideoElement();
+    /* every re-entry rebuilds the element, the fitness next set
+       included: during the rest it lived at the inline card size,
+       which is exactly the iOS layer that stayed small/cropped
+       on returning to fullscreen and left the next set unable to
+       show (or detect) the full body. The stream itself is kept
+       (no new getUserMedia / permission prompt); a rebuilt
+       element that comes up paused is revived by
+       ensureVideoPlaying, and the fresh-epoch gate means no
+       countdown can start until its live picture is actually
+       detecting the full body. */
+    if(reentering) rebuildVideoElement();
     if(!want){
       var fg=$("frameGuide");
       fg.style.left=fg.style.top=fg.style.width=fg.style.height="";
@@ -3827,7 +3950,13 @@
     updateDisplayMode(); /* leaving sync drops rotate-display with the image */
   }
   function stopCamera(){
-    fitKeepCamera=false; poseBusy=false;
+    fitKeepCamera=false;
+    camOpenSeq++; /* a getUserMedia still opening is now stale */
+    /* poseBusy is NOT cleared here: a send still in flight must
+       finish (its queued gen is stale after the reset below, so
+       its result is dropped) before the next send, or results
+       could be attributed to the wrong entry. The loop watchdog
+       abandons a send that truly never answers. */
     if(stream){ stream.getTracks().forEach(function(t){t.stop();}); stream=null; }
     video.srcObject=null;
     /* the item that owned this framing is over: drop its rotate
@@ -3866,11 +3995,15 @@
     var p=video.play();
     if(p&&p.catch) p.catch(function(){});
   }
-  /* the single entry: camera image + real skeleton overlay.
+  /* the single entry: camera image + real skeleton overlay, in
+     strict order — live picture first, then reset, then fresh
+     full-body detection, and only then may a countdown start.
      reuse=true: same live stream across fitness sets of the SAME
-     item — keep the rotate decision, landmarks and detection
-     clock exactly as the rest left them, only re-arm the framing
-     auto-start. A different item never reuses: even on a reused
+     item — keep the stream and the rotate decision (same phone,
+     same placement), but reset detection wholesale (landmarks,
+     stability, pose-result clock, new framing epoch): where the
+     person was during the rest must not start this set's
+     countdown. A different item never reuses: even on a reused
      stream its framing is reset wholesale (contain fit, rotate
      decision, landmark coordinates, rebuilt video element), or
      the previous item's crop/zoom is what frames the next item
@@ -3890,41 +4023,44 @@
     autoArmed=true; stableMs=0; notFullMs=0; fullAnnounced=false;
     lastAutoTick=performance.now(); heldCueUntil=0;
     camEnteredAt=performance.now();
-    poseBusy=false; /* a send hung on the old set must not mute this one */
+    /* poseBusy is NOT cleared: a send in flight from the previous
+       set/item finishes first and its queued gen (stale after the
+       reset below) drops its result; clearing it would let two
+       sends race and misattribute results. A truly hung send is
+       abandoned by the loop watchdog. */
     framingVoiceText=""; framingVoiceLastAt=0;
     if(!reuse){
-      /* fresh entry / item change: full display reset, and the
-         keep-alive flag from a previous item/set must not talk
-         syncCamFull out of rebuilding the video element */
+      /* fresh entry / item change: full display reset */
       resetCamDisplayState();
       fitKeepCamera=false;
+    }else{
+      /* same-item next set: stream + rotate carry over, detection
+         starts from an empty epoch (see resetFramingDetection) */
+      resetFramingDetection();
     }
     if(typeof activeItem!=="undefined" && activeItem)
       camItemId=activeItem;
     applySourceUI(); sizeCanvas(); updateStreamDiag();
     var rebuildAtEntry=lastVideoRebuildAt;
     syncCamFull(true); /* fullscreen + fresh video element, every entry */
-    /* backstop: exactly one rebuild per fresh/item-change entry.
-       If fullscreen was somehow already applied (no transition
-       for syncCamFull to rebuild on), still replace the element
-       the stream was first attached to at the previous item's
-       size — comparing against this entry's start, not a time
-       window a quick item switch could fall inside. Never on
-       same-item reuse: the element never shrank, and swapping it
-       is what can leave detection staring at a paused frame */
-    if(!reuse && lastVideoRebuildAt===rebuildAtEntry)
+    /* backstop: exactly one rebuild per entry. If fullscreen was
+       somehow already applied (no transition for syncCamFull to
+       rebuild on), still replace the element the stream was
+       attached to at the previous item's / rest card's size —
+       comparing against this entry's start, not a time window a
+       quick switch could fall inside. Same-item reuse included:
+       the element spent the rest at card size. */
+    if(lastVideoRebuildAt===rebuildAtEntry)
       rebuildVideoElement();
-    if(!reuse){
-      /* recompute the contain geometry once more after the
-         fullscreen layout settles, from the current stream size:
-         video rect, skeleton canvas and guide all re-derive from
-         the same image rect, so they cannot disagree */
-      requestAnimationFrame(function(){
-        if(source!=="sync") return;
-        sizeCanvas(); updateDisplayMode(); layoutStageImage(true);
-        layoutFrameGuide(); updateStreamDiag();
-      });
-    }
+    /* recompute the contain geometry once more after the
+       fullscreen layout settles, from the current stream size:
+       video rect, skeleton canvas and guide all re-derive from
+       the same image rect, so they cannot disagree */
+    requestAnimationFrame(function(){
+      if(source!=="sync") return;
+      sizeCanvas(); updateDisplayMode(); layoutStageImage(true);
+      layoutFrameGuide(); updateStreamDiag();
+    });
     ensureVideoPlaying();
     /* both sides alike — rehab test and fitness set (incl. the
        auto-started next set after rest): the moment the camera is
@@ -3936,10 +4072,12 @@
     var fitSet=typeof fitSession!=="undefined" && fitSession &&
       fitSession.inDetail;
     if(!fitSet || fitSession.awaitingCamera){
-      framingVoiceAt=Date.now()+6000;
+      /* specific framing correction may follow ~3.5s later, once
+         this epoch's detection has had a chance to see the person */
+      framingVoiceAt=Date.now()+3500;
       /* reuse: startFitSet already announced this set; don't repeat */
       if(!reuse)
-        speak("鏡頭開了，退到全身都在框裡，站穩，會自動倒數開始");
+        speak("鏡頭開了，退到全身都在框裡，站穩才會倒數開始");
     }
     refreshStatus();
   }
@@ -4041,6 +4179,18 @@
     var btn = $("btnSyncStart");
     var btnText = btn.textContent;
     btn.disabled=true; btn.textContent="開啟中…";
+    /* this open belongs to the item on screen right now: if the
+       user leaves or switches items while the ladder below is
+       still probing (stopCamera bumps camOpenSeq), the resolved
+       stream is stopped instead of opening the camera on — or
+       framing — whatever replaced it */
+    var openSeq=++camOpenSeq;
+    var openItemId=(typeof activeItem!=="undefined")?activeItem:null;
+    function openStale(){
+      return openSeq!==camOpenSeq ||
+        (typeof activeItem!=="undefined" && activeItem!==openItemId) ||
+        $("viewDetail").hidden;
+    }
     /* Climb the ladder strongest first and accept only a stream
        whose delivered frame is actually turned the way the phone
        is held. Verification reads the probe video element's
@@ -4131,6 +4281,11 @@
     tryAttempt(0,null)
     .then(function(s){
       cleanupProbe();
+      if(openStale()){
+        s.getTracks().forEach(function(t){ t.stop(); });
+        btn.disabled=false; btn.textContent=btnText;
+        return null;
+      }
       /* never attach a new item's stream to an element still
          wearing the previous item's pinned rect / rotate class:
          reset the display state first (enterSync then rebuilds
@@ -4145,18 +4300,29 @@
         throw e;
       });
     }).then(function(){
+      if(openStale()){
+        /* left / switched while opening or while play() settled:
+           close what we opened, open nothing on the new page */
+        if(stream) stopCamera();
+        btn.disabled=false; btn.textContent=btnText;
+        return;
+      }
       updateStreamDiag(); /* video dimensions are known once playing */
       if(!pose){
         pose=new Pose({locateFile:function(f){ return "https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/"+f; }});
         pose.setOptions({modelComplexity:1,smoothLandmarks:true,minDetectionConfidence:.5,minTrackingConfidence:.5});
         pose.onResults(function(res){
           poseBusy=false;
-          /* sent before a display reset (previous item / previous
-             coordinate system): its landmarks and axis evidence
-             must not frame or rotate the new item */
-          if(poseSendGen!==camGen) return;
-          poseResultAt=performance.now();
-          var tag=poseInputTag, now=performance.now();
+          /* attribute this result to the send that produced it
+             (FIFO queue): sent before an entry/reset — previous
+             set, previous item, rest — its landmarks and axis
+             evidence must not frame, rotate, or start a countdown
+             for the current epoch */
+          var rec=poseSendQueue.shift();
+          if(!rec || rec.abandoned || rec.gen!==camGen) return;
+          var now=performance.now();
+          poseResultAt=now; epochPoseResults++;
+          var tag=rec.tag;
           if(res.poseLandmarks){
             var raw=res.poseLandmarks;
             /* body-axis evidence in the input coordinates just
@@ -4172,6 +4338,10 @@
             landmarks=(!tag.rotate&&rotating())
               ? uprightLandmarks(raw,rotateDir) : raw;
             lastSeenAt=now;
+          }else{
+            /* no person in this frame: clear, never keep measuring
+               or framing on the last body that was seen */
+            landmarks=null;
           }
           worldLandmarks=res.poseWorldLandmarks||null;
           if(worldLandmarks&&!tag.rotate&&rotating())
@@ -4183,11 +4353,16 @@
       refreshStatus();
     }).catch(function(err){
       cleanupProbe();
+      /* left / switched while opening: the failure belongs to a
+         page that is gone — close quietly, show nothing there.
+         (VideoPlayError's own stopCamera bumped the seq, so it is
+         exempt: that error is for the page still on screen.) */
+      var stale=openStale() && (!err || err.name!=="VideoPlayError");
       /* any failure after the stream opened must close it again and
          leave the error visible on the (not live) stage */
       if(stream) stopCamera();
       btn.disabled=false; btn.textContent=btnText;
-      showCamError(camErrorMessage(err));
+      if(!stale) showCamError(camErrorMessage(err));
     });
   }
   /* leaving the item mid-test cancels it without a
@@ -4562,10 +4737,25 @@
      otherwise it falls back to waiting for stable framing and retries
      by itself — it never starts blind and never leaves a record. */
   function startCountdown(seconds, isAuto){
-    if(phase==="countdown"||phase==="running"||phase==="waiting") return;
+    if(phase==="countdown"||phase==="running"||phase==="waiting")
+      return false;
+    /* hard gate, whichever entry asked: no countdown until this
+       epoch's live picture freshly shows the full body. A timer
+       (rest end, a tap, a stale landmark) can never start it
+       ahead of the camera and framing being ready. */
+    if(source!=="sync" || !freshFullBody(performance.now())){
+      var seenNow=!!(landmarks &&
+        (performance.now()-lastSeenAt<1200));
+      var issueNow=framingIssue(seenNow);
+      setCue(issueNow.long+"，全身都在框裡站穩才會倒數", true);
+      heldCueUntil=performance.now()+3000;
+      maybeFramingVoice(issueNow.long, !seenNow);
+      return false;
+    }
     $("result").className="result"; $("result").innerHTML="";
     lastResultKind=null;
     phase="countdown"; lostSince=0; stableMs=0; showAutoProgress(null);
+    countdownNotReadySince=0;
     syncCamFull(true); /* 再測一次／auto re-arm: back to fullscreen now,
                           not whenever the next loop frame notices */
     calib=freshCalib();
@@ -4595,17 +4785,25 @@
       }
     },1000);
     countdownEl.dataset.iv=iv;
+    return true;
   }
+  /* countdown reset back to framing (lost the body mid-countdown,
+     or not ready at zero): timer stopped, specific correction
+     spoken, auto-start re-armed so fixing the framing re-earns
+     the stable->countdown sequence from the start */
   function abortCountdown(){
-    phase="idle"; stableMs=0; notFullMs=0;
+    if(countdownEl.dataset.iv) clearInterval(+countdownEl.dataset.iv);
+    countdownEl.classList.remove("show","prep");
+    phase="idle"; stableMs=0; notFullMs=0; countdownNotReadySince=0;
     autoArmed=true; fullAnnounced=false; /* fix framing, it retries itself */
     $("btnStart").hidden=false; $("btnStop").hidden=true;
     $("btnStop").textContent="停下來";
     var seen = !!(landmarks && (performance.now()-lastSeenAt<1200));
     var issue=framingIssue(seen);
-    setCue("還沒準備好，沒有開始："+issue.long+"。全身都在框裡站穩，會重新自動倒數", true);
+    setCue("倒數先停，沒有開始："+issue.long+"。全身都在框裡站穩，會重新自動倒數", true);
     heldCueUntil=performance.now()+4500;
-    speak("還沒準備好，請回到畫面裡，全身都在框裡站穩");
+    speak("倒數先停。"+issue.long+"，全身都在框裡站穩，會重新倒數");
+    framingVoiceText=issue.long; framingVoiceLastAt=Date.now();
     framingVoiceAt=Date.now()+6000; /* let that prompt finish first */
     refreshStatus();
   }
@@ -4617,10 +4815,10 @@
     }
     if(isPhoneMode()){ startPhoneCountdown(); return; }
     if(source==="none") return;
-    if(!fullBodyInFrame()){
+    if(!freshFullBody(performance.now())){
       var seen = !!(landmarks && (performance.now()-lastSeenAt<1200));
       var issue=framingIssue(seen);
-      setCue(issue.long+"，全身都在框裡站穩就會自動倒數", true);
+      setCue(issue.long+"，全身都在框裡站穩才會倒數", true);
       heldCueUntil=performance.now()+3000;
       speak(issue.long);
       /* framing voice must not repeat/interrupt this same prompt */
@@ -9464,10 +9662,13 @@
     var now=Date.now();
     if(now<framingVoiceAt) return;
     if(notSeen){
+      /* poseResultAt is reset every framing epoch, so results
+         from the previous set/item never make this epoch's
+         pipeline look alive before its own frames arrive */
       var pipelineAlive=poseResultAt &&
         performance.now()-poseResultAt<3000;
       if(!pipelineAlive){
-        if(performance.now()-camEnteredAt<8000) return;
+        if(performance.now()-camEnteredAt<5000) return;
         text="鏡頭畫面還沒進來，請靠近手機看一下畫面";
       }
     }
@@ -12446,20 +12647,39 @@
     if(source==="sync"){
       rotateTimeoutFallback(now);
       ensureVideoPlaying();
+      /* presented-frame clock: currentTime moving = live picture */
+      if(video.currentTime!==lastVideoTime){
+        lastVideoTime=video.currentTime;
+        camFrameAdvancedAt=now; frameClockSeen=true;
+      }
       /* watchdog: a pose.send that never answers (element swapped,
          stream hiccup) must not mute detection for the rest of the
-         session — after 2s, send again */
-      if(poseBusy && now-poseSentAt>2000) poseBusy=false;
-      if(pose && !poseBusy && video.readyState>=2){
+         session — after 2s, abandon that send (its late result is
+         dropped by the queue) and send again */
+      if(poseBusy && now-poseSentAt>2000){
+        if(poseSendQueue.length) poseSendQueue[0].abandoned=true;
+        poseBusy=false;
+      }
+      /* only ever measure a playing picture: sending a paused /
+         frozen frame would keep re-detecting the previous set's
+         body and could start a countdown on it */
+      if(pose && !poseBusy && video.readyState>=2 &&
+         !video.paused && video.videoWidth>0){
         poseBusy=true; poseSentAt=now;
         /* rotate mode feeds MediaPipe the upright rotated copy, so
            detection and every measurement coordinate are upright;
-           the tag tells onResults what this frame's coordinates are */
+           the queued tag/gen tell onResults exactly which epoch
+           and coordinate system this frame belongs to */
         var rot=rotating();
-        poseInputTag={rotate:rot,dir:rotateDir};
-        poseSendGen=camGen;
+        var sendRec={gen:camGen,
+          tag:{rotate:rot,dir:rotateDir},abandoned:false};
+        poseSendQueue.push(sendRec);
         pose.send({image:rot?rotatedPoseInput():video})
-          .catch(function(){ poseBusy=false; });
+          .catch(function(){
+            var qi=poseSendQueue.indexOf(sendRec);
+            if(qi>=0) poseSendQueue.splice(qi,1);
+            poseBusy=false;
+          });
       }
     }
     if(!$("viewDetail").hidden){
@@ -14238,10 +14458,10 @@
     var setNo=fitSession.sets.length+1;
     if(fitSession.method==="camera"){
       fitSession.awaitingCamera=true;
-      framingVoiceAt=Date.now()+4000;
+      framingVoiceAt=Date.now()+3000;
       speak((opts.announce?opts.announce+"。":"第 "+setNo+" 組。")+
         fitTargetText(fitExById(fitSession.exId))+
-        "，做到自動結束。開啟鏡頭，全身入鏡站穩，會自動倒數開始");
+        "，做到自動結束。開啟鏡頭，全身入鏡站穩才會倒數開始");
       openItem(fitSession.exId);
       if(isLocked(fitSession.exId)){
         /* companion confirmation must be a real tap, never faked
@@ -14288,7 +14508,8 @@
       if(num) num.textContent=Math.max(0,remain);
       /* <=10, not ===10: a throttled tick must not skip the warning */
       if(remain<=10&&remain>3&&!fitSession.restWarned){
-        fitSession.restWarned=true; speak("休息十秒，準備下一組");
+        fitSession.restWarned=true;
+        speak("休息十秒，準備下一組。休息結束開鏡頭，全身入鏡站穩才會倒數");
       }
       if(remain<=3&&remain>0&&fitSession.restBeepedFor!==remain){
         fitSession.restBeepedFor=remain; beep(660,120,0);
