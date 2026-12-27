@@ -12642,12 +12642,14 @@
     shuttle:{src:"media/shuttle.b64.txt",muscle:"股四頭肌、腿後肌群、臀肌、小腿肌群",
       label:"折返跑肌肉動畫：股四頭肌、腿後肌群、臀肌與小腿肌群收縮，往前跑到端點、轉身再跑回來"},
     kneeopen:{src:"media/kneeopen.b64.txt",muscle:"大腿內收肌、臀中肌",
-      label:"仰臥屈膝開合肌肉動畫：大腿內收肌與臀中肌收縮，仰臥屈膝雙腳踩地、雙膝慢慢向外打開再併回來"}
+      label:"仰臥屈膝開合肌肉動畫：大腿內收肌與臀中肌收縮，仰臥屈膝雙腳踩地、雙膝慢慢向外打開再併回來"},
+    hip9090:{src:"media/hip9090.b64.txt",muscle:"髖旋轉肌群、臀肌",
+      label:"90/90 髖旋轉肌肉動畫：髖旋轉肌群與臀肌收縮，坐地雙膝彎曲成 90/90、左右交替把雙膝倒向另一邊"}
   };
   var demoMediaId=null;
   /* subject spans the 16:9 frame edge-to-edge: a 4:3 crop would cut
      head/feet/hands, so these keep a wider frame (see .demo-anim) */
-  var DEMO_WIDE={band:1,deadbug:1,russiantwist:1};       /* 3:2 */
+  var DEMO_WIDE={band:1,deadbug:1,russiantwist:1,hip9090:1}; /* 3:2 */
   var DEMO_FULL={plank:1,pushup:1,climber:1,legraise:1,
     pigeon:1,bridge:1,kneeopen:1};                         /* 16:9 */
   function loadDemoVideo(vid,url,reduced){
