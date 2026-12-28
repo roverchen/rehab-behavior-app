@@ -91,16 +91,25 @@
   .age-toggle:focus-visible{outline:4px solid var(--teal-2);outline-offset:-4px}
   .age-toggle-label{flex:none;font-size:18px;font-weight:900;white-space:nowrap;color:var(--ink)}
   /* the summary values ride on the right as small rounded chips
-     (foldChipsHtml); the row stays one line, chips wrap only
-     when a long value leaves no room */
-  .age-toggle-value,.fold-chips{flex:1;min-width:0;display:flex;flex-wrap:wrap;
+     (foldChipsHtml); the row never wraps to a second line —
+     a chip too long for the row shrinks and ellipsises instead,
+     so every folded card keeps the same one-line height */
+  .age-toggle-value,.fold-chips{flex:1;min-width:0;display:flex;flex-wrap:nowrap;
     justify-content:flex-end;align-items:center;gap:6px}
-  .fold-chip{display:inline-flex;align-items:center;max-width:100%;
+  .fold-chip{display:block;flex:0 1 auto;min-width:0;max-width:100%;
+    overflow:hidden;text-overflow:ellipsis;
     background:var(--teal-soft);
     background:color-mix(in srgb,var(--teal-2) 16%,transparent);
     color:var(--teal);border-radius:999px;padding:3px 11px;
     font-size:14.5px;font-weight:800;line-height:1.5;white-space:nowrap}
-  .fold-chip.wrap{white-space:normal;text-align:left}
+  /* 我的紀錄 and 訓練紀錄 share this exact row: title, count
+     chip right after it, latest-record chip pushed to the
+     chevron. The count never shrinks or moves; the latest
+     chip ellipsises on the one line. Empty state keeps its
+     single muted chip on the right */
+  .records-toggle .age-toggle-value{justify-content:space-between}
+  .records-toggle.is-empty .age-toggle-value{justify-content:flex-end}
+  .fold-chip.count{flex:none}
   /* unset age / screening warning must read as "needs attention"
      from the one line alone */
   .fold-chip.warn{background:var(--amber-soft);color:var(--amber)}
@@ -144,9 +153,13 @@
   .item-row .meta{font-size:15.5px;color:var(--muted);font-weight:700}
   .item-row .arrow{font-size:30px;line-height:1;color:var(--teal);font-weight:900}
   /* folded list title buttons （為你推薦 / 動作庫） */
-  .others-toggle{display:flex;align-items:center;gap:10px;width:100%;margin-top:16px;
+  .others-toggle{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;width:100%;margin-top:16px;
     background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
     padding:12px 18px;min-height:58px;font-size:18px;font-weight:900;color:var(--ink);text-align:left}
+  /* one line like the other folded rows: a long title
+     ellipsises, the hint chip and chevron never move */
+  .others-toggle>span:first-child{min-width:0;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
   .others-toggle .others-count{flex:1;color:var(--muted);font-size:15.5px;font-weight:700}
   /* same one-line fold style as the settings / records cards:
      title left, hint as a muted chip on the right, chevron last */
@@ -793,7 +806,7 @@
      left (ink, bold), values as chips on the right, chevron
      last; no divider under the row, height kept tight */
   .fit-settings{margin:0}
-  .fit-settings-toggle{display:flex;align-items:center;gap:10px;width:100%;
+  .fit-settings-toggle{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;width:100%;
     background:none;border:0;padding:6px 2px;min-height:50px;text-align:left;color:var(--ink)}
   .fit-settings-toggle:active{background:var(--teal-soft)}
   .fit-settings-toggle:focus-visible{outline:4px solid var(--teal-2);outline-offset:-4px;border-radius:12px}
@@ -2372,13 +2385,24 @@
   /* one-line fold summaries render their values as small chips
      on the right of the title (settings card, records cards,
      item-page 訓練設定 all share this). Each part is a string,
-     or [text, variant] with variant "warn" / "muted" / "wrap" */
+     or [text, variant] with variant "warn" / "muted" / "count"
+     (records count, never shrinks). Chips never wrap: a long
+     one ellipsises on the single line */
   function foldChipsHtml(parts){
     return parts.map(function(part){
       var text=Array.isArray(part)?part[0]:part;
       var cls=Array.isArray(part)&&part[1]?" "+part[1]:"";
       return '<span class="fold-chip'+cls+'">'+escapeHtml(text)+"</span>";
     }).join("");
+  }
+  /* latest-record chip, same construction on 我的紀錄 and
+     訓練紀錄: 最近 + item name + main value only. Parenthetical
+     detail （最深手肘約 75° / 未測滿…) stays in the expanded
+     list, so the chip fits the one line beside the count */
+  function latestChipText(name,value){
+    return ("最近 "+name+" "+value)
+      .replace(/（[^）]*）|\([^)]*\)/g,"")
+      .replace(/\s+/g," ").trim();
   }
   /* the one-line status summary, kept short enough to fit a phone
      row beside the title. Unset age wins in both modes and reads
@@ -11375,8 +11399,8 @@
     /* the folded one line: total count + latest record */
     var latest=records[0];
     $("recordsSummaryValue").innerHTML = latest
-      ? foldChipsHtml([records.length+"筆",
-          ["最近 "+latest.what+" "+latest.val,"wrap"]])
+      ? foldChipsHtml([[records.length+"筆","count"],
+          latestChipText(latest.what,latest.val)])
       : foldChipsHtml([["尚無紀錄","muted"]]);
     $("recordsToggle").classList.toggle("is-empty", !latest);
     $("rehabHistLabel").textContent="紀錄明細（"+records.length+" 筆）";
@@ -14961,10 +14985,10 @@
     /* the folded one line: total count + latest session */
     var latest=fitRecords[0];
     $("fitRecordsSummaryValue").innerHTML = latest
-      ? foldChipsHtml([fitRecords.length+"筆",
-          ["最近 "+latest.name+
-            (latest.setNo?" 第"+latest.setNo+"組"
-                          :" "+latest.sets.length+"組"),"wrap"]])
+      ? foldChipsHtml([[fitRecords.length+"筆","count"],
+          latestChipText(latest.name,
+            latest.setNo?"第"+latest.setNo+"組"
+                         :latest.sets.length+"組")])
       : foldChipsHtml([["尚無紀錄","muted"]]);
     $("fitRecordsToggle").classList.toggle("is-empty", !latest);
     $("fitHistLabel").textContent="紀錄明細（"+fitRecords.length+" 筆）";
