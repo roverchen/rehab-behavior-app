@@ -2043,8 +2043,8 @@
     teen:{label:"青少年",line:"體適能打底：肌力、爆發力與柔軟度，對照教育部體適能常模。"},
     young:{label:"年輕成人",line:"肌力與體能組：推、蹲、拉、跳，練出能用一輩子的本錢。"},
     prevent:{label:"中年預防",line:"提早存肌力與平衡，現在練的是十年後的行動力。"},
-    rehab:{label:"高齡復健",line:"安全練回來：扶持版、保守組數，穩穩進步。"},
-    plus:{label:"高齡復健（加強扶持）",line:"安全練回來：全程有人陪、扶穩再做，劑量再降一級。"}
+    rehab:{label:"高齡復健",line:"安全練回來：扶持版、慢慢來，穩穩進步。"},
+    plus:{label:"高齡復健（加強扶持）",line:"安全練回來：全程有人陪、扶穩再做，累了就休息。"}
   };
   var todayReady=false; /* renderToday exists only after PRACTICE loads */
   function trackForAge(ageLo){
@@ -9562,7 +9562,14 @@
   /* PHONE-ANALYZER-START */
   function createMotionAnalyzer(){
     var g=null, dynS=0, vertS=0, lastT=0, stillSince=null, stillExcursionSince=null, moveCand=null;
-    var stepCand=null, stepArmed=true, lastStepAt=-1e9, onsetArmed=true;
+    var stepCand=null, lastStepAt=-1e9, onsetArmed=true;
+    /* adaptive step detection: typPeak tracks the smoothed vertical
+       peak of recent counted steps, so thresholds scale with how
+       hard this walker's steps actually land in the pocket. A fixed
+       peak threshold sat right at soft walkers' smoothed peak and
+       dropped whole stretches (real-device undercount). */
+    var stepValley=0, typPeak=1.1, recentSteps=[];
+    function clampStep(v,lo,hi){ return Math.max(lo,Math.min(hi,v)); }
     return {
       feed:function(now,a,rot){
         var dt=lastT?Math.max(0.001,(now-lastT)/1000):0.016;
@@ -9577,7 +9584,7 @@
         var dyn=Math.hypot(lin.x,lin.y,lin.z);
         var vert=lin.x*up.x+lin.y*up.y+lin.z*up.z;
         dynS+=(1-Math.exp(-dt/0.07))*(dyn-dynS);
-        vertS+=(1-Math.exp(-dt/0.05))*(vert-vertS);
+        vertS+=(1-Math.exp(-dt/0.035))*(vert-vertS);
         var yawRate=null;
         if(rot && rot.alpha!=null && rot.beta!=null && rot.gamma!=null)
           yawRate=rot.beta*up.x+rot.gamma*up.y+rot.alpha*up.z;
@@ -9602,23 +9609,64 @@
         }
         if(dynS<0.35) onsetArmed=true;
         var stepAt=null;
-        if(stepArmed && !stepCand && vertS>0.7)
-          stepCand={peak:vertS,peakAt:now};
+        /* no counted step for a while: relax typPeak toward the soft
+           end so a walker whose steps got softer (or started soft)
+           is picked up again instead of staying under the threshold */
+        if(now-lastStepAt>2500)
+          typPeak+=(0.9-typPeak)*(1-Math.exp(-dt/2.5));
+        var countThresh=clampStep(0.5*typPeak,0.3,1.05);
+        var promThresh=clampStep(0.55*typPeak,0.32,1.0);
+        var riseThresh=clampStep(0.35*typPeak,0.26,0.75);
+        var dropThresh=clampStep(0.45*typPeak,0.3,0.95);
+        if(!stepCand){
+          if(vertS<stepValley) stepValley=vertS;
+          if(vertS>Math.max(0.24,stepValley+riseThresh))
+            stepCand={peak:vertS,peakAt:now,startAt:now,valley:stepValley};
+        }
         if(stepCand){
           if(vertS>stepCand.peak){ stepCand.peak=vertS; stepCand.peakAt=now; }
-          if(vertS<0.25 || vertS<stepCand.peak-0.9){
-            if(stepCand.peak>1.0 && stepCand.peakAt-lastStepAt>330){
+          if(vertS<stepCand.peak-dropThresh || vertS<0.12 ||
+             now-stepCand.startAt>900){
+            /* count one step per valley-to-peak excursion: prominence
+               over the preceding valley rejects the toe-off/ringing
+               second bump, the fast-rise cap rejects standing sway,
+               and the 260ms refractory (up to ~230 steps/min, above
+               shuttle-run cadence) dedups what is left */
+            if(stepCand.peak>countThresh &&
+               stepCand.peak-stepCand.valley>promThresh &&
+               stepCand.peakAt-stepCand.startAt<=450 &&
+               stepCand.peakAt-lastStepAt>260){
               stepAt=stepCand.peakAt; lastStepAt=stepAt;
+              typPeak=clampStep(typPeak+0.2*(stepCand.peak-typPeak),0.6,3.2);
+            }else if(stepCand.peak>0.3 &&
+               stepCand.peak-stepCand.valley>promThresh &&
+               stepCand.peakAt-stepCand.startAt<=450 &&
+               stepCand.peakAt-lastStepAt>260){
+              /* a fast, prominent peak just under the count threshold
+                 is most likely a soft step: pull typPeak toward it so
+                 the next ones count instead of staying locked out */
+              typPeak+=0.3*(clampStep(stepCand.peak,0.6,3.2)-typPeak);
             }
-            stepCand=null; stepArmed=false;
+            stepCand=null; stepValley=vertS;
           }
         }
-        if(!stepArmed && vertS<0.1) stepArmed=true;
         /* a counted step is movement even if its dyn excursion stayed
            under the stillness tolerance (soft steps): without this,
            the still clock could run through a weak-step return leg
            and end the test mid-walk */
         if(stepAt){ stillSince=null; stillExcursionSince=null; }
+        /* onset fallback: a very soft walker's dynS may never cross
+           the onset threshold, but counted steps are movement —
+           three within 3s start the clock at the first of them */
+        if(stepAt){
+          recentSteps.push(stepAt);
+          while(recentSteps.length&&stepAt-recentSteps[0]>3000)
+            recentSteps.shift();
+          if(onset==null&&onsetArmed&&recentSteps.length>=3){
+            onset=recentSteps[0]; onsetArmed=false;
+            stillSince=null; stillExcursionSince=null;
+          }
+        }
         return {dyn:dynS,vert:vertS,stillSince:stillSince,onset:onset,
                 stepAt:stepAt,yawRate:yawRate,gap:gap};
       }
@@ -11746,104 +11794,107 @@
      Picks from the weakest measured items against the same targets
      their result pages use, rotating daily by date (see
      pickPractice) and filling from the recommended list when there
-     is no record yet. Doses are conservative supported versions and labelled
-     general practice advice, not a personalised prescription. */
+     is no record yet. Dose text states what the item session itself
+     does (timed count / pocket walk / manual entry) with a track-
+     appropriate safety cue — never sets or minutes the session does
+     not run, or the row promises work clicking it will not do. */
   var PRACTICE={
-    chair:{dose:"扶椅面慢慢站起坐下 2 組 × 8 次，組間休息 1 分鐘"},
-    leg:{dose:"扶椅單腳站，每腳 3 次 × 10–20 秒，站不穩就放下"},
-    heelraise:{dose:"扶椅提踵 2 組 × 10 次，抬起停一下、慢慢放下"},
-    toeraise:{dose:"扶椅勾腳尖 2 組 × 10 次，腳跟貼地慢慢勾"},
-    sideleg:{dose:"扶椅側抬腿，每邊 2 組 × 8 次，身體保持直立"},
-    kneeext:{dose:"坐姿伸膝左右交替 2 組 × 12 次，慢慢伸直停一下"},
-    wallsquat:{dose:"扶牆微蹲 2 組 × 8 次，蹲一小段就好"},
-    weightshift:{dose:"扶椅重心左右轉移 2 組 × 30 秒，腳掌貼地"},
-    tandem:{dose:"扶椅前後腳站，每邊 3 次 × 10 秒"},
-    fourstage:{dose:"扶椅練目前站不滿的那一階，3 次 × 盡量站滿 10 秒"},
-    marching:{dose:"扶椅原地踏步 2 組 × 30 秒，節奏穩定"},
-    tug:{dose:"有人陪，起身走 3 公尺轉身回來坐下，慢慢做 3 趟"},
-    gaitspeed:{dose:"平路散步 10 分鐘，平常速度、能說話的強度"},
-    walking:{dose:"分段散步，每段 5 分鐘 × 2 段，穿防滑鞋"},
-    turning:{dose:"扶家具小碎步轉身，左右各 3 次，頭暈就停"},
-    carry:{dose:"雙手拿輕物品走 4 公尺 × 4 趟，走道先淨空"},
-    sidewalk:{dose:"扶檯面側走，左右各 30 秒 × 2 回合，腳不要交叉"},
-    backleg:{dose:"側身扶椅後抬腿，每邊 2 組 × 8 次，腰不要後仰"},
-    stepup:{dose:"有人陪、扶穩，低踏階交替踏上退下 2 組 × 8 次"},
-    band:{dose:"依治療師指示的阻力做 2 組 × 10 次，疼痛就停"},
-    tandemwalk:{dose:"扶牆腳跟接腳尖沿直線走 3 公尺 × 3 趟"},
-    obstacle:{dose:"有人陪、扶家具，跨過低障礙再跨回來 2 組 × 6 次"},
-    turnreach:{dose:"扶椅小碎步轉身伸手，左右各 3 次，頭暈就停"},
-    stairs:{dose:"有人陪、全程扶扶手，上下半層樓慢慢走 2 趟"},
-    transfer:{dose:"有人陪，床邊站起轉身坐椅子慢慢做 3 趟"},
-    mobility:{dose:"肩、髖、膝、踝左右各活動到不痛範圍停 5 秒"},
-    stretch:{dose:"小腿、大腿後側、胸肩各伸展停留 20 秒"},
-    walkplan:{dose:"分段散步累積到今天的步行目標分鐘數"},
-    longjump:{dose:"暖身後立定跳遠 5 次，落地膝蓋微彎，量最好一次"},
-    hop:{dose:"單腳跳左右各 2 組 × 15 秒，落地站穩再跳"},
-    agility:{dose:"側併步 3 組 × 30 秒，腳不要交叉"},
-    situp:{dose:"仰臥起坐 3 組 × 15 次，脖子不要拉"},
-    pushup:{dose:"伏地挺身 3 組 × 做到接近力竭，身體成一直線"},
-    sitreach:{dose:"坐姿體前彎停留 20 秒 × 3 次，拉到緊但不痛"},
-    deepsquat:{dose:"深蹲 3 組 × 12 次，蹲深站直、膝蓋朝腳尖"},
-    plank:{dose:"棒式 3 組 × 30–60 秒，腰不要塌"},
-    verticaljump:{dose:"垂直跳 3 組 × 5 次，落地膝蓋微彎緩衝"},
-    pullup:{dose:"引體向上 3 組 × 做到接近力竭，需要時用彈力帶輔助"},
-    shuttle:{dose:"10 公尺折返跑 4 趟 × 2 回合，轉身放慢踩穩"},
-    shouldermob:{dose:"左右手上舉、外展各慢慢做到不痛範圍停 5 秒 × 2 回合，不要硬扳"},
-    wallpush:{dose:"面牆伏地挺身 2 組 × 8–12 次，身體成一直線，肩膀痛就站近一點"},
-    curl:{dose:"手臂彎舉每邊 2 組 × 8–12 次（水瓶或空手），手肘貼身慢慢放下"},
-    trunkrot:{dose:"坐姿抱胸左右轉身各停 5 秒 × 3 回合，骨盆不動，腰痛就停"},
-    neckrot:{dose:"慢慢左右轉頭各停 5 秒 × 3 回合，不要繞圈，頭暈就停"},
-    grip:{dose:"握力球或擰毛巾每手 2 組 × 10 次，配合牆壁伏地挺身與彎舉練上肢"}
+    chair:{dose:"抱胸從椅子反覆站起坐下 30 秒，鏡頭計次；椅子靠牆放穩"},
+    leg:{dose:"扶椅單腳站計時一邊（最多 30 秒），腳落地就停；測完換另一隻腳"},
+    heelraise:{dose:"扶椅提踵 30 秒，腳跟抬起停一下、慢慢放下，鏡頭計次"},
+    toeraise:{dose:"扶椅勾腳尖 30 秒，腳跟貼地慢慢勾起放下，鏡頭計次"},
+    sideleg:{dose:"扶椅側抬腿先測一邊 30 秒，身體保持直立，鏡頭計次；測完換邊"},
+    kneeext:{dose:"坐姿伸膝左右交替 30 秒，慢慢伸直停一下，鏡頭計次"},
+    wallsquat:{dose:"扶牆微蹲 30 秒，蹲一小段再站直，鏡頭計次"},
+    weightshift:{dose:"扶椅重心左右轉移 30 秒，腳掌貼地，鏡頭計次"},
+    tandem:{dose:"扶椅前後腳站計時一邊（最多 30 秒），腳分開就停；測完換腳在前"},
+    fourstage:{dose:"扶椅依序站四種站姿，每階站滿 10 秒進下一階"},
+    marching:{dose:"扶椅原地踏步 30 秒，盡量多踏、節奏穩定，鏡頭計步"},
+    tug:{dose:"有人陪，手機放口袋：起身走 3 公尺、轉身回來坐下，計總秒數"},
+    gaitspeed:{dose:"手機放口袋，以平常速度走完量好的距離（預設 4 公尺），量步速"},
+    walking:{dose:"手機放口袋，平常速度走 1 分鐘（可來回走），量步數與步頻"},
+    turning:{dose:"手機放口袋，扶家具小碎步左右各轉一圈，量秒數步數，頭暈就停"},
+    carry:{dose:"手機放口袋，雙手拿輕物品走完量好的距離（預設 4 公尺），量步速"},
+    sidewalk:{dose:"手機放口袋，扶檯面左右各側走 30 秒，腳不要交叉，量步數"},
+    backleg:{dose:"側身扶椅後抬腿，左右各 30 秒，腰不要後仰，鏡頭計次"},
+    stepup:{dose:"有人陪、扶穩，低踏階交替踏上退下 30 秒，鏡頭計次"},
+    band:{dose:"選阻力與動作，依治療師指示做完後手動記錄組數與次數"},
+    tandemwalk:{dose:"手機放口袋，扶牆腳跟接腳尖沿直線走選定距離（3／4／5 公尺）"},
+    obstacle:{dose:"有人陪、扶家具，跨過低障礙再跨回來 30 秒，鏡頭計次"},
+    turnreach:{dose:"手機放口袋，扶椅左右各轉身伸手碰身後目標，量秒數步數"},
+    stairs:{dose:"有人陪、全程扶扶手，手機放口袋上下一層樓，量秒數步數"},
+    transfer:{dose:"有人陪，手機放口袋：床邊站起、轉身、坐到椅子，量總秒數"},
+    mobility:{dose:"聽語音依序活動肩、髖、膝、踝，左右各 8 秒，鏡頭量角度"},
+    stretch:{dose:"聽語音做小腿、大腿後側、胸肩三個伸展，各停留 20 秒"},
+    walkplan:{dose:"手動打卡今天散步的分鐘數，累積到每日步行目標"},
+    longjump:{dose:"暖身後立定跳遠，量最好一次的公分數手動填入，落地膝蓋微彎"},
+    hop:{dose:"左右腳各原地單腳跳 15 秒，鏡頭計次，落地站穩再跳"},
+    agility:{dose:"30 秒左右側併步移動，鏡頭計次，腳不要交叉"},
+    situp:{dose:"側身對鏡頭仰臥起坐 60 秒，鏡頭計次，脖子不要拉"},
+    pushup:{dose:"側身對鏡頭伏地挺身 60 秒（標準版或跪姿版），鏡頭計次"},
+    sitreach:{dose:"坐姿體前彎停 2 秒，量指尖超過腳尖的公分數手動填入"},
+    deepsquat:{dose:"深蹲 30 秒，蹲深站直、膝蓋朝腳尖，鏡頭計次"},
+    plank:{dose:"棒式撐住計時，身體成一直線，垮掉自動結束或手動停"},
+    verticaljump:{dose:"30 秒內原地向上跳多次，鏡頭估計上升幅度，落地膝蓋微彎"},
+    pullup:{dose:"60 秒引體向上鏡頭計次（或手動記錄輔助方式與次數）"},
+    shuttle:{dose:"手機放口袋，10 公尺折返跑 4 趟，量總秒數，轉身放慢踩穩"},
+    shouldermob:{dose:"左右手上舉、外展各停 8 秒，做到不痛範圍，鏡頭量角度"},
+    wallpush:{dose:"面牆伏地挺身 30 秒，身體成一直線，鏡頭計次"},
+    curl:{dose:"手臂彎舉左右各 30 秒（水瓶或空手），手肘貼身，鏡頭計次"},
+    trunkrot:{dose:"坐姿抱胸左右轉身各停 8 秒，骨盆不動，鏡頭量角度"},
+    neckrot:{dose:"慢慢左右轉頭各停 8 秒，不要繞圈，鏡頭量角度，頭暈就停"},
+    grip:{dose:"用握力器左右手各量一次，公斤數手動填入"}
   };
-  /* prevention doses: more sets, unsupported/single-leg challenges;
-     80+ doses: companion + one level lower (others via doseAdjust) */
+  /* prevention doses: same session, challenge cues (hands off the
+     chair, fuller effort); 80+ doses: companion + gentler cues.
+     Timing/counting is the item's own in every track. */
   var PRACTICE_PREVENT={
-    chair:"抱胸椅子起身 3 組 × 10–12 次，放慢坐下（約 3 秒），組間休息 1 分鐘",
-    leg:"單腳站不扶挑戰（椅子在旁隨時能扶），每腳 3 次 × 20–30 秒",
-    heelraise:"提踵 3 組 × 15 次；雙腳輕鬆後挑戰單腳版，每腳 2 組 × 8 次，扶牆保持平衡",
-    toeraise:"勾腳尖 3 組 × 15 次，腳跟貼地慢慢勾",
-    sideleg:"側抬腿，每邊 3 組 × 12 次，身體保持直立",
-    kneeext:"坐姿伸膝左右交替 3 組 × 左右各 10 次，伸直停一下",
-    wallsquat:"靠牆深蹲 3 組 × 12 次，蹲深一點、膝蓋朝腳尖",
-    weightshift:"重心左右轉移 3 組 × 30 秒，站穩後挑戰手離開椅子",
-    tandem:"前後腳站不扶挑戰，每邊 3 次 × 20–30 秒，椅子在旁",
-    fourstage:"四階段平衡挑戰手離開椅子，每階站滿 10 秒",
-    marching:"原地高抬腿踏步 3 組 × 45 秒，節奏穩定",
-    tug:"起身走 3 公尺轉身回來坐下 5 趟，動作俐落、不求快",
-    gaitspeed:"快走 20 分鐘，能說話但微喘的強度",
-    walking:"連續快走 15 分鐘，步頻拉高一點",
-    turning:"原地小碎步轉圈，左右各 5 次，頭暈就停",
-    carry:"雙手拿中等重量物品走 4 公尺 × 6 趟，走道先淨空",
-    sidewalk:"側走左右各 30 秒 × 3 回合，步幅加大、腳不要交叉",
-    backleg:"後抬腿，每邊 3 組 × 12 次，腰不要後仰",
-    stepup:"有人陪、扶穩，踏階交替踏上退下 3 組 × 12 次，不跳",
-    band:"彈力帶 3 組 × 12 次，最後幾下吃力但動作不變形，疼痛就停",
-    tandemwalk:"腳跟接腳尖沿直線走 3 公尺 × 5 趟，慢慢減少扶持",
-    obstacle:"有人陪、扶家具，跨過低障礙再跨回來 3 組 × 8 次",
-    turnreach:"轉身伸手，左右各 5 次，小碎步、頭暈就停",
-    stairs:"有人陪、全程扶扶手，上下一層樓 3 趟",
-    transfer:"有人陪，床邊站起轉身坐椅子 5 趟，站穩再轉身",
-    mobility:"肩、髖、膝、踝左右各活動到不痛範圍停 10 秒",
-    stretch:"小腿、大腿後側、胸肩各伸展停留 30 秒",
-    walkplan:"快走累積到今天的步行目標分鐘數",
-    shouldermob:"左右手上舉、外展各停 10 秒 × 3 回合，做到不痛範圍，不要聳肩代償",
-    wallpush:"面牆伏地挺身 3 組 × 12–15 次，腳站遠一點加重，身體成一直線",
-    curl:"手臂彎舉每邊 3 組 × 12 次，重量選最後幾下吃力但動作不變形",
-    trunkrot:"坐姿抱胸左右轉身各停 10 秒 × 3 回合，骨盆不動，腰痛就停",
-    neckrot:"慢慢左右轉頭各停 10 秒 × 3 回合，不要繞圈，頭暈就停",
-    grip:"握力練習每手 3 組 × 10 次，配合彎舉與牆壁伏地挺身；每 4 週量一次握力"
+    chair:"抱胸椅子起身 30 秒盡量多做，放慢坐下，鏡頭計次",
+    leg:"單腳站計時一邊（最多 30 秒），椅子在旁，站穩挑戰手離開椅子；測完換腳",
+    heelraise:"提踵 30 秒盡量多做，抬起停一下慢慢放下，扶牆保持平衡",
+    toeraise:"勾腳尖 30 秒盡量多做，腳跟貼地慢慢勾",
+    sideleg:"側抬腿先測一邊 30 秒，身體保持直立，鏡頭計次；測完換邊",
+    kneeext:"坐姿伸膝左右交替 30 秒，伸直停一下，鏡頭計次",
+    wallsquat:"扶牆微蹲 30 秒，蹲深一點、膝蓋朝腳尖，鏡頭計次",
+    weightshift:"重心左右轉移 30 秒，站穩後挑戰手離開椅子，鏡頭計次",
+    tandem:"前後腳站計時一邊（最多 30 秒），椅子在旁，挑戰手離開椅子；測完換腳在前",
+    fourstage:"四階段平衡依序各站滿 10 秒，挑戰手離開椅子",
+    marching:"原地高抬腿踏步 30 秒，盡量多踏、節奏穩定，鏡頭計步",
+    tug:"手機放口袋：起身走 3 公尺轉身回來坐下，動作俐落、不求快",
+    gaitspeed:"手機放口袋，以平常速度走完量好的距離（預設 4 公尺），量步速",
+    walking:"手機放口袋，平常速度走 1 分鐘（可來回走），量步數與步頻",
+    turning:"手機放口袋，小碎步左右各轉一圈，量秒數步數，頭暈就停",
+    carry:"手機放口袋，雙手拿中等重量物品走完量好的距離（預設 4 公尺）",
+    sidewalk:"手機放口袋，扶檯面左右各側走 30 秒，步幅加大、腳不要交叉",
+    backleg:"後抬腿左右各 30 秒，腰不要後仰，鏡頭計次",
+    stepup:"有人陪、扶穩，踏階交替踏上退下 30 秒，不跳，鏡頭計次",
+    band:"選阻力與動作，做完手動記錄組數與次數；最後幾下吃力但動作不變形，疼痛就停",
+    tandemwalk:"手機放口袋，腳跟接腳尖沿直線走選定距離（3／4／5 公尺），慢慢減少扶持",
+    obstacle:"有人陪、扶家具，跨過低障礙再跨回來 30 秒，鏡頭計次",
+    turnreach:"手機放口袋，左右各轉身伸手碰身後目標，小碎步、頭暈就停",
+    stairs:"有人陪、全程扶扶手，手機放口袋上下一層樓，量秒數步數",
+    transfer:"有人陪，手機放口袋：床邊站起、轉身、坐到椅子，站穩再轉身",
+    mobility:"聽語音依序活動肩、髖、膝、踝，左右各 8 秒，做到不痛範圍",
+    stretch:"聽語音做小腿、大腿後側、胸肩三個伸展，各停留 20 秒，拉到緊但不痛",
+    walkplan:"手動打卡今天走的分鐘數，累積到每日步行目標",
+    shouldermob:"左右手上舉、外展各停 8 秒，做到不痛範圍，不要聳肩代償",
+    wallpush:"面牆伏地挺身 30 秒，腳站遠一點加重，身體成一直線，鏡頭計次",
+    curl:"手臂彎舉左右各 30 秒，重量選最後幾下吃力但動作不變形，鏡頭計次",
+    trunkrot:"坐姿抱胸左右轉身各停 8 秒，骨盆不動，腰痛就停",
+    neckrot:"慢慢左右轉頭各停 8 秒，不要繞圈，頭暈就停",
+    grip:"用握力器左右手各量一次，公斤數手動填入；每 4 週量一次看趨勢"
   };
   var PRACTICE_PLUS={
-    chair:"有人陪、扶椅面慢慢站起坐下 1–2 組 × 6–8 次，組間休息",
-    leg:"有人陪、扶椅單腳站，每腳 2–3 次 × 8–15 秒，站不穩就放下",
-    heelraise:"有人陪、扶椅提踵 1–2 組 × 8 次，抬起停一下、慢慢放下",
-    gaitspeed:"有人陪，平路散步 5–10 分鐘，平常速度、能說話的強度",
-    walking:"有人陪，分段散步，每段 3–5 分鐘，穿防滑鞋",
-    shouldermob:"有人陪，左右手上舉、外展各慢慢做到不痛範圍停 5 秒 × 1–2 回合",
-    wallpush:"有人陪，面牆伏地挺身 1–2 組 × 6–8 次，站近一點，身體成一直線",
-    curl:"有人陪，手臂彎舉每邊 1–2 組 × 6–8 次（空手或輕水瓶），手肘貼身",
-    trunkrot:"有人陪，坐姿抱胸左右轉身各停 5 秒 × 2 回合，腰痛就停",
-    neckrot:"有人陪，慢慢左右轉頭各停 5 秒 × 2 回合，頭暈就停"
+    chair:"有人陪，抱胸從椅子慢慢站起坐下 30 秒，椅子靠牆放穩",
+    leg:"有人陪、扶椅單腳站計時一邊（最多 30 秒），站不穩就放下；測完換腳",
+    heelraise:"有人陪、扶椅提踵 30 秒，抬起停一下、慢慢放下",
+    gaitspeed:"有人陪，手機放口袋以平常速度走完量好的距離（預設 4 公尺）",
+    walking:"有人陪，手機放口袋平常速度走 1 分鐘（可來回走），穿防滑鞋",
+    shouldermob:"有人陪，左右手上舉、外展各停 8 秒，做到不痛範圍",
+    wallpush:"有人陪，面牆伏地挺身 30 秒，站近一點，身體成一直線",
+    curl:"有人陪，手臂彎舉左右各 30 秒（空手或輕水瓶），手肘貼身",
+    trunkrot:"有人陪，坐姿抱胸左右轉身各停 8 秒，腰痛就停",
+    neckrot:"有人陪，慢慢左右轉頭各停 8 秒，頭暈就停"
   };
   function practiceDose(id){
     var t=doseTier();
@@ -11851,7 +11902,8 @@
     if(t==="prevent"&&PRACTICE_PREVENT[id]) return PRACTICE_PREVENT[id];
     if(t==="plus"){
       if(PRACTICE_PLUS[id]) return PRACTICE_PLUS[id];
-      return "有人陪、扶穩，"+doseAdjust(PRACTICE[id].dose);
+      var base=doseAdjust(PRACTICE[id].dose);
+      return base.indexOf("有人陪")===0?base:"有人陪、扶穩，"+base;
     }
     return PRACTICE[id].dose;
   }
@@ -12109,7 +12161,7 @@
           ? "過去一年有跌倒過，建議就醫諮詢找原因。":"");
     }else if(currentTrack()==="plus"){
       warn.hidden=false; warn.className="today-warn";
-      warn.textContent="80 歲以上加強扶持：練習請有人陪、全程扶穩，劑量已降一級，累了就休息。";
+      warn.textContent="80 歲以上加強扶持：練習請有人陪、全程扶穩，累了就休息。";
     }else if(currentTrack()==="child"){
       warn.hidden=false; warn.className="today-warn";
       warn.textContent="兒童練習請家長全程陪同，地面淨空防滑；孩子說痛、頭暈或不舒服就停下休息。";
