@@ -11791,11 +11791,12 @@
   $("btnScreenDone").addEventListener("click",closeScreening);
 
   /* ---------- daily practice loop (assess -> practice -> retest) ----------
-     Picks from the weakest measured items against the same targets
-     their result pages use, rotating daily by date (see
-     pickPractice) and filling from the recommended list when there
-     is no record yet. Dose text states what the item session itself
-     does (timed count / pocket walk / manual entry) with a track-
+     Keeps at most one weak item (below the same target its
+     result page uses) and rotates the other slots through the
+     recommended + part of the other visible items, by date
+     (see pickPractice / daily rotation). Dose text states what
+     the item session itself does (timed count / pocket walk /
+     manual entry) with a track-
      appropriate safety cue — never sets or minutes the session does
      not run, or the row promises work clicking it will not do. */
   var PRACTICE={
@@ -11975,19 +11976,29 @@
            String(d.getDate()).padStart(2,"0");
   }
   /* ---------- daily rotation (今日練習 / 今日訓練) ----------
-     Picks are seeded by the calendar date: the same day always
-     yields the same combination (reload-stable; recording today
-     never reshuffles today's list — renderToday pins the day's
-     picks for the session), while the next day rotates.
-     Weakness (rehab) / least-trained muscle (fitness)
-     still decides the pool — the seed only shuffles near-ties, so
-     a clearly weaker item or a clearly neglected muscle stays
-     first. Items done yesterday (by measurement record, never
-     by legacy check-in state) are skipped unless the pool is
-     too small to fill three slots without them; items done
-     2–6 days ago are deprioritised, and an exact combination
-     already done within the week swaps one pick out, so a
-     week's combinations do not repeat. */
+     Picks are seeded by the calendar date and computed only
+     from records before today starts: the same day always
+     yields the same combination, even after recording today
+     and reloading (renderToday also pins the day's picks for
+     the session), while the next day rotates.
+     Repetition control, both modes: items done in the last
+     3 days are excluded, relaxing oldest-first (3 days ago,
+     then 2, then yesterday) only when the pool cannot fill
+     three slots without them; an exact combination already
+     done within the last 6 days swaps one pick out, so a
+     week's combinations do not repeat.
+     Rehab: at most one weak item (below its target) is kept,
+     and the same weak item is never kept more than 2 days in
+     a row — the weak slot cycles by date through the weakest
+     items (weakest two days, then the next weak items; a
+     lone weak item rests every third day), so it rotates
+     even when yesterday's practice was not done. The other
+     slots rotate through the whole
+     candidate pool — recommended items plus part of the
+     other visible items within the safety track (unmeasured
+     high-risk / therapist-directed band / advanced items for
+     the older tracks never fill in) — instead of only the
+     measured items, which used to cycle the same few. */
   function dayNumber(d){
     d=d||new Date();
     return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),
@@ -12001,78 +12012,146 @@
     h^=h>>>13; h=Math.imul(h,3266489917); h^=h>>>16;
     return (h>>>0)/4294967296;
   }
-  /* rehab items done yesterday / 2–6 days ago (recent maps id to
-     days ago, most recent wins), from measurement records only —
-     legacy practice check-ins no longer steer the rotation */
-  function practiceDoneSets(forDate){
-    var yesterday={}, recent={}, seed=dayNumber(forDate);
+  /* local midnight at the start of the calendar day a seed
+     names; picks for that day only see records before it */
+  function seedDayStart(seed){
+    var d=new Date(seed*864e5);
+    return new Date(d.getUTCFullYear(),d.getUTCMonth(),
+      d.getUTCDate()).getTime();
+  }
+  /* id -> days ago of its most recent record before the day
+     starts (measurement records only, never legacy check-ins) */
+  function doneDiffMap(seed){
+    var before=seedDayStart(seed), diff={};
     records.forEach(function(r){
-      if(!r.ts||!r.itemId) return;
-      var diff=seed-dayNumber(new Date(r.ts));
-      if(diff===1) yesterday[r.itemId]=1;
-      else if(diff>=2&&diff<=6&&
-              (recent[r.itemId]==null||diff<recent[r.itemId]))
-        recent[r.itemId]=diff;
+      if(!r.ts||!r.itemId||r.ts>=before) return;
+      var n=seed-dayNumber(new Date(r.ts));
+      if(n>=1&&(diff[r.itemId]==null||n<diff[r.itemId]))
+        diff[r.itemId]=n;
     });
-    return {yesterday:yesterday,recent:recent};
+    return diff;
+  }
+  function latestComparableBefore(itemId,before){
+    for(var i=0;i<records.length;i++){
+      var r=records[i];
+      if(r.comparable&&r.itemId===itemId&&r.ts&&r.ts<before) return r;
+    }
+    return null;
+  }
+  /* explosive / advanced items never fill 今日練習 unmeasured
+     on the older tracks (they stay in the catalog as 其他）;
+     push-up / sit-up join them on the rehab-age tracks */
+  var PRACTICE_ADVANCED=["pullup","shuttle","verticaljump",
+    "longjump","hop","agility"];
+  function practiceFillerBlocked(id,measured){
+    if(measured) return false;
+    if(id==="band"||HIGH_RISK.indexOf(id)>=0) return true;
+    var trk=visTrack();
+    if(trk==="prevent"||trk==="rehab"||trk==="plus"||trk==="unset"){
+      if(PRACTICE_ADVANCED.indexOf(id)>=0) return true;
+      if(trk!=="prevent"&&(id==="pushup"||id==="situp")) return true;
+    }
+    return false;
+  }
+  /* below-target measured items for a day, weakest first,
+     excluding anything done in the last 3 days. Order is by
+     ratio alone (no daily jitter) so the weak-slot cycle
+     below stays predictable while records are unchanged. */
+  function weakCandidates(seed){
+    var before=seedDayStart(seed), diff=doneDiffMap(seed), out=[];
+    Object.keys(PRACTICE).forEach(function(id){
+      if(itemVis(id)==="hidden") return;
+      if(diff[id]!=null&&diff[id]<=3) return;
+      var r=latestComparableBefore(id,before);
+      if(!r) return;
+      var ratio=practiceRatio(id,r.num);
+      if(ratio<1) out.push({id:id,ratio:ratio});
+    });
+    out.sort(function(a,b){
+      return a.ratio-b.ratio||(a.id<b.id?-1:1); });
+    return out;
+  }
+  /* the one weak item kept for a day, or null: a date cycle
+     through the weakest items — weakest two days, then the
+     next weak item(s) — so no weak item is kept more than
+     2 days in a row even if it was not done; a lone weak
+     item rests every third day instead. Doing the weak item
+     also excludes it for 3 days, letting the next one up. */
+  function weakPickForDay(seed,cands){
+    if(!cands.length) return null;
+    if(cands.length===1)
+      return ((seed%3)+3)%3===2?null:cands[0].id;
+    var pattern=cands.length===2?[0,0,1,1]:[0,0,1,2];
+    return cands[pattern[((seed%4)+4)%4]].id;
   }
   function pickPractice(forDate){
     forDate=forDate||new Date();
-    var seed=dayNumber(forDate), done=practiceDoneSets(forDate);
-    var scored=[], scoredIds={};
+    var seed=dayNumber(forDate), before=seedDayStart(seed);
+    var diff=doneDiffMap(seed);
+    var weakSorted=weakCandidates(seed);
+    var weakId=weakPickForDay(seed,weakSorted);
+    var weakIds={};
+    weakSorted.forEach(function(x){ weakIds[x.id]=1; });
+    /* general pool: recommended + part of the other visible
+       items, measured-ok and unmeasured mixed; recommended
+       and not-yet-measured items are favoured, the seeded key
+       reshuffles the order daily. Below-target items stay out
+       (the weak slot is the only weak item kept) and blocked
+       unmeasured items wait in the relaxation pool. */
+    var general=[], relaxPool=[];
     Object.keys(PRACTICE).forEach(function(id){
-      if(itemVis(id)==="hidden") return;
-      var r=latestComparable(id);
-      if(!r) return;
-      var ratio=practiceRatio(id,r.num);
-      scoredIds[id]=1;
-      scored.push({id:id,ratio:ratio,rec:r,
-        /* ±0.15 of seeded jitter: near-equal weakness rotates
-           daily, a clearly weaker item keeps its place; done
-           2–6 days ago rests with a decaying penalty */
-        eff:ratio+(dayUnit(seed,"rehab:"+id)-0.5)*0.3+
-            ([0,0,0.4,0.3,0.2,0.12,0.06][done.recent[id]]||0)});
+      var vis=itemVis(id);
+      if(vis==="hidden"||id===weakId||weakIds[id]) return;
+      var r=latestComparableBefore(id,before);
+      var cand={id:id,diff:diff[id],
+        key:dayUnit(seed,"pool:"+id)+(vis==="other"?0.35:0)+
+            (r?0.12:0)};
+      if(practiceFillerBlocked(id,!!r)) relaxPool.push(cand);
+      else general.push(cand);
     });
-    scored.sort(function(a,b){
-      return a.eff-b.eff||(a.id<b.id?-1:1); });
-    /* fillers rotate through the age-appropriate recommended
-       list instead of a fixed starter three; high-risk items
-       and the therapist-directed band never fill in unmeasured */
-    var fill=VIS[visTrack()].rec.filter(function(id){
-      return PRACTICE[id]&&!scoredIds[id]&&id!=="band"&&
-             HIGH_RISK.indexOf(id)<0;
-    }).map(function(id){
-      return {id:id,key:dayUnit(seed,"starter:"+id)+
-              (done.recent[id]?0.6:0)};
-    }).sort(function(a,b){
+    general.sort(function(a,b){
       return a.key-b.key||(a.id<b.id?-1:1); });
-    var ordered=[], queued={};
-    function queue(list,skipYesterday,make){
-      list.forEach(function(x){
-        if(queued[x.id]) return;
-        if(skipYesterday&&done.yesterday[x.id]) return;
-        queued[x.id]=1; ordered.push(make(x));
+    relaxPool.sort(function(a,b){
+      return a.key-b.key||(a.id<b.id?-1:1); });
+    var picks=[], picked={};
+    function add(id){ picked[id]=1; picks.push({id:id}); }
+    if(weakId) add(weakId);
+    /* fill from a candidate list, excluding the last 3 days
+       first and relaxing oldest-first only while slots remain */
+    function fillFrom(list){
+      [3,2,1,0].forEach(function(tier){
+        list.forEach(function(c){
+          if(picks.length<3&&!picked[c.id]&&
+             (c.diff==null||c.diff>tier)) add(c.id);
+        });
       });
     }
-    function scoredPick(x){ return {id:x.id}; }
-    function fillPick(x){ return {id:x.id}; }
-    /* weakest first, then rotating fillers — both skipping
-       yesterday's items; only relax that skip when the pool
-       cannot fill three slots without them */
-    queue(scored,true,scoredPick);
-    queue(fill,true,fillPick);
-    queue(scored,false,scoredPick);
-    queue(fill,false,fillPick);
-    var picks=ordered.slice(0,3);
-    /* if that exact combination was already done 2–6 days ago
-       (all three have a record on the same past day), swap the
-       last pick for the next candidate so the week does not
-       repeat a combination */
+    fillFrom(general);
+    if(picks.length<3)
+      fillFrom(weakSorted.map(function(x){
+        return {id:x.id,diff:diff[x.id]}; }));
+    if(picks.length<3) fillFrom(relaxPool);
+    if(picks.length<3){
+      /* last resort (pool smaller than three): oldest-done
+         visible items first, whatever they are */
+      var rest=Object.keys(PRACTICE).filter(function(id){
+        return itemVis(id)!=="hidden"&&!picked[id];
+      }).map(function(id){
+        return {id:id,diff:diff[id]==null?99:diff[id]}; })
+      .sort(function(a,b){ return b.diff-a.diff; });
+      rest.forEach(function(c){
+        if(picks.length<3) add(c.id); });
+    }
+    /* if that exact combination was already done on one day
+       in the last 6 days, swap one pick for the next
+       candidate so the week does not repeat a combination;
+       swaps prefer candidates outside the 3-day exclusion
+       and never add a second weak item while one is kept */
     var pastDays=[];
-    for(var n=2;n<=6;n++){
+    for(var n=1;n<=6;n++){
       var daySet={};
       records.forEach(function(r){
-        if(r.ts&&r.itemId&&PRACTICE[r.itemId]&&
+        if(r.ts&&r.itemId&&PRACTICE[r.itemId]&&r.ts<before&&
            seed-dayNumber(new Date(r.ts))===n) daySet[r.itemId]=1;
       });
       if(Object.keys(daySet).length>=3) pastDays.push(daySet);
@@ -12083,13 +12162,23 @@
       });
     }
     if(picks.length===3&&isPast(picks)){
-      var swapped=false;
-      for(var pass=0;pass<2&&!swapped;pass++)
-        for(var i=3;i<ordered.length;i++){
-          if(pass===0&&done.yesterday[ordered[i].id]) continue;
-          var trial=picks.slice(0,2).concat(ordered[i]);
-          if(!isPast(trial)){ picks=trial; swapped=true; break; }
+      var trials=[];
+      general.concat(weakSorted.map(function(x){
+        return {id:x.id,diff:diff[x.id],key:1}; })
+      ).forEach(function(c){
+        if(picked[c.id]) return;
+        for(var pos=2;pos>=0;pos--){
+          var trial=picks.slice();
+          trial[pos]={id:c.id};
+          trials.push({trial:trial,score:
+            (c.diff!=null&&c.diff<=3?(4-c.diff)*100:0)+
+            (weakIds[c.id]&&weakId?50:0)+
+            (pos===0&&weakId?20:0)+c.key});
         }
+      });
+      trials.sort(function(a,b){ return a.score-b.score; });
+      for(var ti=0;ti<trials.length;ti++)
+        if(!isPast(trials[ti].trial)){ picks=trials[ti].trial; break; }
     }
     return picks;
   }
@@ -13770,10 +13859,10 @@
     var dow=(d.getDay()+6)%7;
     return new Date(d.getFullYear(),d.getMonth(),d.getDate()-dow);
   }
-  function fitAggregate(fromTs,toTs){
+  function fitAggregate(fromTs,toTs,source){
     var days={},sets=0,volume=0,reps=0,
       muscle={"腿":0,"推":0,"拉":0,"核心":0,"髖":0};
-    fitRecords.forEach(function(r){
+    (source||fitRecords).forEach(function(r){
       if(r.ts<fromTs||r.ts>=toTs) return;
       days[todayKey(new Date(r.ts))]=1;
       sets+=r.sets.length;
@@ -14067,10 +14156,11 @@
      exercise each from three muscle groups
      trained least this week, date-seeded so near-tied muscles and
      same-muscle exercises rotate daily instead of repeating the
-     same combination (see daily rotation above). Yesterday's
-     exercises are skipped, relaxing only when a muscle has no
-     other candidate. Difficulty follows the age track: no
-     進階 for 兒童/青少年/65+/未設定， at most one for adults.
+     same combination (see daily rotation above). Exercises
+     done in the last 3 days are skipped, relaxing oldest-first
+     only when the pool cannot fill three slots. Difficulty
+     follows the age track: no 進階 for 兒童/青少年/65+/未設定，
+     at most one for adults.
      Tapping anywhere on a row prepares set 1
      from the saved defaults and opens the item page, where the
      訓練設定 line edits them (camera sets wait there for the
@@ -14085,44 +14175,46 @@
     var maxAdv=fitTodayMaxAdvanced();
     var visible=fitVisibleEx().filter(function(ex){
       return maxAdv>0||ex.level<3; });
-    var seed=dayNumber(forDate);
+    var seed=dayNumber(forDate), before=seedDayStart(seed);
+    /* picks see only records before today starts, so recording
+       a set today (doneIds) never reshuffles today's list on
+       reload; the row badge still shows today's sets */
+    var past=fitRecords.filter(function(r){ return r.ts<before; });
     var monday=fitWeekStart(forDate).getTime();
-    var week=fitAggregate(monday,monday+7*864e5);
-    var yesterday={}, recent={}, yesterdayMuscle={}, recentMuscle={};
-    fitRecords.forEach(function(r){
-      var diff=seed-dayNumber(new Date(r.ts));
-      if(diff===1){ yesterday[r.exId]=1; yesterdayMuscle[r.muscle]=1; }
-      else if(diff>=2&&diff<=6){
-        if(recent[r.exId]==null||diff<recent[r.exId]) recent[r.exId]=diff;
-        if(recentMuscle[r.muscle]==null||diff<recentMuscle[r.muscle])
-          recentMuscle[r.muscle]=diff;
-      }
+    var week=fitAggregate(monday,before,past);
+    var diff={}, muscleDiff={};
+    past.forEach(function(r){
+      var n=seed-dayNumber(new Date(r.ts));
+      if(n<1) return;
+      if(diff[r.exId]==null||n<diff[r.exId]) diff[r.exId]=n;
+      if(muscleDiff[r.muscle]==null||n<muscleDiff[r.muscle])
+        muscleDiff[r.muscle]=n;
     });
     /* least-trained first; ±0.8 sets of seeded jitter rotates
        tied / near-tied muscles daily, a muscle trained several
-       sets more stays out, and yesterday's muscles rest a day
-       when the week boundary would otherwise reset them */
+       sets more stays out, and muscles trained in the last
+       3 days rest behind fresher ones (this also carries
+       rotation over the Monday week reset) */
+    var musclePenalty=[0,1.2,0.7,0.35,0.18,0.09,0.04];
     var muscles=["腿","推","拉","核心","髖"].filter(function(m){
       return visible.some(function(ex){ return ex.muscle===m; });
     }).map(function(m){
       return {m:m,eff:week.muscle[m]+
         (dayUnit(seed,"muscle:"+m)-0.5)*1.6+
-        (yesterdayMuscle[m]?0.7:0)+
-        ([0,0,0.45,0.25,0.12,0,0][recentMuscle[m]]||0)};
+        (musclePenalty[muscleDiff[m]]||0)};
     }).sort(function(a,b){
       return a.eff-b.eff||(a.m<b.m?-1:1);
     }).map(function(x){ return x.m; });
     var exs=[], picked={}, usedMuscle={};
-    function pickFrom(m,skipYesterday,skipToday,allowReuse){
+    function pickFrom(m,tier,allowReuse){
       if(usedMuscle[m]&&!allowReuse) return false;
       var cands=visible.filter(function(ex){
         return ex.muscle===m&&!picked[ex.id]&&
           !(ex.level>=3&&fitAdvancedCount(exs)>=maxAdv)&&
-          !(skipYesterday&&yesterday[ex.id])&&
-          !(skipToday&&doneIds.indexOf(ex.id)>=0);
+          (diff[ex.id]==null||diff[ex.id]>tier);
       }).map(function(ex){
         return {ex:ex,key:dayUnit(seed,"fit:"+ex.id)*1.4+
-                ([0,0,0.6,0.45,0.3,0.18,0.09][recent[ex.id]]||0)};
+                ([0,0,0,0,0.18,0.09,0.04][diff[ex.id]]||0)};
       }).sort(function(a,b){
         return a.key-b.key||(a.ex.id<b.ex.id?-1:1); });
       if(!cands.length) return false;
@@ -14130,41 +14222,38 @@
       exs.push(cands[0].ex);
       return true;
     }
-    /* walk muscles in priority order, skipping any whose only
-       candidates were done yesterday / today; relax those skips
+    /* walk muscles in priority order excluding exercises done
+       in the last 3 days; relax that exclusion oldest-first
        (then muscle diversity) only when fewer than three
-       exercises could be filled */
-    muscles.forEach(function(m){
-      if(exs.length<3) pickFrom(m,true,true,false);
+       exercises could be filled — small pools (one exercise
+       per muscle on the older / child tracks) rotate muscles
+       instead of repeating the same exercise */
+    [3,2,1,0].forEach(function(tier){
+      muscles.forEach(function(m){
+        if(exs.length<3) pickFrom(m,tier,false);
+      });
     });
     muscles.forEach(function(m){
-      if(exs.length<3) pickFrom(m,false,true,false);
-    });
-    muscles.forEach(function(m){
-      if(exs.length<3) pickFrom(m,false,false,false);
-    });
-    muscles.forEach(function(m){
-      if(exs.length<3) pickFrom(m,false,false,true);
+      if(exs.length<3) pickFrom(m,0,true);
     });
     exs=exs.slice(0,3);
-    /* same anti-repeat swap as rehab: an exact combination done
-       2–6 days ago trades one exercise for the next best
-       alternative, keeping yesterday avoidance and muscle
-       diversity ahead of the swap */
+    /* same anti-repeat swap as rehab: an exact combination
+       done on one day in the last 6 days trades one exercise
+       for the next best alternative, keeping the 3-day
+       exclusion and muscle diversity ahead of the swap */
     var byDay={};
-    fitRecords.forEach(function(r){
-      var diff=seed-dayNumber(new Date(r.ts));
-      if(diff>=2&&diff<=6){
-        var k=seed-diff;
-        byDay[k]=byDay[k]||{}; byDay[k][r.exId]=1;
+    past.forEach(function(r){
+      var n=seed-dayNumber(new Date(r.ts));
+      if(n>=1&&n<=6){
+        byDay[n]=byDay[n]||{}; byDay[n][r.exId]=1;
       }
     });
-    var pastFit=Object.keys(byDay).map(function(k){
-      return Object.keys(byDay[k]).sort().join(","); })
-      .filter(function(c){ return c.split(",").length===3; });
+    var pastDays=Object.keys(byDay).map(function(k){ return byDay[k]; })
+      .filter(function(set){ return Object.keys(set).length>=3; });
     function fitIsPast(list){
-      return pastFit.indexOf(list.map(function(e){
-        return e.id; }).sort().join(","))>=0;
+      return pastDays.some(function(set){
+        return list.every(function(e){ return set[e.id]; });
+      });
     }
     if(exs.length===3&&fitIsPast(exs)){
       var trials=[];
@@ -14174,7 +14263,8 @@
           var trial=exs.slice(); trial[pos]=ex;
           var mus={}; trial.forEach(function(e){ mus[e.muscle]=1; });
           trials.push({trial:trial,score:
-            (yesterday[ex.id]||doneIds.indexOf(ex.id)>=0?100:0)+
+            (diff[ex.id]!=null&&diff[ex.id]<=3
+              ?(4-diff[ex.id])*100:0)+
             (Object.keys(mus).length<3?50:0)+
             (ex.muscle!==exs[pos].muscle?10:0)+
             dayUnit(seed,"fit:"+ex.id)});
