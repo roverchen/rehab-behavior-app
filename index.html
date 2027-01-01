@@ -1440,7 +1440,10 @@
             <ol class="howto" id="howtoDeadbug" hidden><li>側身對鏡頭躺下，雙手朝天、雙腳抬起膝蓋彎曲，左右交替把一腳慢慢伸直放下再收回，腰貼地不要拱起。</li></ol>
             <ol class="howto" id="howtoLegraise" hidden><li>側身對鏡頭躺下，雙手放身側，雙腳伸直慢慢抬起再慢慢放下不落地；腰痛就縮小幅度或改死蟲式。</li></ol>
             <ol class="howto" id="howtoRussian" hidden><li>坐地面對鏡頭，膝蓋彎曲、身體微後傾，左右交替轉身；腰椎不舒服就停，轉幅小一點、不要甩。</li></ol>
-            <ol class="howto" id="howtoClimber" hidden><li>側身對鏡頭手撐地成棒式，左右膝交替往胸口收；腰不要塌，肩膀或手腕痛就停。</li></ol>
+            <ol class="howto" id="howtoClimber" hidden><li>側身對鏡頭手撐地成棒式，先做慢速踏步版：左右膝慢慢交替往胸口帶、腳輕輕放回，不要跳；腰不要塌，肩膀或手腕痛、喘到說不出話就停下休息。</li></ol>
+            <ol class="howto" id="howtoInclinepush" hidden><li>找穩固不滑的桌子或檯面（先推推看不會動），側身對鏡頭，雙手撐在桌緣、腳往後退，身體成一直線斜撐。</li><li>手肘慢慢彎曲、胸口靠近桌緣，再推直手臂，鏡頭計次；腳站越遠越難，肩膀或手腕痛就站近一點或停下。</li></ol>
+            <ol class="howto" id="howtoBirddog" hidden><li>側身對鏡頭四足跪姿：雙手在肩膀正下方、膝蓋在髖部正下方，背打平、看地面。</li><li>左右交替把一腳慢慢往後伸直（同時伸出對側手），停一下再收回，鏡頭以伸直的腳計次；骨盆不要歪、腰不要塌，腰痛就只伸腳不伸手、幅度縮小。</li></ol>
+            <ol class="howto" id="howtoSideplank" hidden><li>側身對鏡頭側躺，前臂撐地、手肘在肩膀正下方，雙腳伸直疊放（太難就膝蓋著地），把骨盆抬起讓身體成一直線停住計時，左右各停一半時間，聽語音換邊。</li><li>骨盆不要下沉、不要聳肩；肩膀痛就停下，改做死蟲式。</li></ol>
             <ol class="howto" id="howtoGrip" hidden>
               <li>用握力器：手臂垂在身側、手肘伸直，用力握緊讀公斤數，左右手各量一次（可量兩次取較大值）。</li>
               <li>把左右手公斤數填在下方儲存；只量一隻手也可以。沒有握力器就跳過這一項，不用填。</li>
@@ -2028,7 +2031,10 @@
     if(mode==="deadbug") return "請側身躺下、雙手朝天雙腳抬起彎曲";
     if(mode==="legraise") return "請側身躺下、雙手放身側雙腳伸直";
     if(mode==="russiantwist") return "請坐好、膝蓋彎曲身體微後傾";
-    if(mode==="climber") return "請側身手撐地成棒式、身體成一直線";
+    if(mode==="climber") return "請側身手撐地成棒式、身體成一直線，先慢速踏步不要跳";
+    if(mode==="inclinepush") return "請側身對鏡頭、雙手撐穩固桌緣、腳往後退身體成一直線";
+    if(mode==="birddog") return "請側身對鏡頭四足跪姿、背打平，準備左右交替伸腳";
+    if(mode==="sideplank") return "請側身對鏡頭側躺、前臂撐地，準備抬起骨盆成一直線";
     if(mode==="pullup") return "請握槓懸垂、手臂伸直、雙腳自然下垂，鏡頭要拍到全身和槓";
     return "請站到椅子旁、手輕扶";
   }
@@ -2995,7 +3001,7 @@
      the detailed metrics appear only with the result. */
   var HUD_CLOCK_MAIN={leg:1,tandem:1,fourstage:1,plank:1,tug:1,gait:1,
     carry:1,tandemwalk:1,stairs:1,transfer:1,shuttle:1,
-    frog:1,pigeon:1,wallsit:1};
+    frog:1,pigeon:1,wallsit:1,sideplank:1};
   /* [segment seconds, drains?] — drains = remaining time counting
      down; fills = held seconds toward the cap / stage length */
   var HUD_BAR={chair:[30,1],heel:[30,1],side:[30,1],knee:[30,1],
@@ -3008,6 +3014,7 @@
     bridge:[60,1],bandrow:[60,1],hip9090:[60,1],sumosquat:[60,1],
     sidelunge:[60,1],deadbug:[60,1],legraise:[60,1],russiantwist:[60,1],
     climber:[60,1],pullup:[60,1],butterfly:[60,1],kneeopen:[60,1],
+    inclinepush:[60,1],birddog:[60,1],
     leg:[30,0],tandem:[30,0],fourstage:[10,0]};
   var hudBarShown=-1;
   function updateHudBar(){
@@ -3882,7 +3889,8 @@
         "plank","crunch","bridge","pigeon","deadbug","legraise",
         "climber","frog","hip9090","butterfly","russiantwist","kneeopen",
         "pullup","wallpush","backleg","stepup","obstacle",
-        "bandrow","wallsit"].indexOf(mode)>=0;
+        "bandrow","wallsit","inclinepush","birddog","sideplank"]
+        .indexOf(mode)>=0;
       var notReady=!seen || (!prepInPlace && !freshFull);
       if(notReady){
         if(!countdownNotReadySince) countdownNotReadySince=now;
@@ -4685,8 +4693,14 @@
       mainK:"抬腿次數",midK:"目前姿勢",sideK:"節奏（次／分）"},
     russiantwist:{howto:"howtoRussian",title:"做法：坐姿左右交替轉體",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
       mainK:"轉體總次數",midK:"左／右次數",sideK:"目前方向"},
-    climber:{howto:"howtoClimber",title:"做法：側身對鏡頭，登山者左右收膝",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
-      mainK:"登山者總次數",midK:"左／右次數",sideK:"目前姿勢"}
+    climber:{howto:"howtoClimber",title:"做法：側身對鏡頭，登山者慢速踏步左右收膝",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
+      mainK:"登山者總次數",midK:"左／右次數",sideK:"目前姿勢"},
+    inclinepush:{howto:"howtoInclinepush",title:"做法：側身對鏡頭，雙手撐桌緣斜身伏地挺身",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
+      mainK:"斜身伏地挺身次數",midK:"目前姿勢",sideK:"最深手肘角度"},
+    birddog:{howto:"howtoBirddog",title:"做法：側身對鏡頭，鳥狗式左右交替伸腳",unit:"次",clock:"60.0",clockUnit:"剩下秒數",
+      mainK:"鳥狗總次數",midK:"左／右次數",sideK:"目前姿勢"},
+    sideplank:{howto:"howtoSideplank",title:"做法：側身對鏡頭，側棒式左右各停一半",unit:"秒",clock:"0.0",clockUnit:"這一邊秒數",
+      mainK:"撐住秒數",midK:"目前邊",sideK:"骨盆狀態（估計）"}
   };
   function isManualMode(){
     if(mode==="pullup"){
@@ -4856,7 +4870,8 @@
         : mode==="butterfly" ? "在墊子上坐好面對鏡頭、腳掌相對、全身入鏡保持不動，會自動倒數 8 秒開始；倒數時膝蓋往兩邊放下停住，鏡頭會記住放下的基準，開始後雙膝上下輕拍計次，不要用手壓。"
         : mode==="kneeopen" ? "手機放在腳端前方、正對身體，退到全身入鏡保持不動，會自動倒數 8 秒；倒數時仰臥屈膝、雙腳踩地、雙膝併攏停住，鏡頭會記住併攏基準，開始後雙膝向外打開再併回計次，幅度不用大。"
         : mode==="frog"||mode==="hip9090"||mode==="russiantwist" ? "在墊子上就定位面對鏡頭、全身入鏡保持不動，會自動倒數 8 秒開始；做到有伸展感就好，不要硬壓。"
-        : mode==="pigeon"||mode==="deadbug"||mode==="legraise"||mode==="climber" ? "先站著全身入鏡保持不動，會自動倒數 8 秒；倒數時側身到墊子上就定位（身體側面對鏡頭）。"
+        : mode==="inclinepush" ? "找穩固不滑的桌子或檯面，先推推看不會動。側身對鏡頭、雙手撐桌緣、腳往後退身體成一直線，全身入鏡保持不動，會自動倒數 8 秒開始；手肘彎曲胸口靠近桌緣再推直，腳站越遠越難。"
+        : mode==="pigeon"||mode==="deadbug"||mode==="legraise"||mode==="climber"||mode==="birddog"||mode==="sideplank" ? "先站著全身入鏡保持不動，會自動倒數 8 秒；倒數時側身到墊子上就定位（身體側面對鏡頭）。"
         : mode==="wallsit" ? "背靠牆、雙腳往前，全身入鏡保持不動，會自動倒數 8 秒開始；慢慢下滑停住，膝蓋痛就站高一點。"
         : mode==="sumosquat"||mode==="sidelunge" ? "退到全身入鏡保持不動、左右留一步空間，會自動倒數 8 秒開始；膝蓋朝腳尖，痛就縮小幅度。"
         : mode==="pullup" ? "手機放遠一點（約 3–4 公尺）靠牆或放桌上，正面或側面都可以，拍到全身和單槓。站到槓下全身入鏡保持不動，會自動倒數 8 秒；倒數時握槓懸垂、手臂伸直，鏡頭會記住懸垂基準，下巴接近槓算一次。"
@@ -5160,7 +5175,10 @@
         deadbug:"開始！左右交替伸直一腳放下，腰貼地",
         legraise:"開始！雙腳慢慢抬起，再慢慢放下",
         russiantwist:"開始！左右交替轉身，不要甩",
-        climber:"開始！左右膝交替往胸口收，腰不要塌",
+        climber:"開始！慢速踏步，左右膝慢慢交替往胸口帶，不要跳，腰不要塌",
+        inclinepush:"開始！手肘慢慢彎曲胸口靠近桌緣，再推直手臂",
+        birddog:"開始！左右交替把一腳往後伸直，停一下再收回，骨盆不要歪",
+        sideplank:"開始！先撐一邊，骨盆抬起身體成一直線，聽語音換邊",
         pullup:"開始！下巴拉到接近槓，慢慢放下到手臂伸直"}[mode];
       if(mode==="pullup" && fitGen.baseGap==null)
         fitCue="開始！先握槓懸垂、手臂伸直不動，鏡頭記住基準再拉";
@@ -5274,7 +5292,8 @@
     if(phase!=="running"&&phase!=="waiting") return true;
     var lyingMode=mode==="situp"||mode==="pushup"||mode==="plank"||
       mode==="crunch"||mode==="bridge"||mode==="frog"||mode==="pigeon"||
-      mode==="deadbug"||mode==="legraise"||mode==="climber"||mode==="kneeopen";
+      mode==="deadbug"||mode==="legraise"||mode==="climber"||mode==="kneeopen"||
+      mode==="inclinepush"||mode==="birddog"||mode==="sideplank";
     var vf=visibleFrame();
     var ok = (now-lastSeenAt<1200) &&
       (lyingMode ? (pt(0)&&pt(0).y>vf.y0&&pt(0).y<vf.y0+0.95*(vf.y1-vf.y0)&&visibility()>0.28)
@@ -8399,14 +8418,16 @@
      finish as a 60s practice-target result, no age norm. */
   var FITGEN_MODES=["shoulderpress","lunge","crunch","bridge","bandrow",
     "frog","hip9090","butterfly","pigeon","wallsit","sumosquat",
-    "sidelunge","deadbug","legraise","russiantwist","climber","pullup","kneeopen"];
-  var FITGEN_TIMED={frog:1,pigeon:1,wallsit:1};
+    "sidelunge","deadbug","legraise","russiantwist","climber","pullup","kneeopen",
+    "inclinepush","birddog","sideplank"];
+  var FITGEN_TIMED={frog:1,pigeon:1,wallsit:1,sideplank:1};
   var FITGEN_NAME={shoulderpress:"啞鈴肩推",lunge:"弓箭步",crunch:"捲腹",
     bridge:"臀橋",bandrow:"彈力帶划船",frog:"青蛙趴",hip9090:"90/90 髖旋轉",
     butterfly:"蝴蝶式",pigeon:"鴿子式伸展",wallsit:"靠牆靜蹲",
     sumosquat:"相撲深蹲",sidelunge:"側弓箭步",deadbug:"死蟲式",
     legraise:"仰臥抬腿",russiantwist:"俄羅斯轉體",climber:"登山者",
-    pullup:"引體向上",kneeopen:"仰臥屈膝開合"};
+    pullup:"引體向上",kneeopen:"仰臥屈膝開合",inclinepush:"桌面斜身伏地挺身",
+    birddog:"鳥狗式",sideplank:"側棒式"};
   var fitGen=null;
   function freshFitGen(kind){
     /* press/row start extended-or-bent ambiguously, so they arm only
@@ -8427,8 +8448,13 @@
   }
   function fitGenSignal(kind){
     if(kind==="pullup") return 0; /* pullupSignal() instead */
-    if(kind==="shoulderpress"||kind==="bandrow")
+    if(kind==="shoulderpress"||kind==="bandrow"||kind==="inclinepush")
       return (elbowAngle(true)+elbowAngle(false))/2;
+    if(kind==="birddog")
+      /* straighter leg's shoulder-hip-knee angle: quadruped rest
+         ~90-110deg, leg extended back toward ~170deg */
+      return Math.max(angle(pt(11),pt(23),pt(25)),
+                      angle(pt(12),pt(24),pt(26)));
     if(kind==="lunge"){
       var kl=angle(pt(23),pt(25),pt(27)), kr=angle(pt(24),pt(26),pt(28));
       return Math.min(kl,kr);
@@ -8762,6 +8788,64 @@
       $("mMain").textContent=g.reps;
       $("mMid").textContent=g.state==="effort"?"抬起":"放下";
       $("mSide").textContent=g.maxAngle?Math.round(g.maxAngle)+"°":"–";
+    }else if(kind==="inclinepush"){
+      /* desk incline push-up: same elbow hysteresis as the wall
+         version, counted on the push back to straight arms */
+      g.minAngle=Math.min(g.minAngle,sig);
+      if(g.state==="rest"){
+        if(sig<115 && now-g.lastRepAt>600){
+          g.downFrames++;
+          if(g.downFrames>=2){
+            g.state="effort"; g.downFrames=0; g.upFrames=0;
+            g.downSince=now;
+            setCue("下去了，推直手臂，身體成一直線");
+          }
+        }else g.downFrames=0;
+      }else if(sig>150){
+        g.upFrames++;
+        if(g.upFrames>=2){
+          g.state="rest"; g.upFrames=0; g.downFrames=0;
+          g.reps++; g.lastRepAt=now; hudNum.textContent=g.reps;
+          speak(String(g.reps));
+          setCue("第 "+g.reps+" 次，手肘慢慢彎曲胸口靠近桌緣");
+        }
+      }else{
+        g.upFrames=0;
+        if(now-g.downSince>5000){ g.state="rest"; g.downFrames=0;
+          setCue("先推直手臂，腳站近一點再做"); }
+      }
+      $("mMain").textContent=g.reps;
+      $("mMid").textContent=g.state==="effort"?"下沉中":"手臂伸直";
+      $("mSide").textContent=g.minAngle<180?Math.round(g.minAngle)+"°":"–";
+    }else if(kind==="birddog"){
+      /* bird-dog: count each leg extending back (hip angle
+         straightens), side = the straighter leg; the opposite
+         arm reaching forward is coached, not judged */
+      var hL=angle(pt(11),pt(23),pt(25)), hR=angle(pt(12),pt(24),pt(26));
+      g.maxAngle=Math.max(g.maxAngle,sig);
+      if(g.state==="rest"){
+        if(sig>145 && now-g.lastRepAt>700){
+          g.downFrames++;
+          if(g.downFrames>=2){
+            g.state="effort"; g.downFrames=0; g.upFrames=0;
+            g.downSince=now; g.reps++;
+            if(hL>=hR)g.repsL++; else g.repsR++;
+            g.lastRepAt=now; hudNum.textContent=g.reps;
+            speak(String(g.reps));
+            setCue("第 "+g.reps+" 次，收回再換腳，骨盆不要歪");
+          }
+        }else g.downFrames=0;
+      }else if(sig<125){
+        g.upFrames++;
+        if(g.upFrames>=2){ g.state="rest"; g.upFrames=0;
+          g.downFrames=0; setCue("收回了，換另一腳慢慢往後伸直"); }
+      }else{
+        g.upFrames=0;
+        if(now-g.downSince>5000) g.state="rest";
+      }
+      $("mMain").textContent=g.reps;
+      $("mMid").textContent=g.repsL+"／"+g.repsR;
+      $("mSide").textContent=g.state==="effort"?"伸腳中":"四足跪姿";
     }else if(kind==="butterfly"){
       /* knee-flap reps against the calibrated knees-down baseline;
          elapsed seconds ride along in the metrics (and, in fitness,
@@ -8863,6 +8947,23 @@
         hudClock.textContent=(elapsed-pseg*30).toFixed(1);
         $("mMid").textContent=pseg===0?"第一邊":"第二邊";
         $("mSide").textContent=Math.round(g.angleNow)+"°（估計）";
+      }else if(kind==="sideplank"){
+        /* side plank: half the time per side (rehab 30s a side;
+           fitness half the set target), voice says 換邊. Hip sag
+           is estimated against the shoulder-ankle line, facing
+           the camera; it coaches, it never ends the set. */
+        var half=fitTargetActive()
+          ? fitTargetOf(fitExById(fitSession.exId))/2 : 30;
+        var sseg=elapsed<half?0:1;
+        if(sseg!==g.seg){ g.seg=sseg; speak("換邊，另一邊撐起"); }
+        var shoM=mid(pt(11),pt(12)), ankM=mid(pt(27),pt(28));
+        var torso=Math.max(.08,Math.hypot(shoM.x-hipM.x,shoM.y-hipM.y));
+        var sag=(hipM.y-(shoM.y+ankM.y)/2)/torso;
+        g.angleNow=sag;
+        hudClock.textContent=(elapsed-sseg*half).toFixed(1);
+        $("mMid").textContent=sseg===0?"第一邊":"第二邊";
+        $("mSide").textContent=sag>0.45?"骨盆下沉（估計）":"撐住中";
+        if(sag>0.45) setCue("骨盆抬高一點，身體成一直線；太難就膝蓋著地");
       }else{ /* wallsit */
         g.angleNow=(angle(pt(23),pt(25),pt(27))+
                     angle(pt(24),pt(26),pt(28)))/2;
@@ -8874,7 +8975,8 @@
           if(now-g.downSince>3000){ endTest(true); return; }
         }else g.downSince=0;
       }
-      if(kind!=="pigeon") hudClock.textContent=elapsed.toFixed(1);
+      if(kind!=="pigeon"&&kind!=="sideplank")
+        hudClock.textContent=elapsed.toFixed(1);
       hudNum.textContent=Math.floor(elapsed);
       $("mMain").textContent=elapsed.toFixed(1)+" 秒";
       if(elapsed>=dur && !fitTargetActive()){ endTest(true); return; }
@@ -9071,15 +9173,17 @@
     var target={shoulderpress:15,lunge:16,crunch:20,bridge:20,bandrow:20,
       hip9090:16,sumosquat:16,sidelunge:16,deadbug:16,legraise:12,
       russiantwist:20,climber:30,frog:30,butterfly:20,pigeon:50,
-      wallsit:30,pullup:8,kneeopen:20}[kind]||15;
+      wallsit:30,pullup:8,kneeopen:20,inclinepush:15,birddog:16,
+      sideplank:40}[kind]||15;
     var near=Math.round(target*0.65);
     var score=timed?Math.round(elapsed*10)/10:g.reps;
     var headline=timed
       ? name+"停住 "+score.toFixed(1)+" 秒"+
-        (kind==="pigeon"?"（左右各約 "+Math.round(Math.min(30,elapsed))+
+        ((kind==="pigeon"||kind==="sideplank")
+          ?"（左右各約 "+Math.round(Math.min(30,elapsed))+
           "／"+Math.round(Math.max(0,elapsed-30))+" 秒）":"")
       : (completed?"60 秒"+name+" ":"未測滿："+name+" ")+g.reps+" 次"+
-        (["lunge","hip9090","sidelunge","deadbug","russiantwist","climber"]
+        (["lunge","hip9090","sidelunge","deadbug","russiantwist","climber","birddog"]
           .indexOf(kind)>=0?"（左 "+g.repsL+"、右 "+g.repsR+"）":"")+
         (kind==="butterfly"?"，花了 "+elapsed.toFixed(1)+" 秒":"");
     var raw={shoulderpress:"鏡頭以手肘彎曲再推直計次；重量鏡頭量不到，想記組數與公斤數請用健身模式。",
@@ -9102,7 +9206,10 @@
       deadbug:"側身對鏡頭以一腳伸直放下計次，左右分開數；腰有沒有貼地鏡頭看不準，自己留意。",
       legraise:"側身對鏡頭以雙腳抬起計次；腰痛就縮小幅度。",
       russiantwist:"鏡頭以轉身到左右計次；腰椎負荷較大，腰不舒服就停。",
-      climber:"側身對鏡頭以收膝計次，左右分開數；腰塌不塌自己留意。",
+      climber:"側身對鏡頭以收膝計次，左右分開數；先做慢速踏步版，腰塌不塌自己留意。",
+      inclinepush:"側身對鏡頭以手肘彎曲再推直計次；桌高與腳站距影響難度，鏡頭量不到，紀錄只比次數。",
+      birddog:"側身對鏡頭以一腳往後伸直計次，左右分開數；對側手有沒有伸出、骨盆歪不歪鏡頭看不準，自己留意。",
+      sideplank:"鏡頭計時左右各停一半，骨盆下沉為相對肩踝連線的估計值；膝蓋著地版難度較低，紀錄不分版本。",
       kneeopen:"鏡頭以雙膝距離相對髖寬計次：倒數時雙膝併攏校準基準，打開達門檻算一下、併回才再計。練大腿內收肌、臀中肌與下腹穩定，不會局部瘦身。",
       pullup:"鏡頭以鼻子相對手腕高度計次：倒數懸垂校準基準，下巴接近或超過槓算一次，放下回懸垂才再計。輔助方式鏡頭分不出來，趨勢只跟鏡頭紀錄比；想分無輔助／彈力帶，請切換手動記錄。"}[kind];
     var advice={shoulderpress:"3 組 × 8–12 次，腰不要後仰；能輕鬆推完就加重一點，肩膀痛就停。",
@@ -9120,7 +9227,10 @@
       deadbug:"3 組 × 左右各 8 次，腰全程貼地；動作慢比次數多重要。",
       legraise:"3 組 × 10 次，慢慢放下；腰痛改死蟲式。",
       russiantwist:"3 組 × 左右各 10 次，轉幅小、不要甩；腰不舒服就停，改死蟲式。",
-      climber:"3 組 × 30 秒，腰不要塌；喘就放慢節奏。",
+      climber:"3 組 × 30 秒，先慢速踏步版、腰不要塌；喘就放慢或休息，穩定後再加快。",
+      inclinepush:"3 組 × 10–15 次，身體成一直線；輕鬆後腳站遠一點，穩定再挑戰標準伏地挺身，肩腕痛就站近。",
+      birddog:"3 組 × 左右各 8 次，伸直停 2 秒再收回；骨盆保持水平，慢比次數多重要。",
+      sideplank:"左右各 20–30 秒 × 2–3 組，骨盆抬高成一直線；太難先膝蓋著地，肩膀痛就停。",
       kneeopen:"3 組 × 20 下，慢慢打開再併回、幅度不用大，骨盆保持穩定；膝或髖不適就縮小幅度或停下。健身模式目標預設 20 下，可在訓練設定調整。",
       pullup:"3 組做到接近力竭，慢慢放下到手臂伸直；無輔助還做不到先用彈力帶，逐週減少輔助，肩膀痛就停。"}[kind];
     var verdict,vClass;
@@ -9160,7 +9270,7 @@
       save:(completed||score>0)?{what:name+(timed?" 計時":completed?" 60 秒":"（未測滿）"),
         val:timed?score.toFixed(1)+" 秒"
           :g.reps+" 次"+(["lunge","hip9090","sidelunge","deadbug",
-            "russiantwist","climber"].indexOf(kind)>=0
+            "russiantwist","climber","birddog"].indexOf(kind)>=0
             ?"（左 "+g.repsL+"・右 "+g.repsR+"）"
             :kind==="butterfly"?"・花了 "+elapsed.toFixed(1)+" 秒":""),
         itemId:kind,num:score,
@@ -12040,7 +12150,9 @@
   }
   /* explosive / advanced items never fill 今日練習 unmeasured
      on the older tracks (they stay in the catalog as 其他）;
-     push-up / sit-up join them on the rehab-age tracks */
+     push-up / sit-up — advanced since the safe-default regrade —
+     join them from 中年預防 up (measured weak items still keep
+     their slot; child/teen/young keep them as 體適能 items) */
   var PRACTICE_ADVANCED=["pullup","shuttle","verticaljump",
     "longjump","hop","agility"];
   function practiceFillerBlocked(id,measured){
@@ -12049,7 +12161,7 @@
     var trk=visTrack();
     if(trk==="prevent"||trk==="rehab"||trk==="plus"||trk==="unset"){
       if(PRACTICE_ADVANCED.indexOf(id)>=0) return true;
-      if(trk!=="prevent"&&(id==="pushup"||id==="situp")) return true;
+      if(id==="pushup"||id==="situp") return true;
     }
     return false;
   }
@@ -12399,10 +12511,10 @@
    ["agility","敏捷側併步",["評估","平衡"],"ready","看側向移動速度與腳步協調。",
     "全身入鏡，30 秒內快速向左、向右側併步移動，鏡頭數左右到位次數。",
     "左右留一步空間、地面防滑，膝蓋微彎重心放低；頭暈或腳踝痛就停，兒童請家長陪同。","30 秒左右移動次數；對照依分軌練習目標（非年齡常模）。"],
-   ["situp","仰臥起坐（60 秒）",["評估","肌力"],"ready","看核心與髖屈肌耐力（教育部體適能項目）。",
+   ["situp","仰臥起坐（60 秒）",["評估","肌力"],"ready","進階動作：看核心與髖屈肌耐力（教育部體適能項目）。腰椎負荷較大，今日訓練預設排死蟲式、鳥狗式、側棒式，這一項在動作庫自選。",
     "側身對鏡頭躺在墊子上，膝蓋彎曲腳掌踩地，60 秒內上半身抬起靠近膝蓋再躺回，鏡頭計次。",
     "雙手抱胸或輕觸耳邊、不要拉脖子；腰痛就停，兒童請家長陪同。","60 秒次數；12–16 歲對照教育部體適能 PR50（男 30–38、女 27–29 次，逐歲），成人為練習目標。"],
-   ["pushup","伏地挺身",["肌力"],"ready","看上肢推的肌力與核心穩定，可選標準版或跪姿版。",
+   ["pushup","伏地挺身",["肌力"],"ready","進階動作：看上肢推的肌力與核心穩定，可選標準版或跪姿版。今日訓練預設排牆壁／桌面斜身伏地挺身，這一項在動作庫自選。",
     "先選標準版／跪姿版，側身對鏡頭在墊子上撐好，60 秒內手肘彎曲胸口靠近地面再推直，鏡頭計次。",
     "身體成一直線、腰不要塌；肩膀或手腕痛就停。","60 秒次數與做法；18–39 歲對照 ACSM／CSEP 良好範圍（20–29 男標準版 22–28、女跪姿 15–20；30–39 男 17–21、女跪姿 13–19），條件不同不套用。"],
    ["sitreach","坐姿體前彎",["活動度／耐力"],"manual","看腿後側與下背柔軟度（教育部體適能項目）。",
@@ -12417,7 +12529,7 @@
    ["verticaljump","垂直跳",["肌力"],"ready","看下肢爆發力：原地向上能跳多高。",
     "全身入鏡，30 秒內下蹲擺臂原地向上跳多次，鏡頭估計身體上升幅度；公分數測完手動填。",
     "頭上方淨空、地面防滑、落地膝蓋微彎；兒童請家長陪同，膝蓋痛就停。","跳次數、最佳上升幅度估計（鏡頭）；跳高公分為手動填寫。對照依分軌練習目標（非年齡常模）。"],
-   ["pullup","引體向上",["肌力"],"ready","看上肢拉的肌力，可用彈力帶輔助。",
+   ["pullup","引體向上",["肌力"],"ready","進階動作：看上肢拉的肌力，可用彈力帶輔助。今日訓練預設排彈力帶划船，這一項在動作庫自選。",
     "手機放遠拍到全身和單槓，倒數時握槓懸垂校準，60 秒內下巴接近或超過槓鏡頭計次；也可以切換手動記錄，選填輔助方式與次數。",
     "先確認單槓承重、地面淨空；肩膀痛就停，兒童青少年請家長或教練在旁。","60 秒鏡頭計次次數（下巴相對手腕高度判定，趨勢只跟鏡頭紀錄比）；手動記錄含輔助方式，輔助不同不直接比。對照依分軌練習目標（非年齡常模）。"],
    ["shuttle","折返跑（10 公尺）",["評估","活動度／耐力"],"phone","看加速、轉身與心肺耐力：10 公尺來回跑。",
@@ -12480,12 +12592,24 @@
    ["legraise","仰臥抬腿",["肌力"],"ready","練腹部與髖屈肌，抬腿控制力。",
     "側身對鏡頭躺下，雙腳伸直 60 秒慢慢抬起再慢慢放下，鏡頭計次。",
     "腰痛就縮小幅度或改死蟲式；不要用甩的。","60 秒次數；對照依分軌練習目標（非年齡常模）。"],
-   ["russiantwist","俄羅斯轉體",["肌力"],"ready","練軀幹旋轉肌群，轉身拿東西比較有力。",
+   ["russiantwist","俄羅斯轉體",["肌力"],"ready","進階動作：練軀幹旋轉肌群，轉身拿東西比較有力。腰椎負荷較大，今日訓練預設排死蟲式、鳥狗式、側棒式，這一項在動作庫自選。",
     "坐地面對鏡頭，膝蓋彎曲身體微後傾，60 秒左右交替轉身，鏡頭計次分左右。",
     "腰椎負荷較大：腰不舒服就停，轉幅小、不要甩；高齡與腰痛者先諮詢醫師或治療師。","60 秒總次數、左右各次數；對照依分軌練習目標（非年齡常模）。"],
-   ["climber","登山者",["肌力"],"ready","核心加心肺的全身動作，節奏快、消耗高。",
+   ["climber","登山者",["肌力"],"ready","進階動作：核心加心肺的全身動作。預設先做慢速踏步版，今日訓練不排這一項，在動作庫自選。",
     "側身對鏡頭手撐地成棒式，60 秒左右膝交替往胸口收，鏡頭計次分左右。",
     "腰不要塌、肩膀手腕痛就停；喘到說不出話就休息，高齡不建議。","60 秒總次數、左右各次數；對照依分軌練習目標（非年齡常模）。"],
+   ["inclinepush","桌面斜身伏地挺身",["肌力"],"ready","推類安全階梯的中間階：撐桌緣斜身推，肩腕壓力比標準伏地挺身小，腳站距就能調難度。",
+    "穩固桌子或檯面放側邊，側身對鏡頭雙手撐桌緣、腳往後退身體成一直線，60 秒手肘彎曲胸口靠近桌緣再推直，鏡頭計次。",
+    "桌子先推推看、要穩固不滑；腰不要塌，肩膀或手腕痛就站近一點縮小幅度或停下，改做牆壁伏地挺身。",
+    "60 秒次數、最深手肘角度；桌高與腳站距影響難度鏡頭量不到。對照依分軌練習目標（非年齡常模）。"],
+   ["birddog","鳥狗式",["肌力"],"ready","練核心穩定與背部控制，腰椎負荷小，是核心安全版之一。",
+    "側身對鏡頭四足跪姿，背打平，60 秒左右交替把一腳往後伸直（同時伸出對側手）、停一下再收回，鏡頭以伸直的腳計次分左右。",
+    "骨盆不要歪、腰不要塌；腰痛就只伸腳不伸手、幅度縮小，膝蓋墊軟墊。",
+    "60 秒總次數、左右各次數；對側手伸出與骨盆穩定鏡頭看不準。對照依分軌練習目標（非年齡常模）。"],
+   ["sideplank","側棒式",["肌力"],"ready","練側腹與髖部穩定，腰椎負荷比仰臥起坐、俄羅斯轉體小，是核心安全版之一。",
+    "側身對鏡頭側躺，前臂撐地手肘在肩膀正下方，骨盆抬起身體成一直線停住計時，左右各停 30 秒，聽語音換邊；太難膝蓋著地。",
+    "骨盆不要下沉、不要聳肩；肩膀痛就停下改死蟲式，呼吸保持順暢。",
+    "左右各停秒數、骨盆下沉估計；膝蓋著地版難度較低，紀錄不分版本。對照依分軌練習目標（非年齡常模）。"],
    ["kneeopen","仰臥屈膝開合",["肌力"],"ready","練大腿內收肌、臀中肌與下腹穩定，躺著就能練；練的是肌肉與穩定，不會局部瘦身。",
     "手機放腳端前方正對身體，仰臥屈膝雙腳踩地；倒數時雙膝併攏校準基準，開始後雙膝向外打開再併回，60 秒鏡頭計次。",
     "幅度不用大、骨盆保持穩定腰貼地；膝蓋或髖部不適就縮小幅度或停下。","60 秒開合次數（雙膝距離相對髖寬、對照併攏基準估計）；對照依分軌練習目標（非年齡常模）。"],
@@ -12503,19 +12627,19 @@
      six are recommended here. */
   var VIS={
     child:{rec:["longjump","hop","agility","situp","sitreach","leg","marching","tandem","weightshift","mobility","stretch","walkplan"],
-      other:["chair","fourstage","pushup","plank","deepsquat","verticaljump","gaitspeed","walking","turning","heelraise","toeraise","sideleg","backleg","kneeext","wallsquat","sidewalk","tandemwalk","shouldermob","wallpush","curl","trunkrot","neckrot","frog","hip9090","butterfly","pigeon","wallsit","sumosquat","sidelunge","deadbug","legraise","russiantwist","climber","kneeopen"]},
+      other:["chair","fourstage","pushup","plank","deepsquat","verticaljump","gaitspeed","walking","turning","heelraise","toeraise","sideleg","backleg","kneeext","wallsquat","sidewalk","tandemwalk","shouldermob","wallpush","curl","trunkrot","neckrot","frog","hip9090","butterfly","pigeon","wallsit","sumosquat","sidelunge","deadbug","legraise","russiantwist","climber","kneeopen","inclinepush","birddog","sideplank"]},
     teen:{rec:["longjump","situp","sitreach","pushup","deepsquat","plank","shuttle","verticaljump","hop","agility","leg","gaitspeed","marching","mobility","stretch"],
-      other:["chair","fourstage","tug","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","tandemwalk","sidewalk","obstacle","turnreach","walking","turning","carry","stairs","walkplan","pullup","shouldermob","wallpush","curl","trunkrot","neckrot","grip","shoulderpress","lunge","crunch","bridge","bandrow","frog","hip9090","butterfly","pigeon","russiantwist","sumosquat","sidelunge","deadbug","legraise","climber","wallsit","kneeopen"]},
+      other:["chair","fourstage","tug","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","tandemwalk","sidewalk","obstacle","turnreach","walking","turning","carry","stairs","walkplan","pullup","shouldermob","wallpush","curl","trunkrot","neckrot","grip","shoulderpress","lunge","crunch","bridge","bandrow","frog","hip9090","butterfly","pigeon","russiantwist","sumosquat","sidelunge","deadbug","legraise","climber","wallsit","kneeopen","inclinepush","birddog","sideplank"]},
     young:{rec:["pushup","deepsquat","plank","pullup","verticaljump","longjump","shuttle","situp","sitreach","agility","hop","leg","gaitspeed","walking","mobility","stretch","chair"],
-      other:["fourstage","tug","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","tandemwalk","sidewalk","obstacle","turnreach","turning","carry","stairs","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip","frog","butterfly","pigeon","shoulderpress","lunge","crunch","bridge","bandrow","sumosquat","sidelunge","deadbug","legraise","russiantwist","climber","wallsit","hip9090","kneeopen"]},
+      other:["fourstage","tug","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","tandemwalk","sidewalk","obstacle","turnreach","turning","carry","stairs","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip","frog","butterfly","pigeon","shoulderpress","lunge","crunch","bridge","bandrow","sumosquat","sidelunge","deadbug","legraise","russiantwist","climber","wallsit","hip9090","kneeopen","inclinepush","birddog","sideplank"]},
     prevent:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","wallsquat","weightshift","tandem","leg","walking","turning","carry","sidewalk","mobility","stretch","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip"],
-      other:["stepup","obstacle","tandemwalk","turnreach","stairs","transfer","band","deepsquat","plank","pushup","situp","sitreach","agility","shuttle","longjump","hop","verticaljump","pullup","shoulderpress","lunge","crunch","bridge","bandrow","sidelunge","russiantwist","climber","frog","hip9090","butterfly","pigeon","wallsit","sumosquat","deadbug","legraise","kneeopen"]},
+      other:["stepup","obstacle","tandemwalk","turnreach","stairs","transfer","band","deepsquat","plank","pushup","situp","sitreach","agility","shuttle","longjump","hop","verticaljump","pullup","shoulderpress","lunge","crunch","bridge","bandrow","sidelunge","russiantwist","climber","frog","hip9090","butterfly","pigeon","wallsit","sumosquat","deadbug","legraise","kneeopen","inclinepush","birddog","sideplank"]},
     rehab:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","leg","tandemwalk","sidewalk","obstacle","turnreach","walking","turning","carry","stairs","transfer","mobility","stretch","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip"],
-      other:["deepsquat","plank","pushup","situp","sitreach","agility","bridge","bandrow","wallsit","sumosquat","legraise","sidelunge","frog","hip9090","butterfly","pigeon","deadbug","kneeopen"]},
+      other:["deepsquat","plank","pushup","situp","sitreach","agility","bridge","bandrow","wallsit","sumosquat","legraise","sidelunge","frog","hip9090","butterfly","pigeon","deadbug","kneeopen","inclinepush","birddog","sideplank"]},
     plus:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","wallsquat","band","weightshift","tandem","leg","tandemwalk","sidewalk","turnreach","walking","turning","carry","mobility","stretch","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip"],
-      other:["stepup","obstacle","stairs","transfer","sitreach","bridge","frog","pigeon","wallsit","sumosquat","legraise","sidelunge","butterfly","hip9090","deadbug","kneeopen"]},
+      other:["stepup","obstacle","stairs","transfer","sitreach","bridge","frog","pigeon","wallsit","sumosquat","legraise","sidelunge","butterfly","hip9090","deadbug","kneeopen","birddog"]},
     unset:{rec:["chair","fourstage","tug","gaitspeed","heelraise","toeraise","sideleg","backleg","kneeext","stepup","wallsquat","band","weightshift","tandem","leg","tandemwalk","sidewalk","obstacle","turnreach","walking","turning","carry","stairs","transfer","mobility","stretch","marching","walkplan","shouldermob","wallpush","curl","trunkrot","neckrot","grip"],
-      other:["deepsquat","plank","pushup","situp","sitreach","agility","bridge","bandrow","wallsit","sumosquat","legraise","sidelunge","frog","hip9090","butterfly","pigeon","deadbug","kneeopen"]}
+      other:["deepsquat","plank","pushup","situp","sitreach","agility","bridge","bandrow","wallsit","sumosquat","legraise","sidelunge","frog","hip9090","butterfly","pigeon","deadbug","kneeopen","inclinepush","birddog","sideplank"]}
   };
   var HIGH_RISK=["stepup","obstacle","stairs","transfer"];
   var companionUnlocked={};
@@ -12565,7 +12689,9 @@
     sidelunge:"鏡頭・60 秒左右交替",deadbug:"鏡頭側面・60 秒",
     legraise:"鏡頭側面・60 秒",russiantwist:"鏡頭・60 秒左右交替",
     climber:"鏡頭側面・60 秒收膝",
-    kneeopen:"鏡頭・60 秒雙膝開合計次"};
+    kneeopen:"鏡頭・60 秒雙膝開合計次",
+    inclinepush:"鏡頭側面・60 秒斜身推",birddog:"鏡頭側面・60 秒左右交替",
+    sideplank:"鏡頭・左右各 30 秒"};
   function itemById(id){ for(var i=0;i<ITEMS.length;i++) if(ITEMS[i][0]===id) return ITEMS[i]; return null; }
   function catCount(c){
     var others=ITEMS.filter(function(it){ return itemVis(it[0])==="other"; });
@@ -12903,7 +13029,9 @@
     neckrot:"左右分開量角度：先向左轉頭、再向右轉頭，比較兩邊頸部活動範圍。",
     mobility:"每個動作左右各做一次，比較兩邊關節活動範圍。",
     grip:"左右手分開量：各握一次填公斤數，比較兩邊握力。",
-    pigeon:"左右邊分開計時：一邊停完換另一邊，兩邊髖部都伸展到。"
+    pigeon:"左右邊分開計時：一邊停完換另一邊，兩邊髖部都伸展到。",
+    birddog:"左右交替伸腳、分別計次，比較兩邊核心穩定，弱的那邊多練。",
+    sideplank:"左右邊分開計時：一邊停完換另一邊，比較兩邊側腹耐力。"
   };
   function renderSideNote(id){
     var el=$("detailSideNote"), note=SIDE_NOTES[id];
@@ -13011,7 +13139,7 @@
         : id==="neckrot" ? "慢慢轉頭、不要繞圈甩頭，肩膀保持不動；頭暈、頸部痛或手麻就停下坐好。"
         : id==="grip" ? "手臂垂在身側、手肘伸直再握；手痛就不要硬握。沒有握力器可以跳過這一項。"
         : id==="shoulderpress" ? "腰不要後仰借力，推直不鎖死手肘；肩膀痛就停下、換輕一點，兒童不做重量訓練。"
-        : id==="lunge" ? "前膝朝腳尖、不要內夾，身體直直下沉；膝蓋痛就縮小步幅與深度，扶著做也可以。"
+        : id==="lunge" ? "前膝朝腳尖、不要內夾，身體直直下沉；膝蓋不適改分腿蹲扶椅：前後腳站定扶椅背、小幅度下沉不用跨步，或縮小步幅與深度。"
         : id==="crunch" ? "不要拉脖子，肩胛離地就好；腰痛就停下，改做臀橋或棒式。"
         : id==="bridge" ? "臀部用力、不要用腰硬挺，抬到肩髖膝成一直線就好；腰痛就縮小幅度或停下。"
         : id==="bandrow" ? "帶子固定點要穩固、老化有裂痕就換掉；背打直不要聳肩，肩膀痛就停下。"
@@ -13022,7 +13150,12 @@
         : id==="sumosquat"||id==="sidelunge" ? "膝蓋朝腳尖、不要內夾；膝痛縮小幅度或步幅，旁邊有可扶物。"
         : id==="deadbug"||id==="legraise" ? "腰不要拱起離地；腰痛就縮小幅度，改只動一邊或停下。"
         : id==="russiantwist" ? "腰椎負荷較大：腰不舒服就停，轉幅小一點、不要甩；高齡與腰痛者先諮詢醫師或治療師。"
-        : id==="climber" ? "腰不要塌；肩膀或手腕痛、喘到說不出話就停下休息，高齡不建議這一項。"
+        : id==="climber" ? "先做慢速踏步版、不要跳，腰不要塌；肩膀或手腕痛、喘到說不出話就停下休息，高齡不建議這一項。"
+        : id==="inclinepush" ? "桌子先推推看、穩固不滑再撐；身體成一直線腰不要塌，肩膀或手腕痛就站近一點或改牆壁伏地挺身。"
+        : id==="birddog" ? "背打平、骨盆不要歪，伸直停一下再收回；腰痛就只伸腳不伸手、幅度縮小，膝蓋墊軟墊。"
+        : id==="sideplank" ? "手肘在肩膀正下方、骨盆抬高成一直線；太難膝蓋著地，肩膀痛就停下改死蟲式。"
+        : id==="pushup" ? "進階動作：身體成一直線、腰不要塌；肩膀或手腕痛就降階做桌面斜身或牆壁伏地挺身。"
+        : id==="situp" ? "進階動作：不要拉脖子；腰痛、骨質疏鬆者改做死蟲式或捲腹，不要硬起。"
         : id==="walkplan" ? "選平坦熟悉路線，穿防滑鞋；天熱、胸悶或頭暈就停下休息，改室內走。"
         : (it[3]==="phone")
         ? "走道先淨空，第一次最好有人陪；頭暈、胸悶或走不穩就扶牆停下坐好，不要邊走邊看手機。"
@@ -13054,7 +13187,9 @@
         frog:"frog",hip9090:"hip9090",butterfly:"butterfly",
         pigeon:"pigeon",wallsit:"wallsit",sumosquat:"sumosquat",
         sidelunge:"sidelunge",deadbug:"deadbug",legraise:"legraise",
-        russiantwist:"russiantwist",climber:"climber",kneeopen:"kneeopen"}[id] || "chair");
+        russiantwist:"russiantwist",climber:"climber",kneeopen:"kneeopen",
+        inclinepush:"inclinepush",birddog:"birddog",
+        sideplank:"sideplank"}[id] || "chair");
       if(isLocked(id))
         $("btnSyncStart").textContent="確認有人陪，解鎖這一項";
     }
@@ -13634,13 +13769,14 @@
     {id:"lunge",name:"弓箭步",muscle:"腿",level:2,method:"both",target:12,met:5},
     {id:"heelraise",name:"扶椅提踵",muscle:"腿",level:1,method:"both",target:15,met:4},
     {id:"bridge",name:"臀橋",muscle:"腿",level:1,method:"both",target:15,met:4},
-    {id:"pushup",name:"伏地挺身",muscle:"推",level:2,method:"both",target:10,met:6},
+    {id:"pushup",name:"伏地挺身",muscle:"推",level:3,method:"both",target:10,met:6},
     {id:"wallpush",name:"牆壁伏地挺身",muscle:"推",level:1,method:"both",target:12,met:4},
+    {id:"inclinepush",name:"桌面斜身伏地挺身",muscle:"推",level:2,method:"both",target:12,met:5},
     {id:"shoulderpress",name:"啞鈴肩推",muscle:"推",level:1,method:"both",target:10,met:5},
     {id:"pullup",name:"引體向上",muscle:"拉",level:3,method:"both",target:5,met:6},
     {id:"curl",name:"手臂彎舉",muscle:"拉",level:1,method:"both",target:12,met:5},
     {id:"bandrow",name:"彈力帶划船",muscle:"拉",level:1,method:"both",target:12,met:5},
-    {id:"situp",name:"仰臥起坐",muscle:"核心",level:2,method:"both",target:12,met:4.5},
+    {id:"situp",name:"仰臥起坐",muscle:"核心",level:3,method:"both",target:12,met:4.5},
     {id:"crunch",name:"捲腹",muscle:"核心",level:2,method:"both",target:15,met:4},
     {id:"plank",name:"棒式",muscle:"核心",level:2,method:"both",timed:true,target:30,met:4},
     {id:"frog",name:"青蛙趴（開胯）",muscle:"髖",level:2,method:"both",timed:true,target:30,met:2.5},
@@ -13652,6 +13788,8 @@
     {id:"sumosquat",name:"相撲深蹲",muscle:"腿",level:1,method:"both",target:12,met:5},
     {id:"sidelunge",name:"側弓箭步",muscle:"腿",level:2,method:"both",target:20,targetLabel:"10 下／邊（共 20 下）",met:5},
     {id:"deadbug",name:"死蟲式",muscle:"核心",level:1,method:"both",target:20,targetLabel:"10 下／邊（共 20 下）",met:4},
+    {id:"birddog",name:"鳥狗式",muscle:"核心",level:1,method:"both",target:16,targetLabel:"8 下／邊（共 16 下）",met:3.5},
+    {id:"sideplank",name:"側棒式",muscle:"核心",level:2,method:"both",timed:true,target:40,targetLabel:"20 秒／邊（共 40 秒）",met:4},
     {id:"legraise",name:"仰臥抬腿",muscle:"核心",level:2,method:"both",target:12,met:4},
     {id:"russiantwist",name:"俄羅斯轉體",muscle:"核心",level:3,method:"both",target:16,met:4},
     {id:"climber",name:"登山者",muscle:"核心",level:3,method:"both",target:20,met:8}
@@ -13660,11 +13798,13 @@
     for(var i=0;i<FIT_EX.length;i++) if(FIT_EX[i].id===id) return FIT_EX[i];
     return null;
   }
-  /* difficulty grading (level on each FIT_EX entry): 1 初階
-     牆壁伏地挺身/臀橋/提踵/深蹲/相撲深蹲/靠牆靜蹲/蝴蝶式/
-     90-90/死蟲式/彎舉/肩推（輕重量）/彈力帶划船/仰臥屈膝開合；2 中階
-     伏地挺身/棒式/弓箭步/側弓箭步/捲腹/仰臥抬腿/仰臥起坐/
-     青蛙趴/鴿子式；3 進階 引體向上/登山者/俄羅斯轉體.
+  /* difficulty grading (level on each FIT_EX entry), safe
+     version first: 1 初階 牆壁伏地挺身/臀橋/提踵/深蹲/相撲深蹲/
+     靠牆靜蹲/蝴蝶式/90-90/死蟲式/鳥狗式/彎舉/肩推（輕重量）/
+     彈力帶划船/仰臥屈膝開合；2 中階 桌面斜身伏地挺身/棒式/側棒式/
+     弓箭步/側弓箭步/捲腹/仰臥抬腿/青蛙趴/鴿子式；3 進階
+     標準伏地挺身/仰臥起坐/引體向上/登山者/俄羅斯轉體 — the
+     advanced originals stay in 動作庫， never in 今日訓練.
      The label rides on 今日訓練 / 動作庫 rows and the item
      page head; FIT_ALT is the 安全替代 shown in
      「做法與安全提醒」on the fitness item page — to[] jumps
@@ -13674,24 +13814,30 @@
   var FIT_ALT={
     pullup:{to:["bandrow"],
       note:"或用彈力帶輔助、腳踩椅子減輕重量；拉不起來不要聳肩硬拉。"},
-    climber:{to:[],
-      note:"改慢速登山者：放慢速度、膝蓋只抬一半；或原地踏步。喘到說不出話、手腕痛就停下休息。"},
-    russiantwist:{to:["deadbug"],
-      note:"腰椎負荷較大；腰不舒服、骨質疏鬆者改做死蟲式。"},
-    situp:{to:["crunch","deadbug"],
-      note:"腰痛、骨質疏鬆者改做捲腹或死蟲式，不要抱頭硬起。"},
+    climber:{to:["deadbug"],
+      note:"先做慢速踏步版：左右膝慢慢交替往胸口帶、腳輕放回，不要跳；喘到說不出話、手腕痛就停下，或改做死蟲式。"},
+    russiantwist:{to:["deadbug","birddog"],
+      note:"腰椎負荷較大；腰不舒服、骨質疏鬆者改做死蟲式或鳥狗式。"},
+    situp:{to:["deadbug","birddog"],
+      note:"腰椎負荷較大；腰痛、骨質疏鬆者改做死蟲式或鳥狗式，不要抱頭硬起。"},
     legraise:{to:["deadbug"],
       note:"腰拱起離地或腰痛，就改做死蟲式。"},
     crunch:{to:["deadbug"],
       note:"腰痛、骨質疏鬆者改做死蟲式；不要拉脖子。"},
-    pushup:{to:["wallpush"],
-      note:"或跪姿伏地挺身；手腕、肩膀痛就降階。"},
-    plank:{to:[],
-      note:"改膝蓋著地、縮短時間；腰塌或下背痛就停下。"},
+    pushup:{to:["inclinepush","wallpush"],
+      note:"推類階梯：牆壁 → 桌面斜身 → 標準。手腕、肩膀痛就降一階，或改跪姿。"},
+    inclinepush:{to:["wallpush"],
+      note:"桌子要穩固不滑；手腕、肩膀痛就腳站近一點，或改做牆壁伏地挺身。"},
+    plank:{to:["deadbug"],
+      note:"改膝蓋著地、縮短時間；腰塌或下背痛就停下，或改做死蟲式。"},
+    sideplank:{to:["deadbug"],
+      note:"改膝蓋著地、縮短時間；肩膀痛就停下，或改做死蟲式。"},
+    birddog:{to:[],
+      note:"只伸腳不伸手、幅度縮小；腰痛或骨盆一直歪就停下休息。"},
     lunge:{to:["deepsquat"],
-      note:"膝蓋朝腳尖、不要內扣；膝痛就縮小步幅與深度、扶著做，或改做深蹲。"},
+      note:"膝蓋朝腳尖、不要內扣；膝蓋不適改分腿蹲扶椅（前後腳站定扶椅背小幅度下沉），或縮小步幅、改做深蹲。"},
     sidelunge:{to:["deepsquat"],
-      note:"膝蓋朝腳尖、不要內扣；膝痛就縮小步幅，或改做深蹲。"},
+      note:"膝蓋朝腳尖、不要內扣；膝痛就縮小步幅扶著做，或改做深蹲。"},
     frog:{to:[],
       note:"做到有伸展感就好，不要硬壓；髖或膝痛就縮小角度或停下。"},
     pigeon:{to:[],
@@ -13707,14 +13853,13 @@
     return '<span class="fit-level lv'+ex.level+'">'+
       FIT_LEVEL_LABEL[ex.level]+"</span>";
   }
-  /* 今日訓練 difficulty by age track: 兒童/青少年/65+
-     （rehab/plus) and unset age get 初階+中階 only, never
-     進階； adults （年輕成人/中年預防） may get 進階 but at
-     most one of the three, never all-advanced. The library
-     stays free choice for the visible exercises. */
+  /* 今日訓練 only ever schedules the safe version （初階+中階）,
+     every age track: 標準伏地挺身/仰臥起坐/引體向上/登山者/
+     俄羅斯轉體 are 進階 and stay in 動作庫 for free choice.
+     The gate stays a function so the pick, the anti-repeat
+     swap and the pinned-list check all read the same rule. */
   function fitTodayMaxAdvanced(){
-    var trk=currentTrack();
-    return (trk==="young"||trk==="prevent")?1:0;
+    return 0;
   }
   function fitAdvancedCount(exs){
     return exs.filter(function(ex){
@@ -13829,12 +13974,12 @@
     var trk=currentTrack();
     var ids=null;
     if(trk==="child") ids=["wallpush","deepsquat","bridge","heelraise","plank",
-      "frog","butterfly","hip9090","deadbug","sumosquat","climber","kneeopen"];
+      "frog","butterfly","hip9090","deadbug","birddog","sumosquat","climber","kneeopen"];
     else if(trk==="plus") ids=["wallpush","curl","heelraise","bridge","bandrow",
-      "butterfly","hip9090","deadbug","frog","kneeopen"];
+      "butterfly","hip9090","deadbug","birddog","frog","kneeopen"];
     else if(trk==="rehab"||!trk)
-      ids=["wallpush","curl","heelraise","bridge","deepsquat","bandrow","plank",
-        "frog","hip9090","butterfly","pigeon","deadbug","wallsit","sumosquat",
+      ids=["wallpush","inclinepush","curl","heelraise","bridge","deepsquat","bandrow","plank",
+        "frog","hip9090","butterfly","pigeon","deadbug","birddog","sideplank","wallsit","sumosquat",
         "legraise","sidelunge","kneeopen"];
     if(!ids) return FIT_EX.slice();
     return FIT_EX.filter(function(ex){ return ids.indexOf(ex.id)>=0; });
@@ -14141,13 +14286,16 @@
     var note=$("fitAgeNote");
     if(trk==="child"){
       note.hidden=false;
-      note.textContent="兒童健身：家長全程陪同，只做徒手動作、不加重，玩中練身體控制；孩子說痛、頭暈或不舒服就停下。今日訓練只排初階與中階動作。";
+      note.textContent="兒童健身：家長全程陪同，只做徒手動作、不加重，玩中練身體控制；孩子說痛、頭暈或不舒服就停下。今日訓練只排安全版（初階／中階），進階動作在動作庫自選。";
     }else if(trk==="teen"){
       note.hidden=false;
-      note.textContent="青少年以徒手為主：動作正確優先於重量；要加重量請用輕的，並有家長或教練在旁看姿勢。今日訓練只排初階與中階動作。";
+      note.textContent="青少年以徒手為主：動作正確優先於重量；要加重量請用輕的，並有家長或教練在旁看姿勢。今日訓練只排安全版（初階／中階），進階動作在動作庫自選。";
     }else if(trk==="rehab"||trk==="plus"){
       note.hidden=false;
-      note.textContent="高齡健身：輕重量或徒手、扶穩再做，累了就休息；疼痛、頭暈或胸悶立刻停下。今日訓練只排初階與中階動作。";
+      note.textContent="高齡健身：輕重量或徒手、扶穩再做，累了就休息；疼痛、頭暈或胸悶立刻停下。今日訓練只排安全版（初階／中階），進階動作在動作庫自選。";
+    }else if(trk==="young"||trk==="prevent"){
+      note.hidden=false;
+      note.textContent="今日訓練只排安全版（初階／中階）：推類排牆壁／桌面斜身伏地挺身、拉類排彈力帶划船、核心排死蟲式／鳥狗式／側棒式。標準伏地挺身、引體向上、仰臥起坐、俄羅斯轉體、登山者是進階，在動作庫自選。";
     }else note.hidden=true; /* unset age: the age card's hint already says it */
     renderFitToday(); renderFitWeek(); renderWeightCard();
     renderFitLib(); renderFitHistory();
@@ -14158,9 +14306,8 @@
      same-muscle exercises rotate daily instead of repeating the
      same combination (see daily rotation above). Exercises
      done in the last 3 days are skipped, relaxing oldest-first
-     only when the pool cannot fill three slots. Difficulty
-     follows the age track: no 進階 for 兒童/青少年/65+/未設定，
-     at most one for adults.
+     only when the pool cannot fill three slots. Only the safe
+     version （初階/中階） is scheduled; 進階 stays in 動作庫.
      Tapping anywhere on a row prepares set 1
      from the saved defaults and opens the item page, where the
      訓練設定 line edits them (camera sets wait there for the
@@ -14168,9 +14315,8 @@
      auto-recorded; the library below is for free choice. */
   function fitTodayList(doneIds,forDate){
     forDate=forDate||new Date();
-    /* difficulty gate by age track (fitTodayMaxAdvanced):
-       no 進階 at all for 兒童/青少年/65+/未設定， at most
-       one 進階 for adults — the pool and every pick below
+    /* safe-default gate (fitTodayMaxAdvanced): no 進階 in
+       今日訓練 on any track — the pool and every pick below
        (including the anti-repeat swap) honour it */
     var maxAdv=fitTodayMaxAdvanced();
     var visible=fitVisibleEx().filter(function(ex){
@@ -15225,7 +15371,7 @@
     if(m==="fitness"){
       $("introTitle").textContent="健身訓練";
       $("introSub").innerHTML="每個動作有標準次數；點動作進項目頁用鏡頭或手動訓練，"+
-        "做到自動結束該組並自動紀錄，不計時拚快。";
+        "做到自動結束該組並自動紀錄，不計時拚快。今日訓練只排安全版，進階在動作庫自選。";
       showFitness();
     }else{
       $("introTitle").textContent="復健評估";
@@ -15270,7 +15416,7 @@
   if(appMode==="fitness"){
     $("introTitle").textContent="健身訓練";
     $("introSub").innerHTML="每個動作有標準次數；點動作進項目頁用鏡頭或手動訓練，"+
-      "做到自動結束該組並自動紀錄，不計時拚快。";
+      "做到自動結束該組並自動紀錄，不計時拚快。今日訓練只排安全版，進階在動作庫自選。";
     showFitness();
   }else{
     $("introTitle").textContent="復健評估";
