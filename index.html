@@ -13202,14 +13202,16 @@
     hip9090:{src:"media/hip9090.b64.txt",muscle:"髖旋轉肌群、臀肌",
       label:"90/90 髖旋轉肌肉動畫：髖旋轉肌群與臀肌收縮，坐地雙膝彎曲成 90/90、左右交替把雙膝倒向另一邊"},
     birddog:{src:"media/birddog.b64.txt",muscle:"臀肌、背部伸肌、核心",
-      label:"鳥狗式肌肉動畫：臀肌、背部伸肌與核心收縮，四足跪姿背打平、對側手腳慢慢伸直與身體同高，停一下再收回換邊"}
+      label:"鳥狗式肌肉動畫：臀肌、背部伸肌與核心收縮，四足跪姿背打平、對側手腳慢慢伸直與身體同高，停一下再收回換邊"},
+    sideplank:{src:"media/sideplank.b64.txt",muscle:"腹斜肌、臀中肌、肩部穩定肌群",
+      label:"側棒式肌肉動畫：腹斜肌、臀中肌與肩部穩定肌群收縮，側身前臂撐地、骨盆抬起身體成一直線保持不動再換邊"}
   };
   var demoMediaId=null;
   /* subject spans the 16:9 frame edge-to-edge: a 4:3 crop would cut
      head/feet/hands, so these keep a wider frame (see .demo-anim) */
   var DEMO_WIDE={band:1,deadbug:1,russiantwist:1,hip9090:1}; /* 3:2 */
   var DEMO_FULL={plank:1,pushup:1,climber:1,legraise:1,
-    pigeon:1,bridge:1,kneeopen:1,inclinepush:1,birddog:1}; /* 16:9 */
+    pigeon:1,bridge:1,kneeopen:1,inclinepush:1,birddog:1,sideplank:1}; /* 16:9 */
   function loadDemoVideo(vid,url,reduced){
     fetch(url).then(function(r){return r.text()}).then(function(b64){
       var bin=atob(b64.trim()), bytes=new Uint8Array(bin.length);
