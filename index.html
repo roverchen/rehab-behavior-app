@@ -13091,6 +13091,8 @@
       label:"側抬腿肌肉動畫：臀中肌收縮，腿往側邊抬起再慢慢放下"},
     wallpush:{src:"media/wallpush.b64.txt",muscle:"胸大肌、肱三頭肌、前三角肌",
       label:"牆壁伏地挺身肌肉動畫：胸大肌、肱三頭肌與前三角肌收縮，撐牆推起身體"},
+    inclinepush:{src:"media/inclinepush.b64.txt",muscle:"胸肌、前三角肌、三頭肌",
+      label:"桌面斜身伏地挺身肌肉動畫：胸肌、前三角肌與三頭肌收縮，雙手撐桌緣、身體成一直線，手肘彎曲胸口靠近桌緣再推直"},
     curl:{src:"media/curl.b64.txt",muscle:"肱二頭肌",
       label:"手臂彎舉肌肉動畫：肱二頭肌收縮，前臂彎起再慢慢放下"},
     bridge:{src:"media/bridge.b64.txt",muscle:"臀肌、腿後肌群",
@@ -13205,7 +13207,7 @@
      head/feet/hands, so these keep a wider frame (see .demo-anim) */
   var DEMO_WIDE={band:1,deadbug:1,russiantwist:1,hip9090:1}; /* 3:2 */
   var DEMO_FULL={plank:1,pushup:1,climber:1,legraise:1,
-    pigeon:1,bridge:1,kneeopen:1};                         /* 16:9 */
+    pigeon:1,bridge:1,kneeopen:1,inclinepush:1};           /* 16:9 */
   function loadDemoVideo(vid,url,reduced){
     fetch(url).then(function(r){return r.text()}).then(function(b64){
       var bin=atob(b64.trim()), bytes=new Uint8Array(bin.length);
